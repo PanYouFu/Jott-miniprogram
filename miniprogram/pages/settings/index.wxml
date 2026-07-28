@@ -1,0 +1,6 @@
+<!-- Jott · 记一下 — settings -->
+<view class="page">
+  <view class="page-placeholder">
+    <text class="placeholder-text">settings</text>
+  </view>
+</view>

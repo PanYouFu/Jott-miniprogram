@@ -1,0 +1,6 @@
+<!-- Jott · 记一下 — task-detail -->
+<view class="page">
+  <view class="page-placeholder">
+    <text class="placeholder-text">task-detail</text>
+  </view>
+</view>

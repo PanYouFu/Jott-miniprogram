@@ -1,0 +1,6 @@
+<!-- Jott · 记一下 — text-input -->
+<view class="page">
+  <view class="page-placeholder">
+    <text class="placeholder-text">text-input</text>
+  </view>
+</view>

@@ -1,0 +1,4 @@
+/* Jott · 记一下 — history */
+.page { min-height: 100vh; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
+.page-placeholder { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
+.placeholder-text { color: var(--color-text-muted); font-size: 28rpx; }

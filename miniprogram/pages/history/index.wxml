@@ -1,0 +1,6 @@
+<!-- Jott · 记一下 — history -->
+<view class="page">
+  <view class="page-placeholder">
+    <text class="placeholder-text">history</text>
+  </view>
+</view>

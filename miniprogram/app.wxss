@@ -1,27 +1,180 @@
-/**app.wxss**/
-.container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-sizing: border-box;
-} 
+/**
+ * Jott · 记一下 — 全局样式 & 设计 Token
+ *
+ * ============================================================================
+ * 设计系统来源
+ * ============================================================================
+ * Stitch 设计项目：15847866826445414294
+ * 设计系统 Asset：assets/15300943720534063151
+ * 详细规范见：docs/Jott-design-doc.md 第 7 章
+ *
+ * ============================================================================
+ * 品牌调性
+ * ============================================================================
+ * 温暖、亲切、极度轻量。像一个贴心的随身小助手，不是效率工具。
+ * 关键词：轻盈、呼吸感、无压迫、一眼就够、用完即走。
+ *
+ * ============================================================================
+ * 视觉禁令（设计系统硬约束）
+ * ============================================================================
+ * ❌ 不用任何 1px 分割线（用间距和留白代替）
+ * ❌ 不用阴影卡片（气泡的微阴影除外）
+ * ❌ 不用底部 Tab Bar
+ * ❌ 不用徽章数字
+ * ❌ 不用传统表格/列表
+ * ❌ 不用 emoji 做功能性图标（场景标识用 emoji 可以，属于装饰性用途）
+ *
+ * ============================================================================
+ * 颜色 Token 命名规范
+ * ============================================================================
+ * --color-{角色}         主色、语义色（primary / success / danger / ai）
+ * --color-{角色}-light    浅色变体（标签背景、高亮区）
+ * --color-{表面}          背景层级（bg > surface > surface-low > card）
+ * --color-text{-变体}     文字层级（text > secondary > muted）
+ * --space-{尺寸}          间距（xs=8rpx, sm=16rpx, md=24rpx, lg=40rpx, xl=64rpx）
+ * --radius-{尺寸}         圆角（sm=8rpx, md=16rpx, lg=24rpx, xl=32rpx, full=9999rpx）
+ * --shadow-{用途}          阴影（soft=通用, bubble=气泡专用）
+ *
+ * ============================================================================
+ * 使用方式
+ * ============================================================================
+ * 页面/组件中直接使用 var() 引用：
+ *   background: var(--color-bg);
+ *   color: var(--color-text);
+ *   padding: var(--space-md);
+ *   border-radius: var(--radius-lg);
+ */
 
+/* ========================================================================
+   设计 Token（定义在 page 上，全局可用）
+   ======================================================================== */
+page {
+  /* --- 主色系 ---
+     主色用于核心操作（「记一下」按钮、确认按钮、选中态）
+     渐变方向 135deg 给按钮增加微妙的"质感"，不是纯色块
+  */
+  --color-primary: #9B6E35;
+  --color-primary-light: #F59E0B;
+  --color-primary-gradient: linear-gradient(135deg, #9B6E35, #F59E0B);
+
+  /* --- 表面色系（Tonal Layers）---
+     从背景到卡片，四层深度：
+     bg(最底) → surface → surface-low → card(最浮)
+     用色差代替阴影来表达层级关系
+  */
+  --color-bg: #fff8f3;
+  --color-surface: #fdf2e7;
+  --color-surface-low: #f7ece1;
+  --color-card: #ffffff;
+
+  /* --- 文字色系 ---
+     三层信息层级：
+     text(正文) → secondary(辅助) → muted(最淡，placeholder/提示)
+  */
+  --color-text: #201b14;
+  --color-text-secondary: #504539;
+  --color-text-muted: #827568;
+
+  /* --- 语义色 ---
+     success: 完成确认、进度环
+     ai:      AI 建议标签（橄榄绿，柔和提示）
+     danger:  删除、退出登录
+  */
+  --color-success: #006d4a;
+  --color-success-light: #69f6b8;
+  --color-ai: #5b6230;
+  --color-ai-light: #e0e8a8;
+  --color-danger: #a73b21;
+  --color-danger-light: #fd795a;
+
+  /* --- 间距（基于 4px 网格系统）---
+     rpx 是小程序的响应式像素单位（750rpx = 屏幕宽度）
+     xs=8, sm=16, md=24, lg=40, xl=64
+  */
+  --space-xs: 8rpx;
+  --space-sm: 16rpx;
+  --space-md: 24rpx;
+  --space-lg: 40rpx;
+  --space-xl: 64rpx;
+
+  /* --- 圆角 ---
+     遵循 Stitch ROUND_EIGHT 基准，但提供完整层级
+     full 用于胶囊型元素（气泡、标签、药丸按钮）
+  */
+  --radius-sm: 8rpx;
+  --radius-md: 16rpx;
+  --radius-lg: 24rpx;
+  --radius-xl: 32rpx;
+  --radius-full: 9999rpx;
+
+  /* --- 阴影（极克制地使用）---
+     soft:   场景块、文字输入区 — 极淡，几乎看不出
+     bubble: 浮动气泡 — 稍有深度，表达"可点"的质感
+  */
+  --shadow-soft: 0 4rpx 24rpx rgba(32, 27, 20, 0.06);
+  --shadow-bubble: 0 8rpx 32rpx rgba(32, 27, 20, 0.08);
+
+  /* --- 字体栈 ---
+     小程序无法加载外部字体（Inter），用各平台最优系统字体近似。
+     iOS:     PingFang SC（苹方，现代几何感，最接近 Inter）
+     Android: HarmonyOS Sans（鸿蒙） > Noto Sans SC（思源）
+     Fallback: system-ui 兜底
+  */
+  --font-sans: -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+
+  /* --- 基础排版 ---
+     基准字号 28rpx（≈14px），行高 1.6 确保舒适阅读
+     页面底色为暖白，给整个应用定调
+  */
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 28rpx;
+  line-height: 1.6;
+  /* 优化文字渲染 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ========================================================================
+   全局 Reset
+   ======================================================================== */
+
+/* 微信小程序 button 默认带边框和伪元素，这里统一清除 */
 button {
   background: initial;
+  padding: 0;
+  margin: 0;
+  line-height: inherit;
+  font-size: inherit;
+}
+button:focus { outline: 0; }
+button::after { border: none; }
+
+/* ========================================================================
+   通用工具类
+   页面内直接引用，避免重复写 flex 布局
+   ======================================================================== */
+
+/* 水平+垂直居中 */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-button:focus{
-  outline: 0;
-}
-
-button::after{
-  border: none;
-}
-
-
-page {
-  background: #f6f6f6;
+/* 垂直排列 */
+.flex-col {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+}
+
+/* 文字层级（直接覆盖颜色） */
+.text-muted {
+  color: var(--color-text-muted);
+}
+.text-secondary {
+  color: var(--color-text-secondary);
 }

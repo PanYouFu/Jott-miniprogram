@@ -1,14 +1,22 @@
 {
   "pages": [
-    "pages/index/index",
-    "pages/example/index"
+    "pages/home/index",
+    "pages/text-input/index",
+    "pages/ai-result/index",
+    "pages/scene-empty/index",
+    "pages/scene-checklist/index",
+    "pages/all-tasks/index",
+    "pages/task-detail/index",
+    "pages/history/index",
+    "pages/settings/index"
   ],
   "window": {
-    "backgroundColor": "#F6F6F6",
+    "backgroundColor": "#fff8f3",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F6F6F6",
-    "navigationBarTitleText": "云开发 QuickStart",
-    "navigationBarTextStyle": "black"
+    "navigationBarBackgroundColor": "#fff8f3",
+    "navigationBarTitleText": "Jott · 记一下",
+    "navigationBarTextStyle": "black",
+    "navigationStyle": "custom"
   },
   "sitemapLocation": "sitemap.json",
   "style": "v2",
