@@ -70,7 +70,9 @@ Page({
 
   onLoad() {
     const sysInfo = wx.getSystemInfoSync();
-    this.setData({ statusBarHeight: sysInfo.statusBarHeight });
+    const h = new Date().getHours();
+    const greeting = h < 12 ? '上午好' : h < 18 ? '下午好' : '晚上好';
+    this.setData({ statusBarHeight: sysInfo.statusBarHeight, greeting });
 
     // 检测用户是否开启了"减弱动态效果"（prefers-reduced-motion）
     // 微信小程序通过 wx.getSystemInfoSync() 获取不到此偏好，

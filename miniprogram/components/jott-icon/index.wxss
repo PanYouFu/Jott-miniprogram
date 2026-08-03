@@ -1,0 +1,20 @@
+/**
+ * Jott · 记一下 — jott-icon 组件样式
+ *
+ * 使用 <image> 渲染 base64 SVG，微信小程序 100% 兼容。
+ * 宿主 inline-flex 确保与文字自然排列。
+ */
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.jott-icon__img {
+  display: block;
+  vertical-align: middle;
+}

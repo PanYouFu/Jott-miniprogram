@@ -1,0 +1,10 @@
+{
+  "name": "parseUserInput",
+  "version": "1.0.0",
+  "description": "Jott AI 文本解析云函数",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest",
+    "node-fetch": "^2.7.0"
+  }
+}

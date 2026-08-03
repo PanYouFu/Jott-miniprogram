@@ -1,4 +1,538 @@
-/* Jott · 记一下 — ai-result */
-.page { min-height: 100vh; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
-.page-placeholder { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
-.placeholder-text { color: var(--color-text-muted); font-size: 28rpx; }
+/**
+ * Jott · 记一下 — AI 解析结果页样式
+ *
+ * 设计参考：UI/ai_result/_1 ~ _6（Stitch 精确匹配）
+ */
+
+/* ========================================================================
+   页面容器
+   ======================================================================== */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--color-bg);
+  overflow-x: hidden;
+}
+
+/* ========================================================================
+   1. 导航栏 — Stitch: pt-lg pb-md px-lg
+   ======================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg) 48rpx var(--space-md);
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs);
+  border-radius: var(--radius-full);
+}
+.header-right {
+  width: 52rpx;
+}
+.header-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.header-btn-pressed {
+  background: var(--color-surface-low);
+  transform: scale(0.95);
+}
+
+/* ========================================================================
+   2. 可滚动内容区
+   ======================================================================== */
+.body-scroll {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 48rpx 180rpx;  /* Stitch: px-lg = 24px = 48rpx */
+}
+
+/* --- 2a. 波形 --- */
+.waveform {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2rpx;
+  height: 64rpx;
+  padding: var(--space-lg) 0;
+  margin-bottom: var(--space-lg);
+}
+.waveform-bar {
+  width: 6rpx;
+  border-radius: 3rpx;
+  animation: wave 1.2s ease-in-out infinite;
+}
+.waveform-bar:nth-child(odd)  { background: var(--color-primary); }
+.waveform-bar:nth-child(even) { background: #f8a010; }
+
+@keyframes wave {
+  0%, 100% { height: 16rpx; }
+  50%      { height: 56rpx; }
+}
+
+/* --- 2b. 原文卡片 — Stitch: bg-surface-container-lowest rounded-xl p-lg shadow-sm --- */
+.raw-card {
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  margin-bottom: var(--space-lg);
+  box-shadow: var(--shadow-soft);
+  border: 1rpx solid rgba(212, 196, 181, 0.2);
+}
+.raw-card-text {
+  font-size: 28rpx;
+  line-height: 1.8;
+  color: var(--color-text);
+  opacity: 0.8;
+  font-style: italic;
+}
+
+/* --- 2c. 识别结果头部 --- */
+.results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-md);
+  padding: 0 var(--space-xs);
+}
+.results-header-title {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  letter-spacing: 0.05em;
+}
+.results-header-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs);
+  border-radius: var(--radius-full);
+}
+
+/* --- 2d. 事项卡片 — Stitch: border-l-4 border-primary-container --- */
+.item-card-wrapper {
+  margin-bottom: var(--space-sm);
+}
+.item-card-outer {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+
+/* 滑动背景 */
+.item-card-bg {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+}
+.item-card-bg-left {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-md);
+  background: rgba(167, 59, 33, 0.85);  /* 半透明红，不过重 */
+  opacity: 0;
+}
+.item-card-bg-active {
+  opacity: 1;
+}
+
+/* 卡片主体 */
+.item-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border-left: 6rpx solid #f8a010;
+  box-shadow: var(--shadow-soft);
+  z-index: 1;
+}
+.item-card-rejected {
+  opacity: 0.55;
+  border-left-color: var(--color-danger);
+}
+.item-card-text-rejected {
+  font-size: 28rpx;
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.item-card-undo {
+  flex-shrink: 0;
+  padding: 4rpx var(--space-sm);
+  background: rgba(167, 59, 33, 0.1);
+  border-radius: var(--radius-full);
+}
+.undo-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--color-danger);
+}
+
+/* 编辑复选框 */
+.item-card-check {
+  flex-shrink: 0;
+  width: 44rpx; height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.item-card-check-empty {
+  width: 40rpx; height: 40rpx;
+  border: 3rpx solid var(--color-text-muted);
+  border-radius: 50%;
+  opacity: 0.5;
+}
+
+/* 图标区 */
+.item-card-icon {
+  flex-shrink: 0;
+  width: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.item-card-emoji {
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+/* 文字 */
+.item-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.item-card-text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.item-card-input {
+  width: 100%;
+  font-size: 28rpx;
+  padding: var(--space-xs);
+  border-bottom: 2rpx solid var(--color-primary);
+}
+
+/* 时间区 — 双 picker 并排 */
+.item-card-time {
+  flex-shrink: 0;
+}
+.item-card-time-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.item-card-time-inner {
+  display: flex;
+  align-items: center;
+  padding: 4rpx;
+}
+.time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 4rpx var(--space-sm);
+  border-radius: var(--radius-full);
+  font-size: 22rpx;
+  white-space: nowrap;
+}
+.time-badge-set {
+  background: rgba(105, 246, 184, 0.2);
+  color: #00452d;
+}
+.time-badge-none {
+  color: var(--color-text-muted);
+}
+
+/* --- 2e. 内联添加事项卡片 — Stitch 匹配 --- */
+.add-item-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  margin-top: var(--space-sm);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1rpx solid rgba(212, 196, 181, 0.3);
+}
+.add-item-inline-icon {
+  flex-shrink: 0;
+}
+.add-item-inline-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  font-size: 28rpx;
+  color: var(--color-text);
+  padding: 0;
+}
+.add-item-placeholder {
+  color: rgba(32, 27, 20, 0.4);
+}
+
+/* 日期/时间操作按钮 */
+.add-item-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rpx;
+  min-width: 48rpx;
+}
+.add-item-action-text {
+  font-size: 22rpx;
+  color: var(--color-primary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 确认添加按钮 — 绿色=确认通识 */
+.add-item-confirm {
+  flex-shrink: 0;
+  width: 48rpx; height: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-success);  /* #006d4a 绿色，通识"确认" */
+  border-radius: 50%;
+}
+.add-item-confirm-pressed {
+  transform: scale(0.9);
+  opacity: 0.8;
+}
+
+/* 编辑模式时间按钮 */
+.time-edit-btn {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+.time-edit-text {
+  font-size: 22rpx;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 4rpx;
+}
+
+/* --- 2f. 滑动提示 --- */
+.swipe-hint {
+  padding: var(--space-lg) 0;
+  display: flex;
+  justify-content: center;
+}
+.swipe-hint-text {
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+  opacity: 0.4;
+}
+.scroll-bottom-spacer {
+  height: 40rpx;
+}
+
+/* ========================================================================
+   3. 底部抽屉菜单 — Stitch _5「全局操作」精确匹配
+   ======================================================================== */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(32, 27, 20, 0.4);  /* bg-on-surface/40 */
+}
+.sheet-panel {
+  width: 100%;
+  max-width: 512rpx;
+  background: var(--color-card);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding: var(--space-lg);
+  padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+  animation: sheet-up 0.3s ease;
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+/* 拖拽手柄 — Stitch: w-12 h-1.5 bg-outline-variant/50 */
+.sheet-handle {
+  width: 96rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: rgba(212, 196, 181, 0.5);
+  margin: 0 auto var(--space-lg);
+}
+
+/* 标题 — Stitch: font-label-sm uppercase tracking-widest */
+.sheet-title {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: rgba(80, 69, 57, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+/* 菜单项 — Stitch: w-full flex gap-md p-md rounded-xl */
+.sheet-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border-radius: var(--radius-lg);
+}
+.sheet-item-pressed {
+  background: rgba(236, 225, 214, 0.5);
+}
+.sheet-item-text {
+  font-size: 30rpx;
+  color: var(--color-text);
+}
+.sheet-item-text-danger {
+  color: var(--color-danger);
+}
+
+/* 分割线 — Stitch: h-px bg-outline-variant/30 */
+.sheet-divider {
+  height: 1rpx;
+  background: rgba(212, 196, 181, 0.3);
+  margin: var(--space-xs) var(--space-md);
+}
+
+/* 取消胶囊 — Stitch: rounded-full bg-surface-container-high */
+.sheet-cancel-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96rpx;
+  margin-top: var(--space-md);
+  background: var(--color-surface-low);
+  border-radius: var(--radius-full);
+}
+.sheet-cancel-btn-pressed {
+  transform: scale(0.95);
+}
+.sheet-cancel-text {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ========================================================================
+   4. 添加事项弹层
+   ======================================================================== */
+.add-input-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(32, 27, 20, 0.35);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.add-input-panel {
+  width: 85%;
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+}
+.add-input-title {
+  font-size: 32rpx; font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: var(--space-md);
+}
+.add-input-field {
+  width: 100%;
+  padding: var(--space-sm);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  font-size: 28rpx;
+}
+.add-input-actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+.add-input-btn {
+  flex: 1;
+  padding: var(--space-sm) 0;
+  border-radius: var(--radius-full);
+  font-size: 28rpx;
+  text-align: center;
+}
+.add-input-btn-cancel {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+.add-input-btn-confirm {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+/* ========================================================================
+   5. 底部操作栏 — Stitch: rounded-full 胶囊按钮
+   ======================================================================== */
+.footer {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md) 48rpx;
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--color-bg) 60%, transparent);
+  z-index: 10;
+}
+.footer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 100rpx;
+  border-radius: var(--radius-full);
+  font-size: 30rpx;
+}
+.footer-btn-outline {
+  flex: 1;
+  border: 2rpx solid var(--color-primary);
+  color: var(--color-primary);
+  background: transparent;
+}
+.footer-btn-filled {
+  flex: 1.5;
+  background: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 4rpx 16rpx rgba(155, 110, 53, 0.2);
+}
+.footer-btn-pressed {
+  opacity: 0.8;
+  transform: scale(0.98);
+}
+.footer-btn-text-outline {
+  font-size: 30rpx; font-weight: 600;
+  color: var(--color-primary);
+}
+.footer-btn-full {
+  flex: 1;
+}
+.footer-btn-text-filled {
+  font-size: 30rpx; font-weight: 700;
+  color: #ffffff;
+}

@@ -1,0 +1,9 @@
+<!--
+  Jott · 记一下 — jott-icon 组件模板
+  使用 <view> CSS background-image 渲染 SVG，
+  避免小程序组件内 <svg>/<image> 的限制。
+-->
+<view
+  class="jott-icon__img"
+  style="width: {{size}}rpx; height: {{size}}rpx; background-image: {{bgImage}}; background-size: contain; background-repeat: no-repeat; background-position: center;"
+/>

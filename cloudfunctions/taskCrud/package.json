@@ -1,0 +1,9 @@
+{
+  "name": "taskCrud",
+  "version": "1.0.0",
+  "description": "Jott 待办事项 CRUD 云函数 — 统一入口处理批量添加、按场景查询、完成任务、最近待办、场景状态",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

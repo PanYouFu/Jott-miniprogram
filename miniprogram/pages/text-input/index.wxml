@@ -1,6 +1,51 @@
-<!-- Jott · 记一下 — text-input -->
-<view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">text-input</text>
+<!-- Jott — 文字输入页（Stitch 新版） -->
+<view class="page" style="padding-top: {{statusBarHeight}}px;">
+
+  <!-- 导航栏：关闭 + 标题，左对齐 -->
+  <view class="header">
+    <view class="header-btn" bindtap="onClose" hover-class="header-btn-pressed">
+      <jott-icon name="x" size="44" color="#504539" />
+    </view>
+    <text class="header-title">记一下</text>
+  </view>
+
+  <!-- 输入区 -->
+  <view class="input-area">
+    <textarea
+      class="textarea"
+      value="{{inputText}}"
+      placeholder="写下或粘贴你想记住的事..."
+      placeholder-class="textarea-placeholder"
+      auto-height="{{true}}"
+      bindinput="onInput"
+      adjust-position="{{true}}"
+      cursor-spacing="16"
+      show-confirm-bar="{{false}}"
+      disable-default-padding="{{true}}"
+    />
+
+    <!-- 操作按钮：语音输入 + 粘贴 + AI 提示 -->
+    <view class="input-actions">
+      <view class="action-btn" bindtap="onSwitchToVoice" hover-class="action-btn-pressed">
+        <jott-icon name="mic" size="36" color="#9B6E35" />
+        <text class="action-btn-text primary">语音输入</text>
+      </view>
+      <view class="action-btn" bindtap="onPaste" hover-class="action-btn-pressed">
+        <jott-icon name="clipboard-paste" size="36" color="#504539" />
+        <text class="action-btn-text">粘贴</text>
+      </view>
+      <view class="ai-hint">
+        <jott-icon name="sparkles" size="28" color="#827568" />
+        <text class="ai-hint-text">AI会自动帮你拆解成清单项</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 解析按钮 fixed 底部 -->
+  <view class="parse-footer">
+    <view class="parse-btn" bindtap="onParse" hover-class="parse-btn-pressed">
+      <jott-icon name="circle-check-big" size="36" color="#ffffff" />
+      <text class="parse-btn-text">解析</text>
+    </view>
   </view>
 </view>

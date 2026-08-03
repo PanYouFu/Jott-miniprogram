@@ -1,12 +1,351 @@
 /**
- * Jott · 记一下 — ai-result 页面
+ * Jott · 记一下 — AI 解析结果页
+ *
+ * 职责：展示 AI 解析后的待办清单，支持审核、编辑、添加、确认入库。
+ *
+ * 数据来源：text-input 页通过 eventChannel 传入 { items, source, rawText }。
+ * 入库：确认后调用 taskCrud.batchAdd 云函数批量写入。
  */
-Page({
-  data: {},
 
-  onLoad(options) {
-    console.log('[Jott] ai-result onLoad', options);
+// ─── 工具函数 ────────────────────────────────────────────────
+
+/** 时间字符串 → "8月3日 15:30"（本地时间，去时区） */
+function formatTime(str) {
+  if (!str) return null;
+  const local = str.replace(/[Zz]$/, '').replace(/[+-]\d{2}:\d{2}$/, '');
+  const d = new Date(local);
+  if (isNaN(d.getTime())) return str;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** 日期字符串 → "8月3日" */
+function dateLabel(dateStr) {
+  const parts = dateStr.split('-');
+  return `${parseInt(parts[1])}月${parseInt(parts[2])}日`;
+}
+
+/** 拼日期+时间为本地 ISO 字符串（无时区） */
+function buildLocalTime(dateStr, timeStr) {
+  return `${dateStr}T${timeStr}:00`;
+}
+
+/** 从 AI 返回的 item 构建 UI 状态 */
+function enrichItem(item) {
+  const display = formatTime(item.time);
+  const hasTime = !!(item.time && display && display.includes(':'));
+  const parts = hasTime ? display.split(' ') : [display];
+  return {
+    ...item,
+    timeDisplay: display,
+    _hasTime: hasTime,
+    _datePart: parts[0] || '',
+    _timePart: parts[1] || '',
+    iconName: item.icon_name || null,
+    iconEmoji: item.icon_name ? null : (item.emoji || '📋'),
+    _editDate: item.time ? item.time.slice(0, 10) : '',
+    _editTime: item.time ? item.time.slice(11, 16) : '',
+    status: 'pending',
+    _translateX: 0,
+    _transition: 'none',
+    _swipeDir: '',
+  };
+}
+
+// ─── 常量 ────────────────────────────────────────────────────
+
+const SWIPE_THRESHOLD = 80;     // 滑动触发阈值（px）
+const SWIPE_MAX_OFFSET = 200;   // 最大偏移
+const DEFAULT_ICON = 'pencil';  // 手动添加条目的默认图标
+
+// ─── 添加栏重置状态 ──────────────────────────────────────────
+
+const ADD_RESET = {
+  addInputText: '',
+  addTime: null,
+  addTimeDisplay: '',
+  addTimeDate: '',
+  addTimeTime: '',
+  _addHasTime: false,
+  addDatePart: '',
+  addTimePart: '',
+};
+
+// ══════════════════════════════════════════════════════════════
+// 页面
+// ══════════════════════════════════════════════════════════════
+
+Page({
+  data: {
+    source: 'text',
+    rawText: '',
+    items: [],
+    totalCount: 0,
+    showWaveform: false,
+    showSheet: false,
+    editingIndex: -1,
+    statusBarHeight: 0,
+    ...ADD_RESET,
   },
 
-  onShow() {},
+  // =========================================================================
+  // 生命周期
+  // =========================================================================
+
+  onLoad() {
+    const sysInfo = wx.getSystemInfoSync();
+    const channel = this.getOpenerEventChannel();
+
+    channel.on('transferData', (data) => {
+      const items = (data.items || []).map(enrichItem);
+      this.setData({
+        source: data.source || 'text',
+        rawText: data.rawText || '',
+        showWaveform: data.source === 'voice',
+        items,
+        totalCount: items.length,
+        statusBarHeight: sysInfo.statusBarHeight,
+      });
+    });
+  },
+
+  // =========================================================================
+  // 滑动交互（左滑=移除）
+  // =========================================================================
+
+  onTouchStart(e) {
+    this._sx = e.touches[0].clientX;
+  },
+
+  onTouchMove(e) {
+    if (this._sx == null) return;
+    const dx = e.touches[0].clientX - this._sx;
+    if (dx > 10) return;  // 只响应左滑
+    const idx = e.currentTarget.dataset.index;
+    this.setData({
+      [`items[${idx}]._translateX`]: Math.max(dx, -SWIPE_MAX_OFFSET),
+      [`items[${idx}]._transition`]: 'none',
+      [`items[${idx}]._swipeDir`]: dx < -20 ? 'left' : '',
+    });
+  },
+
+  onTouchEnd(e) {
+    if (this._sx == null) return;
+    const idx = e.currentTarget.dataset.index;
+    const dx = e.changedTouches[0].clientX - this._sx;
+    this._sx = null;
+
+    const item = this.data.items[idx];
+    if (!item || item.status !== 'pending') return;
+
+    if (dx < -SWIPE_THRESHOLD) {
+      this._reject(idx);
+    } else {
+      this._snapBack(idx);
+    }
+  },
+
+  /** 标记移除 + 更新计数 */
+  _reject(idx) {
+    const key = `items[${idx}]`;
+    const newCount = this.data.items.filter(i => i.status !== 'rejected').length - 1;
+    this.setData({
+      [`${key}.status`]: 'rejected',
+      [`${key}._translateX`]: 0,
+      [`${key}._transition`]: 'transform 0.3s ease',
+      [`${key}._swipeDir`]: '',
+      totalCount: Math.max(newCount, 0),
+    });
+  },
+
+  /** 弹回原位 */
+  _snapBack(idx) {
+    this.setData({
+      [`items[${idx}]._translateX`]: 0,
+      [`items[${idx}]._transition`]: 'transform 0.3s ease',
+      [`items[${idx}]._swipeDir`]: '',
+    });
+  },
+
+  /** 撤回移除 */
+  onUndoReject(e) {
+    const idx = e.currentTarget.dataset.index;
+    this.setData({ [`items[${idx}].status`]: 'pending' });
+    this.setData({ totalCount: this.data.items.filter(i => i.status === 'pending').length });
+  },
+
+  // =========================================================================
+  // 编辑（点击卡片即编辑，无"修改"按钮）
+  // =========================================================================
+
+  onStartEditText(e) {
+    this.setData({ editingIndex: e.currentTarget.dataset.index });
+  },
+
+  onEditItemContent(e) {
+    this.setData({ [`items[${e.currentTarget.dataset.index}].content`]: e.detail.value });
+  },
+
+  onFinishEditItem() {
+    this.setData({ editingIndex: -1 });
+  },
+
+  /** 编辑日期 */
+  onEditDateChange(e) {
+    const idx = e.currentTarget.dataset.index;
+    const dateStr = e.detail.value;
+    const label = dateLabel(dateStr);
+    const tp = this.data.items[idx]._editTime || '';
+    const display = tp ? `${label} ${tp}` : label;
+    this.setData({
+      [`items[${idx}].timeDisplay`]: display,
+      [`items[${idx}]._datePart`]: label,
+      [`items[${idx}]._editDate`]: dateStr,
+    });
+  },
+
+  /** 编辑时间（保留已有日期，或默认今天） */
+  onEditTimeChange(e) {
+    const idx = e.currentTarget.dataset.index;
+    const timeStr = e.detail.value;
+    const item = this.data.items[idx];
+    const dateStr = item._editDate || new Date().toISOString().slice(0, 10);
+    const local = buildLocalTime(dateStr, timeStr);
+    const display = formatTime(local);
+    const parts = display.split(' ');
+    this.setData({
+      [`items[${idx}].time`]: local,
+      [`items[${idx}].timeDisplay`]: display,
+      [`items[${idx}]._datePart`]: parts[0],
+      [`items[${idx}]._timePart`]: parts[1],
+      [`items[${idx}]._editTime`]: timeStr,
+      [`items[${idx}]._hasTime`]: true,
+    });
+  },
+
+  // =========================================================================
+  // 底部抽屉菜单
+  // =========================================================================
+
+  onOpenSheet()  { this.setData({ showSheet: true }); },
+  onCloseSheet() { this.setData({ showSheet: false }); },
+  onStopPropagation() {},
+
+  onClearAll() {
+    const items = this.data.items.map(i => ({ ...i, status: 'rejected' }));
+    this.setData({ items, totalCount: 0, showSheet: false });
+  },
+
+  onRecognitionSettings() {
+    this.setData({ showSheet: false });
+    wx.showToast({ title: '识别设置即将上线', icon: 'none' });
+  },
+
+  // =========================================================================
+  // 内联添加事项
+  // =========================================================================
+
+  onAddInputChange(e) {
+    this.setData({ addInputText: e.detail.value });
+  },
+
+  onAddDateChange(e) {
+    const dateStr = e.detail.value;
+    const label = dateLabel(dateStr);
+    const tp = this.data.addTimePart;
+    const display = tp ? `${label} ${tp}` : label;
+    this.setData({ addTimeDate: dateStr, addTimeDisplay: display, addDatePart: label });
+  },
+
+  onAddTimeOnlyChange(e) {
+    const timeStr = e.detail.value;
+    const dateStr = this.data.addTimeDate || new Date().toISOString().slice(0, 10);
+    const local = buildLocalTime(dateStr, timeStr);
+    const display = formatTime(local);
+    const parts = display.split(' ');
+    this.setData({
+      addTimeTime: timeStr,
+      addTimeDate: dateStr,
+      addTime: local,
+      addTimeDisplay: display,
+      addDatePart: parts[0],
+      addTimePart: parts[1],
+      _addHasTime: true,
+    });
+  },
+
+  /** 确认添加一条（回车或点✓） */
+  onConfirmAddItem() {
+    const text = this.data.addInputText.trim();
+    if (!text) return;
+
+    const item = {
+      content: text,
+      time: this.data.addTime || null,
+      timeDisplay: this.data.addTimeDisplay || '',
+      scene: null,
+      iconName: DEFAULT_ICON,
+      emoji: '📋',
+      _hasTime: this.data._addHasTime || false,
+      _datePart: this.data._addHasTime ? (this.data.addTimeDisplay || '').split(' ')[0] : '',
+      _timePart: this.data._addHasTime ? (this.data.addTimeDisplay || '').split(' ')[1] : '',
+      _editDate: this.data.addTimeDate || '',
+      _editTime: this.data.addTimeTime || '',
+      status: 'pending',
+      _translateX: 0,
+      _transition: 'none',
+      _swipeDir: '',
+    };
+
+    const items = [...this.data.items, item];
+    const pending = items.filter(i => i.status !== 'rejected');
+    this.setData({ items, totalCount: pending.length, ...ADD_RESET });
+  },
+
+  // =========================================================================
+  // 确认入库
+  // =========================================================================
+
+  async onConfirmAll() {
+    const kept = this.data.items.filter(i => i.status !== 'rejected');
+    if (!kept.length) {
+      wx.showToast({ title: '没有要添加的事项', icon: 'none' });
+      return;
+    }
+
+    wx.showLoading({ title: '添加中...', mask: true });
+    try {
+      const res = await wx.cloud.callFunction({
+        name: 'taskCrud',
+        data: {
+          action: 'batchAdd',
+          tasks: kept.map(t => ({
+            content: t.content,
+            remind_at: t.time || null,
+            scene_id: t.scene || null,
+            created_by: 'user',
+          })),
+        },
+      });
+      wx.hideLoading();
+
+      if (res.result && res.result.success) {
+        wx.showToast({ title: `已添加 ${kept.length} 项`, icon: 'success' });
+        setTimeout(() => wx.navigateBack({ delta: 2 }), 800);
+      } else {
+        wx.showToast({ title: '添加失败，请重试', icon: 'none' });
+      }
+    } catch (e) {
+      wx.hideLoading();
+      console.error('[Jott] batchAdd 失败:', e);
+      wx.showToast({ title: '网络异常，请重试', icon: 'none' });
+    }
+  },
+
+  // =========================================================================
+  // 导航
+  // =========================================================================
+
+  onClose() {
+    wx.navigateBack();
+  },
 });

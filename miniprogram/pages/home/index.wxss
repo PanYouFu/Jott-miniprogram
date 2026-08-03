@@ -45,6 +45,11 @@
   padding: var(--space-sm) var(--space-md);
 }
 
+.greeting-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
 .greeting {
   font-size: 28rpx;
   font-weight: 400;
@@ -57,7 +62,8 @@
 }
 
 .settings-icon {
-  font-size: 36rpx;
+  display: flex;
+  align-items: center;
   padding: var(--space-xs);
 }
 
@@ -103,8 +109,8 @@
 /* 呼吸生效：3s 循环上下浮动 ±6rpx + 阴影同步脉动 */
 .jot-button.breathing {
   animation:
-    float-btn 3s ease-in-out infinite,
-    shadow-pulse 3s ease-in-out infinite;
+    float-btn 2s ease-in-out infinite,
+    shadow-pulse 2s ease-in-out infinite;
 }
 
 /* 按压时暂停呼吸 + 微缩 */

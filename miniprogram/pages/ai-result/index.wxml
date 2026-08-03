@@ -1,6 +1,130 @@
-<!-- Jott · 记一下 — ai-result -->
-<view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">ai-result</text>
+<!-- Jott — AI 解析结果页 -->
+<view class="page" style="padding-top: {{statusBarHeight}}px;">
+
+  <view class="header">
+    <view class="header-left" bindtap="onClose" hover-class="header-btn-pressed">
+      <jott-icon name="x" size="44" color="#504539" />
+    </view>
+    <text class="header-title">识别结果</text>
+    <view class="header-right"></view>
+  </view>
+
+  <scroll-view class="body-scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+
+    <view wx:if="{{showWaveform}}" class="waveform">
+      <view class="waveform-bar" style="animation-delay: 0s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.12s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.24s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.08s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.20s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.04s;"></view>
+      <view class="waveform-bar" style="animation-delay: 0.16s;"></view>
+    </view>
+
+    <view wx:if="{{rawText}}" class="raw-card">
+      <text class="raw-card-text">"{{rawText}}"</text>
+    </view>
+
+    <view class="results-header">
+      <text class="results-header-title">识别结果 ({{totalCount}})</text>
+      <view class="results-header-more" bindtap="onOpenSheet" hover-class="header-btn-pressed">
+        <jott-icon name="ellipsis-vertical" size="40" color="#504539" />
+      </view>
+    </view>
+
+    <view wx:for="{{items}}" wx:key="*this" class="item-card-wrapper">
+      <view class="item-card-outer">
+        <view class="item-card-bg">
+          <view class="item-card-bg-left {{item._swipeDir === 'left' ? 'item-card-bg-active' : ''}}">
+            <jott-icon name="trash-2" size="40" color="#ffffff" />
+          </view>
+        </view>
+
+        <!-- rejected 状态：撤回 -->
+        <view wx:if="{{item.status === 'rejected'}}" class="item-card item-card-rejected" style="transform: translateX({{item._translateX}}px); transition: {{item._transition}};" data-index="{{index}}" catchtap="onUndoReject">
+          <view class="item-card-icon"><jott-icon name="trash-2" size="40" color="#a73b21" /></view>
+          <view class="item-card-body"><text class="item-card-text-rejected">{{item.content}}</text></view>
+          <view class="item-card-undo"><text class="undo-text">撤回</text></view>
+        </view>
+
+        <!-- 正常 -->
+        <view wx:else class="item-card" style="transform: translateX({{item._translateX}}px); transition: {{item._transition}};" data-index="{{index}}" bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd" catchtap="onTapCard">
+          <view class="item-card-icon">
+            <block wx:if="{{item.iconName}}"><jott-icon name="{{item.iconName}}" size="36" color="#9B6E35" /></block>
+            <text wx:else class="item-card-emoji">{{item.iconEmoji}}</text>
+          </view>
+          <view class="item-card-body" catchtap="onStartEditText" data-index="{{index}}">
+            <block wx:if="{{editingIndex === index}}"><input class="item-card-input" value="{{item.content}}" data-index="{{index}}" bindinput="onEditItemContent" bindblur="onFinishEditItem" focus="{{true}}" /></block>
+            <text wx:else class="item-card-text">{{item.content}}</text>
+          </view>
+          <view class="item-card-time">
+            <view class="item-card-time-row">
+              <block wx:if="{{item._hasTime}}">
+                <picker mode="date" value="{{item._editDate}}" bindchange="onEditDateChange" data-index="{{index}}"><text class="time-badge time-badge-set">{{item._datePart}} </text></picker>
+                <picker mode="time" value="{{item._editTime}}" bindchange="onEditTimeChange" data-index="{{index}}"><text class="time-badge time-badge-set">{{item._timePart}}</text></picker>
+              </block>
+              <block wx:elif="{{item.timeDisplay}}">
+                <text class="time-badge time-badge-set">{{item.timeDisplay}}</text>
+                <picker mode="time" value="{{item._editTime}}" bindchange="onEditTimeChange" data-index="{{index}}"><jott-icon name="clock" size="28" color="#9B6E35" /></picker>
+              </block>
+              <block wx:else>
+                <picker mode="date" value="{{item._editDate}}" bindchange="onEditDateChange" data-index="{{index}}"><jott-icon name="calendar" size="28" color="#827568" /></picker>
+                <picker mode="time" value="{{item._editTime}}" bindchange="onEditTimeChange" data-index="{{index}}"><jott-icon name="clock" size="28" color="#827568" /></picker>
+              </block>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 内联添加 -->
+    <view class="add-item-inline">
+      <view class="add-item-inline-icon"><jott-icon name="plus" size="32" color="#827568" /></view>
+      <input class="add-item-inline-input" placeholder="添加新事项..." placeholder-class="add-item-placeholder" value="{{addInputText}}" bindinput="onAddInputChange" bindconfirm="onConfirmAddItem" confirm-type="done" />
+      <block wx:if="{{_addHasTime}}">
+        <picker mode="date" value="{{addTimeDate}}" bindchange="onAddDateChange"><text class="add-item-action-text">{{addDatePart}} </text></picker>
+        <picker mode="time" value="{{addTimeTime}}" bindchange="onAddTimeOnlyChange"><text class="add-item-action-text">{{addTimePart}}</text></picker>
+      </block>
+      <block wx:elif="{{addTimeDate}}">
+        <text class="add-item-action-text">{{addTimeDisplay}}</text>
+        <picker mode="time" value="{{addTimeTime}}" bindchange="onAddTimeOnlyChange"><jott-icon name="clock" size="32" color="#9B6E35" /></picker>
+      </block>
+      <block wx:else>
+        <picker mode="date" value="{{addTimeDate}}" bindchange="onAddDateChange"><jott-icon name="calendar" size="32" color="#827568" /></picker>
+        <picker mode="time" value="{{addTimeTime}}" bindchange="onAddTimeOnlyChange"><jott-icon name="clock" size="32" color="#827568" /></picker>
+      </block>
+      <view wx:if="{{addInputText}}" class="add-item-confirm" bindtap="onConfirmAddItem" hover-class="add-item-confirm-pressed">
+        <jott-icon name="circle-check-big" size="28" color="#ffffff" />
+      </view>
+    </view>
+
+    <view wx:if="{{items.length > 0}}" class="swipe-hint"><text class="swipe-hint-text">左滑卡片以移除</text></view>
+    <view class="scroll-bottom-spacer"></view>
+  </scroll-view>
+
+  <!-- 底部菜单 -->
+  <view wx:if="{{showSheet}}" class="sheet-overlay" bindtap="onCloseSheet">
+    <view class="sheet-panel" catchtap="onStopPropagation">
+      <view class="sheet-handle"></view>
+      <text class="sheet-title">全局操作</text>
+      <view class="sheet-item" bindtap="onClearAll" hover-class="sheet-item-pressed">
+        <jott-icon name="trash-2" size="40" color="#a73b21" />
+        <text class="sheet-item-text sheet-item-text-danger">清空所有结果</text>
+      </view>
+      <view class="sheet-divider"></view>
+      <view class="sheet-item" bindtap="onRecognitionSettings" hover-class="sheet-item-pressed">
+        <jott-icon name="settings" size="40" color="#827568" />
+        <text class="sheet-item-text">识别偏好设置</text>
+      </view>
+      <view class="sheet-cancel-btn" bindtap="onCloseSheet" hover-class="sheet-cancel-btn-pressed"><text class="sheet-cancel-text">取消</text></view>
+    </view>
+  </view>
+
+  <!-- 底部操作栏 -->
+  <view class="footer">
+    <view class="footer-btn footer-btn-filled footer-btn-full" bindtap="onConfirmAll" hover-class="footer-btn-pressed">
+      <jott-icon name="circle-check-big" size="36" color="#ffffff" />
+      <text class="footer-btn-text-filled">确认添加</text>
+    </view>
   </view>
 </view>

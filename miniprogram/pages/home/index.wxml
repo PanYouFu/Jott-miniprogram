@@ -19,9 +19,11 @@
        只有左上问候语和右上设置图标，极简
        ============================================================ -->
   <view class="navbar">
-    <text class="greeting">下午好</text>
-    <view class="nav-actions">
-      <text class="settings-icon" bindtap="onTapSettings">⚙️</text>
+    <view class="greeting-row">
+      <text class="greeting">{{greeting}}</text>
+      <view class="settings-icon" bindtap="onTapSettings">
+        <jott-icon name="settings" size="40" color="#504539" />
+      </view>
     </view>
   </view>
 

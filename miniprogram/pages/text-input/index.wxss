@@ -1,4 +1,142 @@
-/* Jott · 记一下 — text-input */
-.page { min-height: 100vh; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
-.page-placeholder { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
-.placeholder-text { color: var(--color-text-muted); font-size: 28rpx; }
+/* Jott — 文字输入页（Stitch 新版） */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+/* 导航栏：左对齐，关闭+标题同行 */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-bg);
+}
+.header-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs);
+  border-radius: var(--radius-full);
+  transition: transform 0.15s ease;
+}
+.header-btn-pressed {
+  background: var(--color-surface-low);
+  transform: scale(0.95);
+}
+.header-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* 输入区 */
+.input-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-lg) var(--space-xl) 0;
+  overflow-y: auto;
+}
+
+.textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 32rpx;
+  line-height: 1.8;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  padding: 0;
+  box-sizing: border-box;
+  min-height: 48rpx;
+}
+.textarea-placeholder {
+  color: var(--color-text-muted);
+  font-size: 32rpx;
+  line-height: 1.8;
+}
+
+/* 操作按钮区 */
+.input-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+  padding-bottom: calc(var(--space-xl) + 120rpx);
+}
+
+/* 胶囊按钮 */
+.action-btn {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  background: var(--color-surface);
+  border-radius: var(--radius-full);
+}
+.action-btn-pressed {
+  background: var(--color-surface-low);
+  transform: scale(0.95);
+}
+.action-btn-text {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.action-btn-text.primary {
+  color: var(--color-primary);
+}
+
+/* AI 提示 */
+.ai-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.ai-hint-text {
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+/* 解析按钮 */
+.parse-footer {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-md) var(--space-xl);
+  padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--color-bg) 60%, transparent);
+  z-index: 10;
+}
+.parse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 600rpx;
+  padding: var(--space-md) 0;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-bubble);
+}
+.parse-btn-pressed {
+  opacity: 0.9;
+  transform: scale(0.98);
+}
+.parse-btn-text {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.05em;
+}
