@@ -22,7 +22,7 @@
  *   3. 调 getRecentTasks() 获取最近待办（待办胶囊用）
  *   → setData 更新视图
  *
- * 当前阶段用本地 Mock 数据，后续替换为云函数调用。
+ * 通过 taskCrud 云函数获取真实数据。onShow 时自动刷新。
  *
  * ============================================================================
  * 对应设计
@@ -58,6 +58,7 @@ Page({
 
     // 待办胶囊（最近 2-3 条）
     recentTasks: [],
+    recentMoreCount: 0, // 超出胶囊展示上限(2条)的剩余条数，>0 时显示 "+N项"
 
     // "全部"入口显示的待办总数
     // 如果 >0，页面上的"全部"标签可以高亮
@@ -90,67 +91,122 @@ Page({
   },
 
   // =========================================================================
-  // 数据加载（当前阶段用 Mock 数据）
+  // 数据加载（云函数调用）
   // =========================================================================
 
   /**
    * 加载场景状态
-   * TODO 阶段二：替换为云函数 callFunction('getSceneStatus')
+   *
+   * 调用 taskCrud.getSceneStatus 获取每个场景的待办数量和历史状态，
+   * 映射为首页场景块的展示数据。
    */
   loadSceneStatus() {
-    // --- Mock 数据（开发阶段）---
-    // 模拟：上班有 5 项待确认，出门全部完成，购物从未创建
-    const mockStatus = {
-      goout: { pendingCount: 0, hasHistory: true },   // ✅ 已完成
-      work:  { pendingCount: 5, hasHistory: true },    // 5项待确认
-      shop:  { pendingCount: 0, hasHistory: false },   // 空
-    };
+    const sceneIds = this.data.scenes.map(s => s.id);
 
-    const scenes = this.data.scenes.map((scene) => {
-      const status = mockStatus[scene.id];
-      if (!status || (!status.pendingCount && !status.hasHistory)) {
-        return { ...scene, status: '空', statusType: 'empty' };
-      }
-      if (status.pendingCount > 0) {
-        return {
-          ...scene,
-          status: `${status.pendingCount}项待确认`,
-          statusType: 'pending',
-        };
-      }
-      return { ...scene, status: '✅', statusType: 'done' };
+    wx.cloud.callFunction({
+      name: 'taskCrud',
+      data: { action: 'getSceneStatus', sceneIds },
+    }).then((res) => {
+      const result = res.result;
+      if (!result || !result.success) { return; }
+
+      // 将云函数返回的 scenes 数组转为 { sceneId → { pendingCount, hasHistory } } 映射
+      const statusMap = {};
+      (result.scenes || []).forEach((s) => {
+        statusMap[s.sceneId] = { pendingCount: s.pendingCount, hasHistory: s.hasHistory };
+      });
+
+      const scenes = this.data.scenes.map((scene) => {
+        const status = statusMap[scene.id];
+        if (!status || (!status.pendingCount && !status.hasHistory)) {
+          return { ...scene, status: '空', statusType: 'empty' };
+        }
+        if (status.pendingCount > 0) {
+          return {
+            ...scene,
+            status: `${status.pendingCount}项待确认`,
+            statusType: 'pending',
+          };
+        }
+        return { ...scene, status: '✅', statusType: 'done' };
+      });
+
+      const totalPending = scenes
+        .filter(s => s.statusType === 'pending')
+        .reduce((sum, s) => {
+          const num = parseInt(s.status) || 0;
+          return sum + num;
+        }, 0);
+
+      this.setData({ scenes, totalPending });
+    }).catch((err) => {
+      console.error('[Jott] loadSceneStatus 失败:', err);
     });
-
-    const totalPending = scenes
-      .filter(s => s.statusType === 'pending')
-      .reduce((sum, s) => {
-        const num = parseInt(s.status) || 0;
-        return sum + num;
-      }, 0);
-
-    this.setData({ scenes, totalPending });
   },
 
   /**
    * 加载最近待办（待办胶囊用）
-   * TODO 阶段二：替换为云函数 callFunction('getRecentTasks', { limit: 3 })
+   *
+   * 调用 taskCrud.getRecentTasks 获取最近 N 条待办，
+   * 首页胶囊最多展示 2 条，超出部分显示为 "+N项"。
    */
   loadRecentTasks() {
-    // --- Mock 数据（开发阶段）---
-    const mockTasks = [
-      { content: '取快递', remindTime: '明天 15:00', sceneId: null },
-      { content: '交水电费', remindTime: '后天', sceneId: null },
-      { content: '买牛奶', remindTime: null, sceneId: 'shop' },
-    ];
+    wx.cloud.callFunction({
+      name: 'taskCrud',
+      data: { action: 'getRecentTasks', limit: 3 },
+    }).then((res) => {
+      const result = res.result;
+      if (!result || !result.success) { return; }
 
-    // 超过 3 条时，实际展示 2 条 + "+N项"
-    const displayTasks = mockTasks.slice(0, 2);
-    const moreCount = mockTasks.length - 2;
+      const tasks = (result.tasks || []).map((t) => ({
+        content: t.content,
+        remindTime: this._formatRemindTime(t.remind_at),
+        sceneId: t.scene_id || null,
+      }));
 
-    this.setData({
-      recentTasks: displayTasks,
-      recentMoreCount: moreCount > 0 ? moreCount : 0,
+      // 首页胶囊最多展示 2 条，超出部分计为 "+N项"
+      const displayTasks = tasks.slice(0, 2);
+      const moreCount = tasks.length - 2;
+
+      this.setData({
+        recentTasks: displayTasks,
+        recentMoreCount: moreCount > 0 ? moreCount : 0,
+      });
+    }).catch((err) => {
+      console.error('[Jott] loadRecentTasks 失败:', err);
     });
+  },
+
+  // =========================================================================
+  // 工具方法
+  // =========================================================================
+
+  /**
+   * 将 remind_at（ISO 字符串或 Date）格式化为胶囊展示用短文本
+   * @param {string|Date|null} remindAt
+   * @returns {string|null} 如 "今天 15:00"、"明天"、"8月3日"
+   */
+  _formatRemindTime(remindAt) {
+    if (!remindAt) return null;
+
+    const d = new Date(remindAt);
+    if (isNaN(d.getTime())) return null;
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const tomorrow = new Date(today.getTime() + 86400000);
+    const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+    const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const dateStr = `${d.getMonth() + 1}月${d.getDate()}日`;
+
+    if (target.getTime() === today.getTime()) {
+      return `今天 ${timeStr}`;
+    }
+    if (target.getTime() === tomorrow.getTime()) {
+      return d.getHours() ? `明天 ${timeStr}` : '明天';
+    }
+    return dateStr;
   },
 
   // =========================================================================
