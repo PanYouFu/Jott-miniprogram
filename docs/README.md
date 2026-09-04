@@ -1,0 +1,38 @@
+# docs 文档索引 — 分级地图
+
+> 阅读顺序 = 编号顺序(L0 产品 → L1/L2 总设计 → L3 视觉)。横向的 `2-research/` 是 AI 技术预研支线。
+> **动代码前**,先读对应 `features/<feature>/` 里的当期文档。
+
+## 文档分层(怎么放新文档)
+
+| 层 | 放哪 | 内容 | git |
+|---|---|---|---|
+| L0 | `0-prd/` | 产品需求(PRD) | ✅ |
+| L1–L3 | `1-design/` | 总设计 / 交互·数据详设 / 视觉·Stitch 映射 | ✅ |
+| — | `2-research/` | 技术预研(AI 等,横向参考) | ✅ |
+| 当期 | `features/<feature>/` | 每期 feature 的 design → dev → retro → blueprint,同功能同目录 | ✅ |
+
+**约定**:跨功能、长期有效的 → 上面四层;某一次迭代的过程产出 → `features/<feature>/`。文件名稳定、不轻易搬;每份文档顶部保留元信息行 `> 层级:… | 状态:… | 日期`。
+
+## 文档清单
+
+| 层 | 文档 | 一句话 | 状态 |
+|---|---|---|---|
+| L0 | `0-prd/Jott-product-requirements.md` | PRD:定位 / 核心概念 / 11 屏 / 分阶段功能 | 进行中(部分交付) |
+| L1 | `1-design/Jott-design-doc.md` | 总设计:产品定位、场景生命周期、交互总览 | 设计完成 |
+| L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
+| L3 | `1-design/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射与读取优先级 | 工具索引 |
+| — | `2-research/Jott-ai-concepts-pseudocode.md` | AI 预研:prompt / function-calling / RAG / agent | 参考 |
+| F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
+| F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
+| F2 | `features/f2-text-input/Jott-dev-f2-retrospective.md` | F2 复盘(关键决策与教训) | 完成 |
+| F4 | `features/f4-scene-checklist/2026-08-11-f4-scene-checklist-design.md` | 场景清单(scene-empty + scene-checklist)设计稿 | 待实现 |
+
+## 改动前阅读指引(代码 ↔ 文档)
+
+| 想改 | 先读 |
+|---|---|
+| 首页 / text-input / ai-result 链路 | `features/home/`、`features/f2-text-input/`、`1-design/Jott-design-doc.md` |
+| scene-empty / scene-checklist(F4) | `features/f4-scene-checklist/` |
+| 视觉还原 / 找设计稿 | `1-design/Jott-stitch-mapping.md` → `UI/`(gitignore,磁盘在) |
+| 全局样式 / 设计 Token | `miniprogram/app.wxss`(CSS 变量) |

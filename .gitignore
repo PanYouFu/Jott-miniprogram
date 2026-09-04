@@ -1,3 +1,13 @@
 node_modules/
 *.log
 .DS_Store
+
+# frontend-workflow 机器状态:忽略 gate 进度/日志,但保留 manifest(仓库事实,供克隆共享)
+.claude/workflow/*
+!.claude/workflow/manifest.json
+
+# Stitch 设计草稿(工作稿,不提交;磁盘保留供 AI/工具读取)
+UI/
+
+# 本地权限(含本机绝对路径),不提交
+.claude/settings.local.json

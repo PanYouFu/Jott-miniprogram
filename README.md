@@ -20,7 +20,16 @@
 ## 项目结构
 
 ```
-Jott-miniprogram/
+Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家桶）
+├── CLAUDE.md                     # 项目约定 + 目录地图（新会话先读）
+├── docs/                         # 常青主设计文档（提交）
+│   ├── Jott-product-requirements.md
+│   ├── Jott-design-doc.md
+│   ├── Jott-interaction-data-model.md
+│   ├── Jott-ai-concepts-pseudocode.md
+│   ├── 2026-08-11-f4-scene-checklist-design.md
+│   └── features/<feature>/       # per-feature 工作论文（brief/design/blueprint）
+├── UI/                           # Stitch 设计草稿（gitignore，磁盘保留供 AI/工具读取）
 ├── miniprogram/
 │   ├── app.js                    # 应用入口（CloudBase 初始化 + 全局数据）
 │   ├── app.json                  # 页面注册 + 窗口配置（自定义导航栏）
@@ -37,14 +46,10 @@ Jott-miniprogram/
 │   │   └── settings/             # 我的（设置 + 统计 + 场景管理）
 │   └── components/               # 可复用组件
 ├── cloudfunctions/
-│   ├── quickstartFunctions/      # 模板云函数（getOpenId，待迁移）
-│   ├── parseUserInput/           # TODO: AI 文本拆解
-│   └── taskCrud/                 # TODO: 待办增删改查
-└── docs/                         # 设计文档（在上级目录）
-    ├── Jott-product-requirements.md
-    ├── Jott-design-doc.md
-    ├── Jott-interaction-data-model.md
-    └── Jott-ai-concepts-pseudocode.md
+│   ├── quickstartFunctions/      # 模板云函数（getOpenId）
+│   ├── parseUserInput/           # AI 文本拆解（DeepSeek 代理，F2 已交付）
+│   └── taskCrud/                 # 待办 CRUD（batchAdd/getByScene/completeTask 等）
+└── project.config.json           # 微信开发者工具项目配置
 ```
 
 ## 技术栈
