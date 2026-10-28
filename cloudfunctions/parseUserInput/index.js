@@ -11,7 +11,7 @@ const { buildSystemPrompt } = require('./prompt');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || 'sk-41f81644028043ef87fdd3744e033b2d';
-const DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
+const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 
 exports.main = async (event) => {
   const { text } = event;
