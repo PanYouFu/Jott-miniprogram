@@ -1,4 +1,8 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "jott-icon": "../../components/jott-icon/index",
+    "bubble-grid": "../../components/bubble-grid/index",
+    "card-flow": "../../components/card-flow/index"
+  },
   "navigationStyle": "custom"
 }

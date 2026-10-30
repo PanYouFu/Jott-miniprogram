@@ -1,0 +1,131 @@
+.card-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: 837rpx;   /* 670rpx 宽 × 4:5，与设计稿一致 */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.card-back-2 {
+  transform: translateY(24rpx) scale(0.90);
+  background: var(--color-surface-low);
+  opacity: 0.4;
+}
+
+.card-back-1 {
+  transform: translateY(12rpx) scale(0.95);
+  background: var(--color-surface);
+  opacity: 0.8;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: var(--space-md);
+  box-sizing: border-box;
+}
+
+.card-front {
+  background: var(--color-card);
+  box-shadow: var(--shadow-bubble);
+  border: 2rpx solid rgba(212, 196, 181, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xl);
+  box-sizing: border-box;
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+}
+
+.card-dragging {
+  transition: none;
+}
+
+.glow-right {
+  box-shadow: 20rpx 0 40rpx -20rpx rgba(91, 98, 48, 0.3);
+}
+
+.glow-left {
+  box-shadow: -20rpx 0 40rpx -20rpx rgba(80, 69, 57, 0.2);
+}
+
+.card-icon {
+  margin-bottom: var(--space-lg);
+  opacity: 0.1;
+}
+
+.card-emoji {
+  font-size: 128rpx;
+  line-height: 1;
+}
+
+.card-text {
+  color: var(--color-text);
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  word-break: break-all;
+}
+
+.card-leaf {
+  color: var(--color-ai);
+  font-size: 28rpx;
+  line-height: 1;
+}
+
+.card-leaf-front {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md);
+}
+
+/* 手势提示 */
+.gesture-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: var(--space-lg);
+  padding: 0 var(--space-md);
+  box-sizing: border-box;
+  opacity: 0.6;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.legend-text {
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+}
+
+/* 进度点 */
+.dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--space-md);
+}
+
+.dot {
+  width: 16rpx;
+  height: 16rpx;
+  margin: 0 8rpx;
+  border-radius: 50%;
+  background: var(--color-outline-variant);
+  transition: background 0.2s ease;
+}
+
+.dot-on {
+  background: var(--color-primary);
+}

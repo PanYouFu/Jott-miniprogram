@@ -7,6 +7,10 @@
  * 入库：确认后调用 taskCrud.batchAdd 云函数批量写入。
  */
 
+const { resolveSceneId } = require('../../utils/scene');
+
+const app = getApp();
+
 // ─── 工具函数 ────────────────────────────────────────────────
 
 /** 时间字符串 → "8月3日 15:30"（本地时间，去时区） */
@@ -93,18 +97,39 @@ Page({
 
   onLoad() {
     const sysInfo = wx.getSystemInfoSync();
-    const channel = this.getOpenerEventChannel();
+    this._statusBarHeight = sysInfo.statusBarHeight;
 
-    channel.on('transferData', (data) => {
-      const items = (data.items || []).map(enrichItem);
-      this.setData({
-        source: data.source || 'text',
-        rawText: data.rawText || '',
-        showWaveform: data.source === 'voice',
-        items,
-        totalCount: items.length,
-        statusBarHeight: sysInfo.statusBarHeight,
-      });
+    // 场景上下文快照：提交时用它覆盖 AI 的场景判断
+    this._currentScene = app.globalData.currentScene;
+
+    // 场景空状态 → ai-result 走 redirectTo，用 globalData 传数据
+    const pending = app.globalData.pendingParse;
+    if (pending) {
+      app.globalData.pendingParse = null;
+      this._applyData(pending);
+      return;
+    }
+
+    // 文字输入页走 eventChannel
+    const channel = this.getOpenerEventChannel();
+    channel.on('transferData', (data) => this._applyData(data));
+  },
+
+  onUnload() {
+    // 页面已离开时不要再执行延迟跳转
+    clearTimeout(this._navTimer);
+  },
+
+  /** 把解析结果写入页面数据（两个来源共用） */
+  _applyData(data) {
+    const items = (data.items || []).map(enrichItem);
+    this.setData({
+      source: data.source || 'text',
+      rawText: data.rawText || '',
+      showWaveform: data.source === 'voice',
+      items,
+      totalCount: items.length,
+      statusBarHeight: this._statusBarHeight,
     });
   },
 
@@ -280,6 +305,7 @@ Page({
 
     const item = {
       content: text,
+      _manual: true,
       time: this.data.addTime || null,
       timeDisplay: this.data.addTimeDisplay || '',
       scene: null,
@@ -314,15 +340,22 @@ Page({
 
     wx.showLoading({ title: '添加中...', mask: true });
     try {
+      const scene = this._currentScene;
+      const presetScenes = app.globalData.presetScenes;
+
       const res = await wx.cloud.callFunction({
         name: 'taskCrud',
         data: {
           action: 'batchAdd',
           tasks: kept.map(t => ({
             content: t.content,
+            icon_name: t.icon_name || t.iconName || null,
+            emoji: t.emoji || t.iconEmoji || null,
             remind_at: t.time || null,
-            scene_id: t.scene || null,
-            created_by: 'user',
+            // 场景流程下用当前场景覆盖 AI 的判断
+            scene_id: scene ? scene.sceneId : resolveSceneId(t.scene, presetScenes),
+            list_id: scene ? scene.listId : null,
+            created_by: t._manual ? 'user' : 'ai_suggest',
           })),
         },
       });
@@ -330,7 +363,22 @@ Page({
 
       if (res.result && res.result.success) {
         wx.showToast({ title: `已添加 ${kept.length} 项`, icon: 'success' });
-        setTimeout(() => wx.navigateBack({ delta: 2 }), 800);
+
+        // 建清单链路：redirectTo 直接用 checklist 替换当前页
+        const redirectUrl = scene && scene.flow === 'create'
+          ? `/pages/scene-checklist/index?sceneId=${scene.sceneId}`
+            + `&sceneName=${encodeURIComponent(scene.name)}`
+            + `&sceneIcon=${encodeURIComponent(scene.icon)}`
+          : null;
+
+        this._navTimer = setTimeout(() => {
+          app.globalData.currentScene = null;
+          if (redirectUrl) {
+            wx.redirectTo({ url: redirectUrl });
+          } else {
+            wx.navigateBack({ delta: 2 });
+          }
+        }, 800);
       } else {
         wx.showToast({ title: '添加失败，请重试', icon: 'none' });
       }

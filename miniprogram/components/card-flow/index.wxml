@@ -1,0 +1,46 @@
+<view class="card-stage">
+  <!-- 背后的两张卡 -->
+  <view wx:if="{{visible.length > 2}}" class="card card-back-2"></view>
+
+  <view wx:if="{{visible.length > 1}}" class="card card-back-1">
+    <text class="card-leaf">🍃</text>
+  </view>
+
+  <!-- 顶层活跃卡 -->
+  <view
+    wx:if="{{visible.length > 0}}"
+    class="card card-front {{dragging ? 'card-dragging' : ''}} {{dir ? 'glow-' + dir : ''}}"
+    style="transform: translateX({{dx}}px) rotate({{rotate}}deg);"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+  >
+    <text wx:if="{{visible[0].created_by === 'ai_suggest'}}" class="card-leaf card-leaf-front">🍃</text>
+
+    <view class="card-icon">
+      <block wx:if="{{visible[0].iconName}}">
+        <jott-icon name="{{visible[0].iconName}}" size="128" color="#9B6E35" />
+      </block>
+      <text wx:else class="card-emoji">{{visible[0].iconEmoji}}</text>
+    </view>
+
+    <text class="card-text">{{visible[0].content}}</text>
+  </view>
+</view>
+
+<!-- 手势提示 -->
+<view class="gesture-legend">
+  <view class="legend-item">
+    <jott-icon name="arrow-left" size="28" color="#827568" />
+    <text class="legend-text">跳过</text>
+  </view>
+  <view class="legend-item">
+    <text class="legend-text">完成</text>
+    <jott-icon name="arrow-right" size="28" color="#827568" />
+  </view>
+</view>
+
+<!-- 进度点 -->
+<view wx:if="{{dots.length > 0}}" class="dots">
+  <view wx:for="{{dots}}" wx:key="i" class="dot {{item.on ? 'dot-on' : ''}}"></view>
+</view>

@@ -32,6 +32,7 @@
  */
 
 const app = getApp();
+const { formatRemindTime } = require('../../utils/time');
 
 Page({
 
@@ -86,8 +87,22 @@ Page({
    * 确保场景状态和待办胶囊总是最新的
    */
   onShow() {
+    // 首页可见 = 不在任何场景流程里，清掉可能残留的场景上下文
+    app.globalData.currentScene = null;
+
+    clearTimeout(this._doneRetryTimer);
+    this._doneRetryCount = 0;
+
     this.loadSceneStatus();
     this.loadRecentTasks();
+  },
+
+  onHide() {
+    clearTimeout(this._doneRetryTimer);
+  },
+
+  onUnload() {
+    clearTimeout(this._doneRetryTimer);
   },
 
   // =========================================================================
@@ -110,17 +125,20 @@ Page({
       const result = res.result;
       if (!result || !result.success) { return; }
 
-      // 将云函数返回的 scenes 数组转为 { sceneId → { pendingCount, hasHistory } } 映射
+      // sceneId → 云函数返回的场景状态
       const statusMap = {};
       (result.scenes || []).forEach((s) => {
-        statusMap[s.sceneId] = { pendingCount: s.pendingCount, hasHistory: s.hasHistory };
+        statusMap[s.sceneId] = s;
       });
 
       const scenes = this.data.scenes.map((scene) => {
         const status = statusMap[scene.id];
-        if (!status || (!status.pendingCount && !status.hasHistory)) {
+
+        // 没有进行中清单 = 空；完成即关闭，不再看历史记录
+        if (!status || !status.hasActiveList) {
           return { ...scene, status: '空', statusType: 'empty' };
         }
+
         if (status.pendingCount > 0) {
           return {
             ...scene,
@@ -128,20 +146,39 @@ Page({
             statusType: 'pending',
           };
         }
+
         return { ...scene, status: '✅', statusType: 'done' };
       });
 
-      const totalPending = scenes
-        .filter(s => s.statusType === 'pending')
-        .reduce((sum, s) => {
-          const num = parseInt(s.status) || 0;
-          return sum + num;
-        }, 0);
+      const totalPending = (result.scenes || []).reduce(
+        (sum, s) => sum + (s.pendingCount || 0),
+        0
+      );
 
       this.setData({ scenes, totalPending });
+      this._scheduleDoneRecheck(scenes);
     }).catch((err) => {
       console.error('[Jott] loadSceneStatus 失败:', err);
     });
+  },
+
+  /**
+   * ✅ 是瞬态：清单页关闭 list 是异步的，首页 onShow 可能先读到「有清单但 pending=0」。
+   * 命中 ✅ 时短轮询重算，等 closeList 落库后自然变「空」。
+   */
+  _scheduleDoneRecheck(scenes) {
+    const hasDone = scenes.some(s => s.statusType === 'done');
+
+    if (!hasDone) {
+      this._doneRetryCount = 0;
+      return;
+    }
+
+    if (this._doneRetryCount >= 3) return;
+
+    this._doneRetryCount += 1;
+    clearTimeout(this._doneRetryTimer);
+    this._doneRetryTimer = setTimeout(() => this.loadSceneStatus(), 800);
   },
 
   /**
@@ -160,7 +197,7 @@ Page({
 
       const tasks = (result.tasks || []).map((t) => ({
         content: t.content,
-        remindTime: this._formatRemindTime(t.remind_at),
+        remindTime: formatRemindTime(t.remind_at),
         sceneId: t.scene_id || null,
       }));
 
@@ -178,38 +215,6 @@ Page({
   },
 
   // =========================================================================
-  // 工具方法
-  // =========================================================================
-
-  /**
-   * 将 remind_at（ISO 字符串或 Date）格式化为胶囊展示用短文本
-   * @param {string|Date|null} remindAt
-   * @returns {string|null} 如 "今天 15:00"、"明天"、"8月3日"
-   */
-  _formatRemindTime(remindAt) {
-    if (!remindAt) return null;
-
-    const d = new Date(remindAt);
-    if (isNaN(d.getTime())) return null;
-
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(today.getTime() + 86400000);
-    const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-    const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    const dateStr = `${d.getMonth() + 1}月${d.getDate()}日`;
-
-    if (target.getTime() === today.getTime()) {
-      return `今天 ${timeStr}`;
-    }
-    if (target.getTime() === tomorrow.getTime()) {
-      return d.getHours() ? `明天 ${timeStr}` : '明天';
-    }
-    return dateStr;
-  },
-
-  // =========================================================================
   // 事件处理
   // =========================================================================
 
@@ -217,6 +222,7 @@ Page({
    * 点按「记一下」→ 跳转文字输入页
    */
   onTapJot() {
+    app.globalData.currentScene = null;
     wx.navigateTo({ url: '/pages/text-input/index' });
   },
 

@@ -1,6 +1,153 @@
-<!-- Jott · 记一下 — scene-checklist -->
-<view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">scene-checklist</text>
+<!-- Jott · 记一下 — 场景清单 -->
+<view class="page {{doneExpanded ? 'page-scroll' : ''}}">
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <!-- 加载 / 关闭失败 -->
+  <view wx:if="{{loading}}" class="state-screen">
+    <text class="state-text">正在整理清单...</text>
   </view>
+
+  <view wx:elif="{{closeFailed}}" class="state-screen">
+    <text class="state-text">清单已完成，但同步失败了</text>
+    <view class="state-btn" bindtap="onRetryClose">重试</view>
+  </view>
+
+  <block wx:else>
+    <!-- 导航：右上角是微信原生胶囊的地盘，不放任何点击热区 -->
+    <view class="navbar">
+      <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed">
+        <jott-icon name="chevron-left" size="44" color="#504539" />
+      </view>
+      <view class="nav-spacer"></view>
+    </view>
+
+    <!-- 头部 -->
+    <view class="header">
+      <text class="scene-title">{{sceneIcon}} {{sceneName}}</text>
+
+      <view wx:if="{{aiCount > 0}}" class="ai-tag">
+        <jott-icon name="sparkles" size="22" color="#5b6230" />
+        <text>AI准备了{{aiCount}}项</text>
+      </view>
+
+      <!-- 进度环只属于气泡模式；卡片模式的进度在卡堆下方用小圆点 -->
+      <view wx:if="{{mode === 'bubble'}}" class="ring-wrap">
+        <canvas type="2d" id="progressRing" class="ring-canvas"></canvas>
+        <view class="ring-center">
+          <text class="ring-num">{{doneCount}}/{{totalCount}}</text>
+          <text class="ring-label">已确认</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 主体 -->
+    <view
+      class="body"
+      style="{{bodyLockHeight ? 'height: ' + bodyLockHeight + 'px; flex: 0 0 auto;' : ''}}"
+    >
+      <block wx:if="{{pendingCount > 0}}">
+        <bubble-grid
+          wx:if="{{mode === 'bubble'}}"
+          id="bubbleGrid"
+          class="bubble-grid-host"
+          items="{{pending}}"
+          version="{{bubbleVersion}}"
+          bind:complete="onComplete"
+        />
+
+        <card-flow
+          wx:elif="{{mode === 'card' && !deckEnded}}"
+          class="card-flow-host"
+          items="{{pending}}"
+          version="{{cardVersion}}"
+          done-count="{{doneCount}}"
+          total-count="{{totalCount}}"
+          bind:complete="onComplete"
+          bind:skip="onSkip"
+          bind:deckend="onDeckEnd"
+        />
+      </block>
+
+      <!-- 牌堆结束（有跳过项） -->
+      <view wx:if="{{deckEnded}}" class="deck-end">
+        <text class="deck-end-title">还有 {{pendingCount}} 项没处理</text>
+        <view class="deck-end-actions">
+          <view class="ghost-btn" bindtap="onRetryDeck">再看一遍</view>
+          <view class="ghost-btn" bindtap="onBack">先这样</view>
+        </view>
+      </view>
+
+      <!-- 首次进入卡片模式的一次性手势提示 -->
+      <view wx:if="{{cardHintVisible}}" class="card-hint">
+        <text>右滑完成 · 左滑跳过</text>
+      </view>
+
+      <!-- 庆典 -->
+      <view wx:if="{{showCelebration}}" class="celebration">
+        <view class="ripple r1"></view>
+        <view class="ripple r2"></view>
+        <view class="ripple r3"></view>
+        <text class="celebration-emoji">🎉</text>
+        <text class="celebration-text">全部搞定</text>
+        <view class="new-list-btn" bindtap="onNewList">新建清单</view>
+      </view>
+
+      <!-- 完成撤销条：两种模式共用，3 秒内可撤销 -->
+      <view wx:if="{{undoVisible}}" class="undo-bar">
+        <text class="undo-text">已确认「{{undoText}}」</text>
+        <view class="undo-btn" bindtap="onUndo" hover-class="undo-btn-pressed">撤销</view>
+      </view>
+    </view>
+
+    <!-- 已完成折叠区 -->
+    <view wx:if="{{doneCount > 0}}" class="done-section">
+      <view class="done-header" bindtap="onToggleDone">
+        <text class="done-title">已完成 {{doneCount}} 项</text>
+        <text class="done-chevron {{doneExpanded ? 'done-chevron-open' : ''}}">⌄</text>
+      </view>
+
+      <view wx:if="{{doneExpanded}}" class="done-list">
+        <view
+          wx:for="{{done}}"
+          wx:key="_id"
+          class="done-row"
+          data-task-id="{{item._id}}"
+          bindtap="onRestore"
+          hover-class="done-row-pressed"
+        >
+          <view class="done-row-icon">
+            <block wx:if="{{item.iconName}}">
+              <jott-icon name="{{item.iconName}}" size="30" color="#827568" />
+            </block>
+            <text wx:else>{{item.iconEmoji}}</text>
+          </view>
+          <text class="done-row-text">{{item.content}}</text>
+          <text wx:if="{{item.timeLabel}}" class="done-row-time">{{item.timeLabel}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部 -->
+    <view class="footer">
+      <view class="footer-row">
+        <view class="footer-left">
+          <view class="sort-btn" bindtap="onToggleSort">
+            {{sortMode === 'due' ? '按时间' : '按添加'}} ⇅
+          </view>
+          <view class="mode-btn" bindtap="onToggleMode" hover-class="mode-btn-pressed">
+            <text class="mode-icon">{{mode === 'bubble' ? '◉' : '▣'}}</text>
+            <text>{{mode === 'bubble' ? '气泡' : '卡片'}}</text>
+          </view>
+        </view>
+        <text wx:if="{{mode === 'bubble'}}" class="footer-hint">
+          轻点完成 · 下方可撤回
+        </text>
+      </view>
+
+      <view wx:if="{{!showCelebration}}" class="add-btn" bindtap="onAdd" hover-class="add-btn-pressed">
+        <jott-icon name="plus" size="32" color="#9B6E35" />
+        <text>添加</text>
+      </view>
+    </view>
+  </block>
 </view>

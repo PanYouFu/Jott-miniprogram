@@ -40,8 +40,9 @@
  * ============================================================================
  * 数据模型（详见 docs/Jott-interaction-data-model.md）
  * ============================================================================
- * Scene（场景）      — 出门/上班/购物，每场景同时只有一个活跃清单
- * Task（清单项）     — 每条待办，支持软删除（10天可恢复）
+ * Scene（场景）      — 出门/上班/购物，每场景同时只有一个进行中的清单
+ * List（清单）       — 用 list_id 标识一轮任务，全部完成后关闭
+ * Task（清单项）     — 完成/恢复只改 status，删除为硬删除
  * BehaviorLog（行为）— 记录用户操作，AI 习惯挖掘的唯一数据源
  * UserConfig（配置） — 全局偏好，aiStage 由云函数自动计算
  *
@@ -89,6 +90,14 @@ App({
       // 3 = 智能接管（50+次）：基于上下文自动生成完整清单
       // 实际切换由云函数根据所有场景 usage_count 汇总自动计算
       aiStage: 1,
+
+      // 场景上下文（F4）
+      // scene-empty / scene-checklist 写入，ai-result 读取后清空
+      // { sceneId, name, icon, listId, flow: 'create' | 'add' }
+      currentScene: null,
+
+      // scene-empty → ai-result 的解析结果（redirectTo 链路不依赖 eventChannel）
+      pendingParse: null,
 
       // 预设场景
       // 每个场景同时只存在一个活跃清单（这是约束也是 feature）

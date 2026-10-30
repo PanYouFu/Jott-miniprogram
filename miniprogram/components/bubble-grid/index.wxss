@@ -1,0 +1,62 @@
+/*
+ * 组件宿主节点由页面的 .bubble-grid-host 负责伸缩（见 scene-checklist/index.wxss）。
+ * 画布用 flex 填满宿主，否则宿主被压扁、画布仍是 900rpx，缩放就不会生效。
+ */
+.bubble-canvas {
+  position: relative;
+  width: 100%;
+  height: 900rpx;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.bubble {
+  position: absolute;
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: 50%;
+  /* 球面感：左上高光 + 右下暖灰，配三层外阴影和内高光 */
+  background: radial-gradient(
+    circle at 32% 26%,
+    #ffffff 0%,
+    #fffdfa 38%,
+    #faf3ea 72%,
+    #f3e7da 100%
+  );
+  box-shadow:
+    0 2rpx 4rpx rgba(127, 86, 31, 0.06),
+    0 14rpx 30rpx rgba(127, 86, 31, 0.12),
+    0 28rpx 60rpx rgba(127, 86, 31, 0.06),
+    inset 0 3rpx 6rpx rgba(255, 255, 255, 0.95),
+    inset 0 -6rpx 12rpx rgba(127, 86, 31, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24rpx;
+  box-sizing: border-box;
+  animation: bubble-float 2s ease-in-out infinite;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.bubble-text {
+  color: var(--color-text);
+  font-size: 28rpx;
+  line-height: 1.4;
+  text-align: center;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bubble-leaving {
+  animation: none;
+  transform: scale(0.85);
+  opacity: 0;
+}
+
+@keyframes bubble-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5rpx); }
+}

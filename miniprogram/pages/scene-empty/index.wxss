@@ -1,4 +1,205 @@
-/* Jott · 记一下 — scene-empty */
-.page { min-height: 100vh; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
-.page-placeholder { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
-.placeholder-text { color: var(--color-text-muted); font-size: 28rpx; }
+/* Jott · 记一下 — 场景空状态 */
+
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 导航 ── */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.nav-btn {
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+}
+
+.nav-btn-pressed {
+  background: var(--color-surface-low);
+}
+
+.nav-btn-ghost {
+  visibility: hidden;
+}
+
+.nav-title {
+  color: var(--color-primary);
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+/* ── 内容 ── */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-lg) 160rpx;
+}
+
+/* emoji 云 */
+.emoji-cloud {
+  position: relative;
+  width: 420rpx;
+  height: 300rpx;
+  margin-bottom: var(--space-lg);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.emoji-cloud-shrink {
+  transform: scale(0.92);
+  opacity: 0.7;
+}
+
+.emoji {
+  position: absolute;
+  animation: float 4s ease-in-out infinite;
+}
+
+.e1 { top: 20rpx;  left: 90rpx;  font-size: 76rpx; animation-delay: 0s; }
+.e2 { top: 70rpx;  left: 190rpx; font-size: 96rpx; animation-delay: 0.5s; }
+.e3 { top: 180rpx; left: 70rpx;  font-size: 60rpx; animation-delay: 1s; }
+.e4 { top: 190rpx; left: 230rpx; font-size: 76rpx; animation-delay: 0.2s; }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-12rpx); }
+}
+
+.ai-badge {
+  position: absolute;
+  right: 30rpx;
+  bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 2rpx 12rpx;
+  background: var(--color-ai);
+  border-radius: var(--radius-full);
+}
+
+.ai-badge-text {
+  color: #ffffff;
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+/* 引导语 */
+.guide {
+  text-align: center;
+  margin-bottom: var(--space-xl);
+}
+
+.guide-title {
+  display: block;
+  color: var(--color-primary);
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.guide-sub {
+  display: block;
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+}
+
+/* 输入药丸 */
+.input-pill {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 680rpx;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-surface);
+  border: 2rpx solid transparent;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-soft);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.input-pill-focus {
+  background: var(--color-surface-low);
+  border-color: rgba(155, 110, 53, 0.25);
+}
+
+.pill-btn {
+  width: 64rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  margin-bottom: 2rpx;
+}
+
+.pill-btn-pressed {
+  background: rgba(155, 110, 53, 0.12);
+}
+
+.pill-input {
+  flex: 1;
+  min-height: 64rpx;
+  max-height: 220rpx;
+  padding: 8rpx 12rpx;
+  color: var(--color-text);
+  font-size: 28rpx;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.pill-placeholder {
+  color: var(--color-text-muted);
+}
+
+.pill-send {
+  width: 64rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-low);
+  margin-bottom: 2rpx;
+  transition: background 0.2s ease;
+}
+
+.pill-send-active {
+  background: var(--color-primary);
+}
+
+.pill-send-pressed {
+  opacity: 0.85;
+}
+
+.flip {
+  transform: rotate(180deg);
+}
+
+/* 模板入口 */
+.template-link {
+  display: flex;
+  align-items: center;
+  gap: 2rpx;
+  margin-top: var(--space-lg);
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+}
+
+.bottom-safe {
+  height: env(safe-area-inset-bottom);
+}

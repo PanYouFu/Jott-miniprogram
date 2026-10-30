@@ -1,6 +1,76 @@
-<!-- Jott · 记一下 — scene-empty -->
+<!-- Jott · 记一下 — 场景空状态 -->
 <view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">scene-empty</text>
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <!-- 导航 -->
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed">
+      <jott-icon name="chevron-left" size="44" color="#504539" />
+    </view>
+    <text class="nav-title">{{sceneIcon}} {{sceneName}}清单</text>
+    <view class="nav-btn nav-btn-ghost"></view>
   </view>
+
+  <view class="content">
+    <!-- emoji 云 -->
+    <view class="emoji-cloud {{focused ? 'emoji-cloud-shrink' : ''}}">
+      <text class="emoji e1">⏰</text>
+      <text class="emoji e2">📋</text>
+      <text class="emoji e3">💧</text>
+      <text class="emoji e4">☕</text>
+      <view class="ai-badge">
+        <jott-icon name="sparkles" size="18" color="#ffffff" />
+        <text class="ai-badge-text">AI</text>
+      </view>
+    </view>
+
+    <!-- 引导语 -->
+    <view class="guide">
+      <text class="guide-title">{{sceneName}}前要记住什么？</text>
+      <text class="guide-sub">说出来或粘贴文字，AI 帮你整理成清单</text>
+    </view>
+
+    <!-- 输入区 -->
+    <view class="input-pill {{focused ? 'input-pill-focus' : ''}}">
+      <view class="pill-btn" bindtap="onVoice" hover-class="pill-btn-pressed">
+        <jott-icon name="mic" size="40" color="#9B6E35" />
+      </view>
+
+      <textarea
+        class="pill-input"
+        value="{{inputText}}"
+        placeholder="说出或粘贴你想记住的事..."
+        placeholder-class="pill-placeholder"
+        auto-height
+        maxlength="500"
+        cursor-spacing="24"
+        show-confirm-bar="{{false}}"
+        bindinput="onInput"
+        bindfocus="onFocus"
+        bindblur="onBlur"
+        bindconfirm="onSend"
+        confirm-type="send"
+      />
+
+      <view
+        class="pill-send {{inputText ? 'pill-send-active' : ''}}"
+        bindtap="onSend"
+        hover-class="pill-send-pressed"
+      >
+        <jott-icon
+          name="send"
+          size="40"
+          color="{{inputText ? '#ffffff' : '#827568'}}"
+        />
+      </view>
+    </view>
+
+    <!-- 模板入口（F4 未实现） -->
+    <view class="template-link" bindtap="onTemplate">
+      <text>或从模板开始</text>
+      <jott-icon class="flip" name="chevron-left" size="28" color="#827568" />
+    </view>
+  </view>
+
+  <view class="bottom-safe"></view>
 </view>
