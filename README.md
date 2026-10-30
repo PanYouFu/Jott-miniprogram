@@ -27,7 +27,7 @@ Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家�
 │   ├── Jott-design-doc.md
 │   ├── Jott-interaction-data-model.md
 │   ├── Jott-ai-concepts-pseudocode.md
-│   ├── 2026-08-11-f4-scene-checklist-design.md
+│   ├── f4-scene-checklist/design.md
 │   └── features/<feature>/       # per-feature 工作论文（brief/design/blueprint）
 ├── UI/                           # Stitch 设计草稿（gitignore，磁盘保留供 AI/工具读取）
 ├── miniprogram/
@@ -77,6 +77,10 @@ Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家�
 2. 确保云开发环境 `cloud1-d2gqzsnkc3928d617` 已开通
 3. 部署云函数（`cloudfunctions/` 目录右键 → 上传并部署）
 4. 编译运行
+
+## 变更台账
+
+微改档（micro）的改动记录见 [LEDGER.md](LEDGER.md)。
 
 ## 相关链接
 
