@@ -26,7 +26,7 @@
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-retrospective.md` | F2 复盘(关键决策与教训) | 完成 |
-| F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 定稿，待实现 |
+| F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 已完成（P5 验收通过） |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 
