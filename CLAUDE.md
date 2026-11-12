@@ -13,7 +13,8 @@
 | 想改 | 先读 |
 |---|---|
 | 首页 / text-input / ai-result 链路(F1/F2) | `docs/features/home/`、`docs/features/f2-text-input/` |
-| scene-empty / scene-checklist(F4,待实现) | `docs/features/f4-scene-checklist/` |
+| scene-empty / scene-checklist(F4,已实现) | `docs/features/f4-scene-checklist/` |
+| all-tasks 全部待办(F5) | `docs/features/f5-all-tasks/` |
 | 新功能 | 走 `/frontend-workflow` 产出 brief → blueprint → 实施 |
 
 ## 目录与文档约定

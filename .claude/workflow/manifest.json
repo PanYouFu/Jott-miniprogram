@@ -12,12 +12,12 @@
       "store": "miniprogram/app.js (globalData)",
       "api": "cloudfunctions (微信云开发)"
     },
-    "designSource": "docs/features/f4-scene-checklist/design.md"
+    "designSource": "docs/features/f5-all-tasks/design.md"
   },
   "commands": {
     "typecheck": "find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check",
     "lint": "",
-    "unit": "node scripts/check-f4.js",
+    "unit": "node scripts/check-f4.js && node scripts/check-f5.js",
     "test": "",
     "build": "",
     "dev": ""
@@ -26,5 +26,5 @@
     "p4": ["typecheck"],
     "p5": ["typecheck", "lint", "unit"]
   },
-  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=scripts/check-f4.js(F4 无头逻辑自测:完成/撤销、撤销条、卡片提示、完成时间)。lint 留空。其余验证靠微信开发者工具真机走查 + 代码审查。F4 主设计文档:docs/features/f4-scene-checklist/design.md。UI/(Stitch 草稿)gitignore、磁盘保留。"
+  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=scripts/check-f4.js + scripts/check-f5.js(F4 场景清单 + F5 全部待办的无头回归)。lint 留空。其余验证靠微信开发者工具真机走查 + 代码审查。F5 设计文档:docs/features/f5-all-tasks/design.md。UI/(Stitch 草稿)gitignore、磁盘保留。"
 }
