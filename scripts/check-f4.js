@@ -9,6 +9,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const store = {};
+let closeCalls = 0;
 
 global.getApp = () => ({ globalData: {} });
 global.Page = (options) => { global.__page = options; };
@@ -17,6 +18,14 @@ global.wx = {
   getStorageSync: (key) => store[key],
   setStorageSync: (key, value) => { store[key] = value; },
   vibrateShort: () => {},
+  cloud: {
+    callFunction: async (options) => {
+      if (options && options.data && options.data.action === 'closeList') {
+        closeCalls += 1;
+      }
+      return { result: { success: true } };
+    },
+  },
 };
 
 require(path.join(ROOT, 'miniprogram/pages/scene-checklist/index.js'));
@@ -88,18 +97,38 @@ const bubblePage = makePage({ mode: 'bubble' });
 bubblePage._maybeShowCardHint();
 assert.strictEqual(bubblePage.data.cardHintVisible, false, '气泡模式不提示');
 
-// 4. 完成时间与提醒时间格式不同（防止 done 区误用 remind_at）
+// 4. 完成项必须使用 completed_at，而不是 remind_at
 const { formatRemindTime } = require(path.join(ROOT, 'miniprogram/utils/time.js'));
-assert.notStrictEqual(
-  formatRemindTime('2026-10-30T01:00:00.000Z'),
-  formatRemindTime('2026-10-31T09:00:00.000Z'),
-  '完成时间与提醒时间应不同'
+const timePage = makePage({
+  pending: [{
+    _id: 't1',
+    content: 'T',
+    status: 'pending',
+    remind_at: '2020-01-01T09:00:00.000Z',
+  }],
+  done: [],
+  pendingCount: 1,
+  doneCount: 0,
+  totalCount: 1,
+});
+timePage.onComplete({ detail: { taskId: 't1' } });
+const doneItem = timePage.data.done[0];
+assert.strictEqual(
+  doneItem.timeLabel,
+  formatRemindTime(doneItem.completed_at),
+  '完成项应显示 completed_at'
 );
+assert.notStrictEqual(
+  doneItem.timeLabel,
+  formatRemindTime('2020-01-01T09:00:00.000Z'),
+  '完成项不应显示 remind_at'
+);
+clearTimeout(timePage._undoTimer);
 
-// 5. 气泡模式恢复后超过 8 项 → 自动切卡片，避免槽位复用重叠
+// 5. 气泡模式恢复后超过 6 项 → 自动切卡片，避免槽位复用重叠
 const fullPage = makePage({
   mode: 'bubble',
-  pending: Array.from({ length: 8 }, (_, i) => ({
+  pending: Array.from({ length: 6 }, (_, i) => ({
     _id: `p${i}`,
     content: `P${i}`,
     status: 'pending',
@@ -112,13 +141,13 @@ const fullPage = makePage({
     completed_at: '2026-10-30T01:00:00.000Z',
     timeLabel: '',
   }],
-  pendingCount: 8,
+  pendingCount: 6,
   doneCount: 1,
-  totalCount: 9,
+  totalCount: 7,
 });
 fullPage._restoreTask('d');
-assert.strictEqual(fullPage.data.mode, 'card', '超过 8 项应切回卡片模式');
-assert.strictEqual(fullPage.data.pendingCount, 9, '恢复后应有 9 项 pending');
+assert.strictEqual(fullPage.data.mode, 'card', '超过 6 项应切回卡片模式');
+assert.strictEqual(fullPage.data.pendingCount, 7, '恢复后应有 7 项 pending');
 
 // 6. 气泡槽位几何：不出画布、任意两项圆心距 ≥ 240rpx（直径 220 + 悬浮余量 20）
 const BUBBLE = 220;
@@ -162,4 +191,24 @@ clearTimeout(page._undoTimer);
 clearTimeout(cardPage._cardHintTimer);
 clearTimeout(fullPage._cardHintTimer);
 
-console.log('F4 checks passed: 完成/撤销、撤销条、卡片提示、完成时间、气泡槽位不重叠');
+(async () => {
+  // 8. 关闭必须等待 in-flight flush：whenIdle 未完成前不得调用 closeList
+  const racePage = makePage({ listId: 'L-race' });
+  let releaseIdle;
+  racePage._queue = {
+    whenIdle: () => new Promise((resolve) => { releaseIdle = resolve; }),
+  };
+
+  const closing = racePage._closeNow();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.strictEqual(closeCalls, 0, 'whenIdle 未完成时不应调用 closeList');
+
+  releaseIdle(true);
+  assert.strictEqual(await closing, true);
+  assert.strictEqual(closeCalls, 1, 'whenIdle 完成后应调用一次 closeList');
+
+  console.log('F4 checks passed: 完成/撤销、撤销条、卡片提示、完成时间、气泡槽位不重叠、关闭等待 in-flight');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

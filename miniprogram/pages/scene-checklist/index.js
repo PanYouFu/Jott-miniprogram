@@ -7,6 +7,7 @@
  */
 const app = getApp();
 const { timestamp, formatRemindTime } = require('../../utils/time');
+const { createToggleQueue } = require('../../utils/toggle-queue');
 
 const PREF_PREFIX = 'jott:f4:pref:';
 const CARD_HINT_KEY = 'jott:f4:cardHint';
@@ -91,9 +92,22 @@ Page({
     this._firstShow = true;
     this._needsReload = false;
     this._closed = false;
-    this._syncing = false;
-    this._syncQueue = new Map();
-    this._syncTimer = null;
+    this._backing = false;
+    this._queue = createToggleQueue({
+      call: async (taskId, status) => {
+        try {
+          const res = await wx.cloud.callFunction({
+            name: 'taskCrud',
+            data: { action: 'toggleTask', taskId, status },
+          });
+          if (!res || !res.result) throw new Error('empty cloud result');
+          return res.result;
+        } catch (e) {
+          console.warn('[Jott] toggleTask 同步失败，稍后重试', e);
+          throw e; // 传输失败交给队列重试；业务拒绝由 result.success 判定
+        }
+      },
+    });
     this._ring = null;
     this._undoTimer = null;
     this._cardHintTimer = null;
@@ -135,10 +149,9 @@ Page({
 
   onUnload() {
     this._unloaded = true;
-    clearTimeout(this._syncTimer);
     clearTimeout(this._undoTimer);
     clearTimeout(this._cardHintTimer);
-    this._flush();
+    this._queue.dispose({ drain: true });
     this._maybeClose();
   },
 
@@ -539,12 +552,19 @@ Page({
   },
 
   async onBack() {
+    if (this._backing) return;
+    this._backing = true;
+
     this._hideUndo();
 
     // 完成态返回：先等 closeList 落库，避免首页 onShow 抢跑读到未关闭清单（显示 ✅）
     if (this.data.pendingCount === 0 && !this._closed) {
       const ok = await this._closeNow();
-      if (ok) this._closed = true;
+      if (ok) {
+        this._closed = true;
+      } else {
+        wx.showToast({ title: '同步失败，稍后重试', icon: 'none' });
+      }
     }
 
     wx.navigateBack();
@@ -555,47 +575,19 @@ Page({
   // =========================================================================
 
   _queueToggle(taskId, status) {
-    this._syncQueue.set(taskId, status);
-    clearTimeout(this._syncTimer);
-    this._syncTimer = setTimeout(() => this._flush(), 800);
+    this._queue.set(taskId, status);
   },
 
-  async _flush() {
-    if (!this._syncQueue || this._syncQueue.size === 0) return;
-    if (this._syncing) return;
-
-    this._syncing = true;
-    try {
-      for (const [taskId, status] of [...this._syncQueue]) {
-        try {
-          const res = await wx.cloud.callFunction({
-            name: 'taskCrud',
-            data: { action: 'toggleTask', taskId, status },
-          });
-          // 期间状态被改过就保留，下一次 flush 再发
-          if (res.result && res.result.success && this._syncQueue.get(taskId) === status) {
-            this._syncQueue.delete(taskId);
-          }
-        } catch (e) {
-          console.warn('[Jott] toggleTask 同步失败，稍后重试', e);
-        }
-      }
-    } finally {
-      this._syncing = false;
-    }
-
-    if (!this._unloaded && this._syncQueue.size > 0) {
-      clearTimeout(this._syncTimer);
-      this._syncTimer = setTimeout(() => this._flush(), 1500);
-    }
+  _flush() {
+    return this._queue.flush();
   },
 
   /** 关闭当前清单，返回是否成功 */
   async _closeNow() {
     if (!this.data.listId) return false;
 
-    await this._flush();
-    if (this._syncQueue.size > 0) return false;
+    // 等队列清空（含 in-flight 的那一次），而不是在 drain 进行中直接返回
+    if (!(await this._queue.whenIdle({ timeout: 2500 }))) return false;
 
     try {
       const res = await wx.cloud.callFunction({
