@@ -17,6 +17,14 @@
 | all-tasks 全部待办(F5) | `docs/features/f5-all-tasks/` |
 | 新功能 | 走 `/frontend-workflow` 产出 brief → blueprint → 实施 |
 
+## 推进方式（用户 2026-11-12 定）
+
+- 标准档仍走 P1–P5，但一期拆成 **2–3 个可独立验收的垂直切片**；每片单独自测 → 3–5 条真机确认 → 一次提交，再进下一片。
+- 共享层重构（队列、布局、工具等）单独成片或单独提交，不和功能切片混在一起。
+- **六类决策必须先问用户，不得自行默认**：产品语义、范围边界、交互/手势、数据/兼容、风险取舍、不可逆/对外。只有用户明确说「你定」时才用默认值。
+- 实现细节（文件拆分、命名、测试桩、可逆小样式、图标选型）由 Claude 决定，在切片说明里标注。
+- 拆分信号：一个 P4 要动 3 个以上组件、2 个以上视图，或 diff 超过约 800 行。
+
 ## 目录与文档约定
 
 - **文档分级**:`docs/0-prd/`(产品)、`docs/1-design/`(总设计/交互·数据/视觉映射)、`docs/2-research/`(预研)= 常青主文档;`docs/features/<feature>/` = 某期 feature 的全部产出(design/dev/retro/blueprint 同放)。
@@ -25,5 +33,5 @@
 
 ## 技术栈 / 门禁
 
-- 原生小程序,仓库无 npm 级 typecheck/lint/test → `manifest.json` commands 留空,gate 报 "no command configured" 不判失败;验证靠人工走查 + 代码审查。小程序本体难用 Playwright,`UI/` 的 HTML 原型可走查交互。
+- 原生小程序，无 npm 级 lint/build。`manifest.json` 已配真实门禁：`typecheck`（全量 `node --check`）+ `unit`（`scripts/check-f4.js && check-f5.js`）；`lint` 留空。验证仍以真机走查 + 代码审查为主。小程序本体难用 Playwright，`UI/` 的 HTML 原型可走查交互。
 - harness 锚点 `FW_REPO=本目录`(见 `~/.zshrc`,可 `--repo` 覆盖);机制脚本在 `~/.claude/skills/frontend-workflow/harness/`。
