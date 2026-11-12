@@ -1,4 +1,8 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "jott-icon": "../../components/jott-icon/index",
+    "task-row": "../../components/task-row/index",
+    "bubble-grid": "../../components/bubble-grid/index"
+  },
   "navigationStyle": "custom"
 }

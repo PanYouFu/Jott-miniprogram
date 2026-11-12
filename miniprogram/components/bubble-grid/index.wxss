@@ -56,6 +56,21 @@
   opacity: 0;
 }
 
+/* F5 的「+N」气泡：不浮动，提示还有更多项 */
+.bubble-overflow {
+  animation: none;
+  background: var(--color-surface-low);
+  box-shadow:
+    0 4rpx 12rpx rgba(127, 86, 31, 0.06),
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.8);
+}
+
+.bubble-overflow-text {
+  color: var(--color-text-secondary);
+  font-weight: 700;
+  line-height: 1;
+}
+
 @keyframes bubble-float {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-5rpx); }

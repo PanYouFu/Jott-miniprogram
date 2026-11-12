@@ -1,30 +1,21 @@
 /**
  * Jott — 气泡网格
  *
- * 只展示 pending 项。点按 = 完成（动画结束后抛 complete 事件）。
- * 槽位在本次会话内固定：完成释放的是「映射」而不是位置，恢复时回到原槽位。
- */
-/**
- * 槽位坐标（rpx）
+ * F4：场景清单（≤6 个 pending，粘性槽位，恢复回原槽位）
+ * F5：全部待办（layout=f5，maxVisible=6，第 7 位显示「+N」溢出气泡）
  *
- * 画布 = 670rpx 宽（750 - 左右各 40rpx padding）× 900rpx 高；气泡直径 220rpx。
- * 坐标按「圆心距 ≥ 240rpx」手算，留出悬浮动画 ±10rpx 的余量，保证任何两项都不重叠。
- * 顺序即分配顺序：前 5 个是默认气泡模式的主布局，6–8 供手动切气泡时补充。
+ * 点按真实气泡 = 完成（动画结束后抛 complete）；点「+N」抛 overflowtap。
  */
-const SLOTS = [
-  { top: 40, left: 20 },    // 1 左上（略低）
-  { top: 10, left: 420 },   // 2 右上（略高）
-  { top: 290, left: 60 },   // 3 中左
-  { top: 350, left: 450 },  // 4 中右（略低，制造斜向节奏）
-  { top: 590, left: 210 },  // 5 下中偏左
-  { top: 590, left: 450 },  // 6 下右
-];
+const {
+  LAYOUTS,
+  SLOTS,
+  computeMetrics,
+  assignSlots,
+} = require('../../utils/bubble-layout');
 
-// 槽位坐标的设计画布尺寸（rpx），运行时按实际容器等比缩放
-const DESIGN_W = 670;
-const DESIGN_H = 900;
 const BUBBLE_RPX = 220;
 const TEXT_RPX = 28;
+const OVERFLOW_ID = '__overflow__';
 
 function systemWidth() {
   try {
@@ -36,20 +27,6 @@ function systemWidth() {
   return 375;
 }
 
-/** 按画布真实尺寸等比缩放设计稿坐标 */
-function computeMetrics(width, height, unit) {
-  const wRpx = width / unit;
-  const hRpx = height / unit;
-  const scale = Math.min(wRpx / DESIGN_W, hRpx / DESIGN_H, 1);
-
-  return {
-    unit,
-    scale,
-    offsetX: (wRpx - DESIGN_W * scale) / 2,
-    offsetY: (hRpx - DESIGN_H * scale) / 2,
-  };
-}
-
 Component({
   options: {
     styleIsolation: 'apply-shared',
@@ -58,21 +35,31 @@ Component({
   properties: {
     items: { type: Array, value: [] },
     version: { type: Number, value: 0 },
+    // 0 = 不限制（F4）；>0 = 最多显示多少个普通气泡（F5 = 6）
+    maxVisible: { type: Number, value: 0 },
+    layout: { type: String, value: 'f4' },
   },
 
   data: {
     renderItems: [],
     leavingId: '',
+    canvasHeight: LAYOUTS.f4.height,
   },
 
   observers: {
-    'items, version'(items, version) {
+    'items, version, maxVisible, layout'(items, version, maxVisible, layout) {
       this._ensureState();
 
-      if (version !== this._lastVersion) {
+      if (version !== this._lastVersion || layout !== this._lastLayout) {
         this._lastVersion = version;
+        this._lastLayout = layout;
         this._slotMap = {};
-        this._free = SLOTS.map((_, i) => i);
+        this._free = [];
+        this._render(items);
+        // 版本变化通常伴随容器高度变化（分段/模式/已完成区出现），下一帧重新量
+        clearTimeout(this._measureTimer);
+        this._measureTimer = setTimeout(() => this._measure(), 0);
+        return;
       }
 
       this._render(items);
@@ -82,6 +69,7 @@ Component({
   lifetimes: {
     attached() {
       this._ensureState();
+      this._syncCanvasHeight();
       this._render(this.properties.items);
     },
 
@@ -92,6 +80,7 @@ Component({
 
     detached() {
       clearTimeout(this._timer);
+      clearTimeout(this._measureTimer);
     },
   },
 
@@ -99,12 +88,26 @@ Component({
     _ensureState() {
       if (!this._slotMap) {
         this._slotMap = {};
-        this._free = SLOTS.map((_, i) => i);
+        this._free = [];
         this._lastVersion = this.properties.version;
+        this._lastLayout = this.properties.layout;
+      }
+    },
+
+    _layoutConfig() {
+      return LAYOUTS[this.properties.layout] || LAYOUTS.f4;
+    },
+
+    _syncCanvasHeight() {
+      const cfg = this._layoutConfig();
+      if (this.data.canvasHeight !== cfg.height) {
+        this.setData({ canvasHeight: cfg.height });
       }
     },
 
     _measure() {
+      this._syncCanvasHeight();
+
       this.createSelectorQuery()
         .select('.bubble-canvas')
         .boundingClientRect()
@@ -113,7 +116,12 @@ Component({
           if (!rect || !rect.width || !rect.height) return;
 
           const unit = systemWidth() / 750;
-          const metrics = computeMetrics(rect.width, rect.height, unit);
+          const metrics = computeMetrics(
+            rect.width,
+            rect.height,
+            unit,
+            this.properties.layout
+          );
           if (!metrics.scale) return;
 
           this._metrics = metrics;
@@ -130,24 +138,32 @@ Component({
       };
       const { unit, scale, offsetX, offsetY } = metrics;
 
+      const cfg = this._layoutConfig();
+      const maxVisible = this.properties.maxVisible || 0;
+      const recycle = this.properties.layout === 'f5';
+
+      const all = items || [];
+      const visible = maxVisible > 0 ? all.slice(0, maxVisible) : all;
+      const ids = visible.map((item) => item._id);
+
+      const slotState = assignSlots(
+        ids,
+        { map: this._slotMap, free: this._free },
+        { maxVisible, recycle }
+      );
+      this._slotMap = slotState.map;
+      this._free = slotState.free;
+
       const size = BUBBLE_RPX * scale * unit;
       const font = Math.max(22 * unit, TEXT_RPX * scale * unit);
       const pad = Math.max(10 * unit, 24 * scale * unit);
+      const overflowFont = Math.max(20 * unit, 24 * scale * unit);
 
-      const renderItems = (items || []).map((item) => {
-        let slot = this._slotMap[item._id];
-
-        if (slot === undefined) {
-          slot = this._free.shift();
-          if (slot === undefined) slot = 0; // 超过槽位数的兜底
-          this._slotMap[item._id] = slot;
-        }
-
-        const pos = SLOTS[slot];
+      const renderItems = visible.map((item) => {
+        const pos = cfg.slots[this._slotMap[item._id]] || cfg.slots[0];
 
         return {
           ...item,
-          slot,
           x: (offsetX + pos.left * scale) * unit,
           y: (offsetY + pos.top * scale) * unit,
           size,
@@ -156,13 +172,36 @@ Component({
         };
       });
 
+      if (maxVisible > 0 && all.length > maxVisible) {
+        const pos = cfg.slots[maxVisible];
+        if (pos) {
+          renderItems.push({
+            _id: OVERFLOW_ID,
+            _overflow: true,
+            count: all.length - maxVisible,
+            x: (offsetX + pos.left * scale) * unit,
+            y: (offsetY + pos.top * scale) * unit,
+            size,
+            font: overflowFont,
+            pad,
+          });
+        }
+      }
+
       this.setData({ renderItems });
     },
 
     onTap(e) {
       const id = e.currentTarget.dataset.id;
-      if (!id || this._leaving) return;
+      if (!id) return;
 
+      if (id === OVERFLOW_ID) {
+        const item = (this.data.renderItems || []).find((it) => it._id === OVERFLOW_ID);
+        this.triggerEvent('overflowtap', { count: item ? item.count : 0 });
+        return;
+      }
+
+      if (this._leaving) return;
       this._leaving = id;
 
       try {
@@ -184,4 +223,4 @@ Component({
 });
 
 // 供无头自测校验槽位几何（小程序框架不读取该导出）
-module.exports = { SLOTS, computeMetrics };
+module.exports = { SLOTS, computeMetrics, LAYOUTS };

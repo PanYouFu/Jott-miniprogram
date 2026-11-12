@@ -44,4 +44,63 @@ function formatRemindTime(remindAt) {
   return dateStr;
 }
 
-module.exports = { timestamp, formatRemindTime };
+/**
+ * 本地零点（用于按「设备本地日期」分组）
+ *
+ * @param {Date|string} date
+ * @returns {Date|null}
+ */
+function startOfLocalDay(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** HH:MM */
+function formatClock(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * 全部待办用的短徽章
+ *
+ * 全天 / HH:MM / 昨天 HH:MM / 明天 [HH:MM] / 周X / M月D日 / 随时
+ *
+ * @param {string|Date|null} remindAt
+ * @param {Date} now
+ * @returns {string}
+ */
+function formatBadgeTime(remindAt, now = new Date()) {
+  if (!remindAt) return '随时';
+
+  const d = new Date(remindAt);
+  if (isNaN(d.getTime())) return '随时';
+
+  const from = startOfLocalDay(now);
+  const to = startOfLocalDay(d);
+  if (!from || !to) return '随时';
+
+  const dayDiff = Math.round((to.getTime() - from.getTime()) / 86400000);
+  const timeStr = formatClock(d);
+  const isMidnight = d.getHours() === 0 && d.getMinutes() === 0;
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+
+  if (dayDiff < 0) {
+    return dayDiff === -1 ? `昨天 ${timeStr}` : `${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  if (dayDiff === 0) return isMidnight ? '全天' : timeStr;
+  if (dayDiff === 1) return isMidnight ? '明天' : `明天 ${timeStr}`;
+  if (dayDiff <= 6) return `周${weekdays[d.getDay()]}`;
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+module.exports = {
+  timestamp,
+  formatRemindTime,
+  startOfLocalDay,
+  formatClock,
+  formatBadgeTime,
+};

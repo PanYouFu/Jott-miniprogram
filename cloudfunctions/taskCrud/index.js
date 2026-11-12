@@ -50,6 +50,8 @@ exports.main = async (event) => {
       return await closeList(event.listId, openid, db);
     case 'getRecentTasks':
       return await getRecentTasks(event.limit || 3, openid, db);
+    case 'getAllTasks':
+      return await getAllTasks(event, openid, db);
     case 'getSceneStatus':
       return await getSceneStatus(event.sceneIds, openid, db);
     default:
@@ -354,6 +356,65 @@ async function getRecentTasks(limit, openid, db) {
     .get();
 
   return { success: true, tasks: tasks.data };
+}
+
+/**
+ * 全部待办：进行中清单的 pending + 今天完成的 done（含零散待办）
+ *
+ * - 不按 list_id 过滤：零散任务的 list_id 为 null，也要进来
+ * - todayStart 由客户端按设备本地时区传入（ISO 字符串带偏移），避免服务器时区错位
+ * - 分页：skip + limit；云数据库单次 get 上限 100
+ *
+ * @param {{ limit?: number, skip?: number, todayStart: string }} event
+ * @param {string} openid
+ * @param {object} db
+ * @returns {object} { success, tasks, hasMore, todayDoneCount }
+ */
+async function getAllTasks(event, openid, db) {
+  const { limit = 100, skip = 0, todayStart } = event;
+
+  const today = new Date(todayStart);
+  if (!todayStart || isNaN(today.getTime())) {
+    return { success: false, error: '缺少或非法参数: todayStart' };
+  }
+
+  const safeLimit = Math.min(Math.max(1, Number(limit) || 100), 100);
+  const safeSkip = Math.max(0, Number(skip) || 0);
+
+  const res = await db.collection('tasks')
+    .where(_.or([
+      {
+        _openid: openid,
+        list_closed_at: null,
+        status: 'pending',
+      },
+      {
+        _openid: openid,
+        list_closed_at: null,
+        status: 'done',
+        completed_at: _.gte(today),
+      },
+    ]))
+    .orderBy('created_at', 'desc')
+    .skip(safeSkip)
+    .limit(safeLimit)
+    .get();
+
+  const doneRes = await db.collection('tasks')
+    .where({
+      _openid: openid,
+      list_closed_at: null,
+      status: 'done',
+      completed_at: _.gte(today),
+    })
+    .count();
+
+  return {
+    success: true,
+    tasks: res.data,
+    hasMore: res.data.length === safeLimit,
+    todayDoneCount: doneRes.total,
+  };
 }
 
 /**

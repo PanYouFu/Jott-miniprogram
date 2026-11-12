@@ -1,4 +1,392 @@
-/* Jott · 记一下 — all-tasks */
-.page { min-height: 100vh; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
-.page-placeholder { display: flex; align-items: center; justify-content: center; min-height: 80vh; }
-.placeholder-text { color: var(--color-text-muted); font-size: 28rpx; }
+/* Jott · 记一下 — 全部待办 */
+
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 气泡模式固定一屏 */
+.page-fixed {
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 气泡模式展开已完成时允许页面滚动（主体高度由 bodyLockHeight 锁住） */
+.page-scroll {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* ── 导航 ── */
+.navbar {
+  display: flex;
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.nav-btn {
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+}
+
+.nav-btn-pressed {
+  background: var(--color-surface-low);
+}
+
+.nav-title {
+  margin-left: var(--space-xs);
+  color: var(--color-text);
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.nav-toggle {
+  margin-left: var(--space-xs);
+}
+
+.nav-spacer {
+  flex: 1;
+}
+
+/* ── 加载 / 失败 ── */
+.state-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xl);
+}
+
+.state-text {
+  color: var(--color-text-muted);
+  font-size: 28rpx;
+}
+
+.state-btn {
+  margin-top: var(--space-lg);
+  padding: var(--space-sm) var(--space-xl);
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 28rpx;
+}
+
+.state-btn-pressed {
+  opacity: 0.85;
+}
+
+/* ── 空状态 ── */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 120rpx var(--space-lg);
+}
+
+.empty-title {
+  color: var(--color-primary);
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.empty-sub {
+  margin-top: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.empty-btn {
+  margin-top: var(--space-lg);
+  padding: var(--space-sm) var(--space-xl);
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 28rpx;
+}
+
+.empty-btn-pressed {
+  opacity: 0.85;
+}
+
+/* ── 列表模式 ── */
+.list-body {
+  padding: 0 var(--space-lg);
+}
+
+.group {
+  margin-top: var(--space-lg);
+}
+
+.group-header {
+  padding: 0 var(--space-xs) var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+}
+
+.all-done-tip {
+  padding: 96rpx 0 var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.load-more {
+  padding: var(--space-lg) 0;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.bottom-spacer {
+  height: 160rpx;
+}
+
+/* ── 气泡模式 ── */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-lg);
+}
+
+.progress {
+  padding: var(--space-sm) 0 var(--space-xs);
+}
+
+.progress-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.progress-label {
+  color: var(--color-primary);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.progress-num {
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+}
+
+.progress-track {
+  margin-top: 8rpx;
+  height: 12rpx;
+  overflow: hidden;
+  background: var(--color-surface-low);
+  border-radius: var(--radius-full);
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  transition: width 0.25s ease;
+}
+
+.tabs {
+  display: flex;
+  margin: var(--space-xs) 0 var(--space-sm);
+  padding: 4rpx;
+  background: var(--color-surface-low);
+  border-radius: var(--radius-full);
+}
+
+.tab {
+  flex: 1;
+  padding: 12rpx 0;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  text-align: center;
+  border-radius: var(--radius-full);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.tab-active {
+  background: var(--color-primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.bubble-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.bubble-grid-f5 {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.group-empty-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: var(--space-lg) 0;
+  overflow-y: auto;
+}
+
+.group-empty-text {
+  color: var(--color-text-muted);
+  font-size: 26rpx;
+}
+
+/* 空组时已完成折叠嵌在空态区域内 */
+.done-inline {
+  width: 100%;
+  padding: 0;
+}
+
+.done-list-inline {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+/* ── 已完成 ── */
+.done-section {
+  padding: 0 var(--space-lg);
+}
+
+.done-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  padding: var(--space-sm) 0;
+}
+
+.done-title {
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+}
+
+.done-chevron {
+  margin-left: 6rpx;
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+  transition: transform 0.2s ease;
+}
+
+.done-chevron-open {
+  transform: rotate(180deg);
+}
+
+.done-list {
+  padding: var(--space-xs) var(--space-sm) var(--space-lg);
+}
+
+.done-row {
+  display: flex;
+  align-items: center;
+  min-height: 88rpx;
+  padding: var(--space-sm) var(--space-xs);
+  border-radius: var(--radius-md);
+}
+
+.done-row-pressed {
+  background: var(--color-surface);
+}
+
+.done-emoji {
+  width: 40rpx;
+  margin-right: 8rpx;
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.done-text {
+  flex: 1;
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+  text-decoration: line-through;
+  word-break: break-all;
+}
+
+.done-time {
+  margin-left: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+}
+
+/* ── 撤销条 ── */
+.undo-bar {
+  position: fixed;
+  left: var(--space-md);
+  right: var(--space-md);
+  bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-card);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-bubble);
+}
+
+.undo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
+  font-size: 26rpx;
+}
+
+.undo-btn {
+  flex-shrink: 0;
+  margin-left: var(--space-md);
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  padding: 0 16rpx;
+  color: var(--color-primary);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.undo-btn-pressed {
+  opacity: 0.6;
+}

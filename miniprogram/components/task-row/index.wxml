@@ -1,0 +1,27 @@
+<view class="task-row-wrap">
+  <view class="task-row-action {{dir === 'left' ? 'action-active' : ''}}">完成</view>
+
+  <view
+    class="task-row {{dragging ? 'dragging' : ''}} {{leaving ? 'leaving' : ''}}"
+    style="transform: translateX({{dx}}px);"
+    hover-class="task-row-pressed"
+    hover-stay-time="80"
+    bindtouchstart="onTouchStart"
+    bindtouchmove="onTouchMove"
+    bindtouchend="onTouchEnd"
+    bindtouchcancel="onTouchCancel"
+  >
+    <view class="task-main">
+      <block wx:if="{{task.iconName}}">
+        <jott-icon name="{{task.iconName}}" size="36" color="#504539" />
+      </block>
+      <text wx:else class="task-emoji">{{task.iconEmoji}}</text>
+      <text class="task-content">{{task.content}}</text>
+    </view>
+
+    <view class="task-meta">
+      <text class="task-badge task-time {{task.badgeToday ? 'task-time-today' : ''}}">{{task.badgeText}}</text>
+      <text class="task-badge task-scene">{{task.sceneLabel}}</text>
+    </view>
+  </view>
+</view>

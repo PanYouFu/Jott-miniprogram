@@ -21,7 +21,8 @@
   "usingComponents": {
     "jott-icon": "/components/jott-icon/index",
     "bubble-grid": "/components/bubble-grid/index",
-    "card-flow": "/components/card-flow/index"
+    "card-flow": "/components/card-flow/index",
+    "task-row": "/components/task-row/index"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"
