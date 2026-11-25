@@ -27,6 +27,7 @@ Component({
   lifetimes: {
     detached() {
       clearTimeout(this._timer);
+      clearTimeout(this._suppressTimer);
     },
   },
 
@@ -37,6 +38,8 @@ Component({
       this._sx = e.touches[0].clientX;
       this._sy = e.touches[0].clientY;
       this._horizontal = false;
+      this._suppressTap = false;
+      clearTimeout(this._suppressTimer);
     },
 
     onTouchMove(e) {
@@ -72,6 +75,9 @@ Component({
 
       if (!horizontal) return;
 
+      // 滑动结束后抑制随后的 tap，避免误开详情
+      this._suppressTapFor(350);
+
       if (dx <= -THRESHOLD) {
         this._fly();
       } else {
@@ -84,10 +90,32 @@ Component({
       this._sx = null;
       this._sy = null;
       this._horizontal = false;
+      this._suppressTapFor(300);
 
       if (this.data.dx !== 0 || this.data.dragging) {
         this.setData({ dragging: false, dx: 0, dir: '' });
       }
+    },
+
+    onTap() {
+      if (this._suppressTap || this.data.leaving || this.properties.disabled) return;
+
+      this.triggerEvent('detail', { taskId: this.properties.task._id });
+    },
+
+    onLongPress() {
+      if (this.properties.disabled || this.data.leaving || this._horizontal) return;
+
+      this._suppressTapFor(500);
+      this.triggerEvent('detail', { taskId: this.properties.task._id });
+    },
+
+    _suppressTapFor(ms) {
+      this._suppressTap = true;
+      clearTimeout(this._suppressTimer);
+      this._suppressTimer = setTimeout(() => {
+        this._suppressTap = false;
+      }, ms);
     },
 
     _fly() {

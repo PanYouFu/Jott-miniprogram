@@ -22,6 +22,12 @@
     <view class="nav-spacer"></view>
   </view>
 
+  <!-- 列表模式引导语：标题下方，随页面滚动 -->
+  <view
+    wx:if="{{!loading && !loadError && mode === 'list' && visibleGroups.length > 0}}"
+    class="list-sub"
+  >左滑完成 · 轻点查看</view>
+
   <!-- 加载 / 失败 -->
   <view wx:if="{{loading}}" class="state-screen">
     <text class="state-text">正在整理...</text>
@@ -55,6 +61,7 @@
             wx:key="_id"
             task="{{task}}"
             bind:complete="onComplete"
+            bind:detail="onOpenDetail"
           />
         </view>
 
@@ -89,6 +96,8 @@
           >{{item.label}}</view>
         </view>
 
+        <view class="bubble-hint">轻点完成 · 长按查看</view>
+
         <view class="bubble-host">
           <bubble-grid
             wx:if="{{activeItems.length > 0}}"
@@ -99,6 +108,7 @@
             version="{{bubbleVersion}}"
             bind:complete="onComplete"
             bind:overflowtap="onOverflow"
+            bind:detail="onOpenDetail"
           />
 
           <view wx:else class="group-empty-wrap">
@@ -160,9 +170,17 @@
     </block>
   </block>
 
-  <!-- 撤销条 -->
+  <!-- 完成撤销条 -->
   <view wx:if="{{undoVisible}}" class="undo-bar">
     <text class="undo-text">已确认「{{undoText}}」</text>
     <view class="undo-btn" bindtap="onUndo" hover-class="undo-btn-pressed">撤销</view>
   </view>
+
+  <!-- 待办详情浮层 -->
+  <task-detail-sheet
+    visible="{{detailVisible}}"
+    task="{{detailTask}}"
+    bind:close="onDetailClose"
+    bind:complete="onDetailComplete"
+  />
 </view>

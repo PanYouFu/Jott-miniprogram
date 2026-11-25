@@ -8,6 +8,7 @@
 const app = getApp();
 const { timestamp, formatRemindTime } = require('../../utils/time');
 const { createToggleQueue } = require('../../utils/toggle-queue');
+const { enrichTask } = require('../../utils/task-group');
 
 const PREF_PREFIX = 'jott:f4:pref:';
 const CARD_HINT_KEY = 'jott:f4:cardHint';
@@ -77,6 +78,9 @@ Page({
     undoVisible: false,
     undoText: '',
     cardHintVisible: false,
+
+    detailVisible: false,
+    detailTask: null,
 
     bubbleVersion: 0,
     cardVersion: 0,
@@ -607,6 +611,36 @@ Page({
 
     const ok = await this._closeNow();
     if (ok) this._closed = true;
+  },
+
+  // =========================================================================
+  // 详情浮层
+  // =========================================================================
+
+  onOpenDetail(e) {
+    const taskId = e.detail && e.detail.taskId;
+    if (!taskId) return;
+
+    const task = this.data.pending.find((item) => item._id === taskId);
+    if (!task) return;
+
+    const scenes = (app.globalData.presetScenes) || [];
+    const viewTask = enrichTask(task, { scenes, now: new Date() });
+
+    this.setData({
+      detailTask: viewTask,
+      detailVisible: true,
+    });
+  },
+
+  onDetailClose() {
+    this.setData({ detailVisible: false, detailTask: null });
+  },
+
+  onDetailComplete(e) {
+    const taskId = e.detail && e.detail.taskId;
+    this.setData({ detailVisible: false, detailTask: null });
+    if (taskId) this.onComplete({ detail: { taskId } });
   },
 
   // =========================================================================

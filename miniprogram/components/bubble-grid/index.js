@@ -81,6 +81,7 @@ Component({
     detached() {
       clearTimeout(this._timer);
       clearTimeout(this._measureTimer);
+      clearTimeout(this._longPressTimer);
     },
   },
 
@@ -191,9 +192,28 @@ Component({
       this.setData({ renderItems });
     },
 
+    onLongPress(e) {
+      const id = e.currentTarget.dataset.id;
+      if (!id || id === OVERFLOW_ID || this._leaving) return;
+
+      // 长按后抑制同一次手势的 tap，避免又触发完成
+      this._longPressed = id;
+      clearTimeout(this._longPressTimer);
+      this._longPressTimer = setTimeout(() => {
+        this._longPressed = '';
+      }, 500);
+
+      this.triggerEvent('detail', { taskId: id });
+    },
+
     onTap(e) {
       const id = e.currentTarget.dataset.id;
       if (!id) return;
+
+      if (this._longPressed === id) {
+        this._longPressed = '';
+        return;
+      }
 
       if (id === OVERFLOW_ID) {
         const item = (this.data.renderItems || []).find((it) => it._id === OVERFLOW_ID);

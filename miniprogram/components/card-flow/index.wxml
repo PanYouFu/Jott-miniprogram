@@ -14,6 +14,7 @@
     bindtouchstart="onTouchStart"
     bindtouchmove="onTouchMove"
     bindtouchend="onTouchEnd"
+    bindlongpress="onLongPress"
   >
     <text wx:if="{{visible[0].created_by === 'ai_suggest'}}" class="card-leaf card-leaf-front">🍃</text>
 
@@ -39,6 +40,7 @@
     <jott-icon name="arrow-right" size="28" color="#827568" />
   </view>
 </view>
+<text class="gesture-hint">长按卡片查看</text>
 
 <!-- 进度点 -->
 <view wx:if="{{dots.length > 0}}" class="dots">

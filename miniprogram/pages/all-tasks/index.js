@@ -55,6 +55,9 @@ Page({
     hasMore: false,
     loadingMore: false,
     bubbleVersion: 0,
+
+    detailVisible: false,
+    detailTask: null,
   },
 
   // =========================================================================
@@ -595,5 +598,35 @@ Page({
     } else {
       wx.reLaunch({ url: '/pages/home/index' });
     }
+  },
+
+  // =========================================================================
+  // 详情浮层
+  // =========================================================================
+
+  onOpenDetail(e) {
+    const taskId = e.detail && e.detail.taskId;
+    if (!taskId) return;
+
+    const raw = this._rawPending.find((task) => task._id === taskId);
+    if (!raw) return;
+
+    const scenes = (getApp().globalData.presetScenes) || [];
+    const task = enrichTask(raw, { scenes, now: new Date() });
+
+    this.setData({
+      detailTask: task,
+      detailVisible: true,
+    });
+  },
+
+  onDetailClose() {
+    this.setData({ detailVisible: false, detailTask: null });
+  },
+
+  onDetailComplete(e) {
+    const taskId = e.detail && e.detail.taskId;
+    this.setData({ detailVisible: false, detailTask: null });
+    if (taskId) this.onComplete({ detail: { taskId } });
   },
 });

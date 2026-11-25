@@ -28,6 +28,7 @@
 | F2 | `features/f2-text-input/Jott-dev-f2-retrospective.md` | F2 复盘(关键决策与教训) | 完成 |
 | F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 已完成（P5 验收通过） |
 | F5 | `features/f5-all-tasks/design.md` | 全部待办：时间线分组、列表/气泡双模式、完成撤销与清单关闭 | 已完成（P5 验收通过） |
+| F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 实施中（切片 1） |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 

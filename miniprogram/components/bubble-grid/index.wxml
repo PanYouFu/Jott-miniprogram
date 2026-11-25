@@ -6,6 +6,7 @@
     style="top: {{item.y}}px; left: {{item.x}}px; width: {{item.size}}px; height: {{item.size}}px; padding: {{item.pad}}px; animation-delay: {{index * 0.6}}s;"
     data-id="{{item._id}}"
     bindtap="onTap"
+    bindlongpress="onLongPress"
   >
     <text
       wx:if="{{item._overflow}}"

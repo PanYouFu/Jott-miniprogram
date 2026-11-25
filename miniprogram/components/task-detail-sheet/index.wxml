@@ -1,0 +1,28 @@
+<view
+  wx:if="{{visible}}"
+  class="detail-mask {{leaving ? 'leaving' : ''}}"
+  catchtap="onBackdrop"
+>
+  <view class="detail-card {{leaving ? 'leaving' : ''}}" catchtap="onCardTap">
+    <view class="detail-icon">
+      <jott-icon
+        wx:if="{{task.iconName}}"
+        name="{{task.iconName}}"
+        size="96"
+        color="#504539"
+      />
+      <text wx:else class="detail-emoji">{{task.iconEmoji}}</text>
+    </view>
+
+    <text class="detail-content">{{task.content}}</text>
+
+    <view class="detail-time">
+      <jott-icon name="clock" size="28" color="#9B6E35" />
+      <text>{{task.badgeText}}</text>
+    </view>
+
+    <view class="detail-scene">{{task.sceneLabel}}</view>
+
+    <text class="detail-hint-text">轻点气泡即完成</text>
+  </view>
+</view>

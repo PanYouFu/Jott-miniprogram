@@ -248,6 +248,13 @@
   flex-direction: column;
 }
 
+.bubble-hint {
+  padding: 0 0 var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  text-align: center;
+}
+
 .bubble-grid-f5 {
   display: flex;
   flex-direction: column;
@@ -389,4 +396,12 @@
 
 .undo-btn-pressed {
   opacity: 0.6;
+}
+
+/* 列表模式引导语（标题下方，随页面滚动） */
+.list-sub {
+  padding: 0 var(--space-lg) var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  text-align: center;
 }

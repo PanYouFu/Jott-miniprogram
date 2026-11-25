@@ -96,6 +96,7 @@ Component({
       if (this._animating) return;
       this._sx = e.touches[0].clientX;
       this._sy = e.touches[0].clientY;
+      this._moved = false;
       this.setData({ dragging: true });
     },
 
@@ -104,6 +105,10 @@ Component({
 
       const dx = e.touches[0].clientX - this._sx;
       const dy = e.touches[0].clientY - this._sy;
+
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+        this._moved = true;
+      }
 
       // 纵向意图更强时不动卡片
       if (Math.abs(dy) > Math.abs(dx) && Math.abs(dx) < 20) return;
@@ -129,6 +134,16 @@ Component({
       } else {
         this.setData({ dx: 0, rotate: 0, dir: '' });
       }
+    },
+
+    /** 长按顶卡 → 详情；拖动过就不算长按 */
+    onLongPress() {
+      if (this._moved || this._animating) return;
+
+      const task = this._deck && this._deck[this._index];
+      if (!task) return;
+
+      this.triggerEvent('detail', { taskId: task._id });
     },
 
     _fly(direction) {

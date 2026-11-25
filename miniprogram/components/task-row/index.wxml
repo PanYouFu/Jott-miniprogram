@@ -10,6 +10,8 @@
     bindtouchmove="onTouchMove"
     bindtouchend="onTouchEnd"
     bindtouchcancel="onTouchCancel"
+    bindtap="onTap"
+    bindlongpress="onLongPress"
   >
     <view class="task-main">
       <block wx:if="{{task.iconName}}">

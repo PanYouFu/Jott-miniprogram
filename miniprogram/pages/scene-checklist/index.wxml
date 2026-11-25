@@ -53,6 +53,7 @@
           items="{{pending}}"
           version="{{bubbleVersion}}"
           bind:complete="onComplete"
+          bind:detail="onOpenDetail"
         />
 
         <card-flow
@@ -65,6 +66,7 @@
           bind:complete="onComplete"
           bind:skip="onSkip"
           bind:deckend="onDeckEnd"
+          bind:detail="onOpenDetail"
         />
       </block>
 
@@ -140,7 +142,7 @@
           </view>
         </view>
         <text wx:if="{{mode === 'bubble'}}" class="footer-hint">
-          轻点完成 · 下方可撤回
+          轻点完成 · 长按查看
         </text>
       </view>
 
@@ -150,4 +152,12 @@
       </view>
     </view>
   </block>
+
+  <!-- 待办详情浮层 -->
+  <task-detail-sheet
+    visible="{{detailVisible}}"
+    task="{{detailTask}}"
+    bind:close="onDetailClose"
+    bind:complete="onDetailComplete"
+  />
 </view>
