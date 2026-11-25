@@ -22,6 +22,7 @@
 | L1 | `1-design/Jott-design-doc.md` | 总设计:产品定位、场景生命周期、交互总览 | 设计完成 |
 | L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
 | L3 | `1-design/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射与读取优先级 | 工具索引 |
+| — | `1-design/Jott-backlog.md` | 非当期待办池（走查/反馈里「先记下」的事项） | 持续维护 |
 | — | `2-research/Jott-ai-concepts-pseudocode.md` | AI 预研:prompt / function-calling / RAG / agent | 参考 |
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
