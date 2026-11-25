@@ -64,6 +64,48 @@ function formatClock(value) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** 本地日期输入值 YYYY-MM-DD */
+function toDateInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** 本地时间输入值 HH:MM */
+function toTimeInput(value) {
+  return formatClock(value);
+}
+
+/**
+ * 本地日期 + 时间 → ISO 字符串
+ * 缺日期返回 null；缺时间按 00:00（全天）
+ */
+function buildLocalDateTime(dateStr, timeStr) {
+  if (!dateStr) return null;
+
+  const parts = String(dateStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => isNaN(n))) return null;
+
+  let hours = 0;
+  let minutes = 0;
+  if (timeStr) {
+    const t = String(timeStr).split(':').map(Number);
+    if (t.length >= 2 && !isNaN(t[0]) && !isNaN(t[1])) {
+      hours = t[0];
+      minutes = t[1];
+    }
+  }
+
+  const d = new Date(parts[0], parts[1] - 1, parts[2], hours, minutes, 0, 0);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
 /**
  * 全部待办用的短徽章
  *
@@ -103,4 +145,7 @@ module.exports = {
   startOfLocalDay,
   formatClock,
   formatBadgeTime,
+  toDateInput,
+  toTimeInput,
+  buildLocalDateTime,
 };

@@ -142,7 +142,7 @@
           </view>
         </view>
         <text wx:if="{{mode === 'bubble'}}" class="footer-hint">
-          轻点完成 · 长按查看
+          轻点完成 · 长按查看/编辑
         </text>
       </view>
 
@@ -157,7 +157,12 @@
   <task-detail-sheet
     visible="{{detailVisible}}"
     task="{{detailTask}}"
+    can-edit="{{true}}"
+    can-delete="{{true}}"
+    saving="{{detailSaving}}"
     bind:close="onDetailClose"
     bind:complete="onDetailComplete"
+    bind:save="onDetailSave"
+    bind:delete="onDetailDelete"
   />
 </view>

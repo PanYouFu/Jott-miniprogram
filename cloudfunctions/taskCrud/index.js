@@ -46,6 +46,10 @@ exports.main = async (event) => {
       return await getByScene(event.sceneId, openid, db);
     case 'toggleTask':
       return await toggleTask(event.taskId, event.status, openid, db);
+    case 'updateTask':
+      return await updateTask(event, openid, db);
+    case 'deleteTask':
+      return await deleteTask(event, openid, db);
     case 'closeList':
       return await closeList(event.listId, openid, db);
     case 'getRecentTasks':
@@ -282,6 +286,118 @@ async function toggleTask(taskId, status, openid, db) {
   });
 
   return { success: true, status };
+}
+
+/**
+ * 修改待办内容 / 提醒时间（F6）
+ *
+ * @param {{ taskId: string, content: string, remindAt?: string|null }} event
+ * @param {string} openid
+ * @param {object} db
+ * @returns {object} { success } | { success:false, error }
+ */
+async function updateTask(event, openid, db) {
+  const { taskId, content, remindAt } = event;
+
+  if (!taskId) {
+    return { success: false, error: '缺少必填参数: taskId' };
+  }
+
+  const text = typeof content === 'string' ? content.trim() : '';
+  if (!text) {
+    return { success: false, error: '内容不能为空' };
+  }
+  if (text.length > 500) {
+    return { success: false, error: '内容不能超过 500 字' };
+  }
+
+  let remind = null;
+  if (remindAt) {
+    const d = new Date(remindAt);
+    if (isNaN(d.getTime())) {
+      return { success: false, error: '提醒时间非法' };
+    }
+    remind = d;
+  }
+
+  const res = await db.collection('tasks')
+    .where({
+      _id: taskId,
+      _openid: openid,
+      list_closed_at: null,
+    })
+    .update({
+      data: {
+        content: text,
+        remind_at: remind,
+      },
+    });
+
+  if (res.stats.updated === 0) {
+    return { success: false, error: '任务不存在、已关闭或无权操作' };
+  }
+
+  await db.collection('behavior_logs').add({
+    data: {
+      task_id: taskId,
+      action: 'edit',
+      source: 'manual',
+      context: {
+        time: new Date().toISOString(),
+        dayOfWeek: new Date().getDay(),
+      },
+      created_at: new Date(),
+      _openid: openid,
+    },
+  });
+
+  return { success: true };
+}
+
+/**
+ * 硬删除待办（F6）
+ *
+ * 只删除进行中的任务；已关闭/无权返回错误。不做回收站。
+ *
+ * @param {{ taskId: string }} event
+ * @param {string} openid
+ * @param {object} db
+ * @returns {object} { success, removed } | { success:false, error }
+ */
+async function deleteTask(event, openid, db) {
+  const { taskId } = event;
+
+  if (!taskId) {
+    return { success: false, error: '缺少必填参数: taskId' };
+  }
+
+  const res = await db.collection('tasks')
+    .where({
+      _id: taskId,
+      _openid: openid,
+      list_closed_at: null,
+    })
+    .remove();
+
+  if (!res.stats.removed) {
+    return { success: false, error: '任务不存在、已关闭或无权操作' };
+  }
+
+  await db.collection('behavior_logs').add({
+    data: {
+      task_id: taskId,
+      action: 'delete',
+      source: 'manual',
+      context: {
+        time: new Date().toISOString(),
+        dayOfWeek: new Date().getDay(),
+      },
+      created_at: new Date(),
+      _openid: openid,
+    },
+  });
+
+  return { success: true, removed: res.stats.removed };
 }
 
 /**

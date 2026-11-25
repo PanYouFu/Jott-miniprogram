@@ -81,6 +81,7 @@ Page({
 
     detailVisible: false,
     detailTask: null,
+    detailSaving: false,
 
     bubbleVersion: 0,
     cardVersion: 0,
@@ -556,6 +557,11 @@ Page({
   },
 
   async onBack() {
+    if (this.data.detailVisible) {
+      this.onDetailClose();
+      return;
+    }
+
     if (this._backing) return;
     this._backing = true;
 
@@ -641,6 +647,123 @@ Page({
     const taskId = e.detail && e.detail.taskId;
     this.setData({ detailVisible: false, detailTask: null });
     if (taskId) this.onComplete({ detail: { taskId } });
+  },
+
+  onDetailSave(e) {
+    const { taskId, content, remindAt } = e.detail || {};
+    if (!taskId || this.data.detailSaving) return;
+
+    this.setData({ detailSaving: true });
+
+    wx.cloud.callFunction({
+      name: 'taskCrud',
+      data: { action: 'updateTask', taskId, content, remindAt },
+    }).then((res) => {
+      const result = res.result;
+      if (!result || !result.success) {
+        throw new Error((result && result.error) || 'updateTask failed');
+      }
+
+      const idx = this.data.pending.findIndex((item) => item._id === taskId);
+      if (idx >= 0) {
+        const pending = this.data.pending.slice();
+        pending[idx] = {
+          ...pending[idx],
+          content,
+          remind_at: remindAt,
+          timeLabel: formatRemindTime(remindAt),
+        };
+        const sorted = sortPending(pending, this.data.sortMode);
+
+        this.setData({
+          pending: sorted,
+          pendingCount: sorted.length,
+          cardVersion: this.data.mode === 'card'
+            ? this.data.cardVersion + 1
+            : this.data.cardVersion,
+          detailSaving: false,
+          detailVisible: false,
+          detailTask: null,
+        });
+      } else {
+        this.setData({
+          detailSaving: false,
+          detailVisible: false,
+          detailTask: null,
+        });
+      }
+
+      wx.showToast({ title: '已保存', icon: 'none' });
+    }).catch((err) => {
+      console.error('[Jott] updateTask 失败:', err);
+      if (this._unloaded) return;
+
+      this.setData({ detailSaving: false });
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+    });
+  },
+
+  onDetailDelete(e) {
+    const taskId = e.detail && e.detail.taskId;
+    if (!taskId) return;
+
+    const task = this.data.pending.find((item) => item._id === taskId);
+    if (!task) return;
+
+    wx.showModal({
+      title: '删除这条待办？',
+      content: '删除后不可恢复',
+      confirmText: '删除',
+      confirmColor: '#a73b21',
+      success: (res) => {
+        if (!res.confirm) return;
+        this._deleteDetailTask(taskId);
+      },
+    });
+  },
+
+  _deleteDetailTask(taskId) {
+    wx.cloud.callFunction({
+      name: 'taskCrud',
+      data: { action: 'deleteTask', taskId },
+    }).then((res) => {
+      const result = res.result;
+      if (!result || !result.success) {
+        throw new Error((result && result.error) || 'deleteTask failed');
+      }
+
+      const pending = this.data.pending.filter((item) => item._id !== taskId);
+      const pendingCount = pending.length;
+
+      this.setData({
+        detailVisible: false,
+        detailTask: null,
+        pending,
+        pendingCount,
+        cardVersion: this.data.mode === 'card'
+          ? this.data.cardVersion + 1
+          : this.data.cardVersion,
+      });
+
+      wx.showToast({ title: '已删除', icon: 'none' });
+
+      // 删除最后一项 pending：关闭清单并回到空状态
+      if (pendingCount === 0) {
+        this._closeNow().then((ok) => {
+          if (ok) {
+            this._closed = true;
+            wx.redirectTo({ url: this._sceneEmptyUrl() });
+          } else {
+            wx.showToast({ title: '关闭清单失败，请稍后重试', icon: 'none' });
+          }
+        });
+      }
+    }).catch((err) => {
+      console.error('[Jott] deleteTask 失败:', err);
+      if (this._unloaded) return;
+
+      wx.showToast({ title: '删除失败，请重试', icon: 'none' });
+    });
   },
 
   // =========================================================================

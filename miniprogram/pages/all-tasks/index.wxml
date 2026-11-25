@@ -96,7 +96,7 @@
           >{{item.label}}</view>
         </view>
 
-        <view class="bubble-hint">轻点完成 · 长按查看</view>
+        <view class="bubble-hint">轻点完成 · 长按查看/编辑</view>
 
         <view class="bubble-host">
           <bubble-grid
@@ -180,7 +180,12 @@
   <task-detail-sheet
     visible="{{detailVisible}}"
     task="{{detailTask}}"
+    can-edit="{{true}}"
+    can-delete="{{true}}"
+    saving="{{detailSaving}}"
     bind:close="onDetailClose"
     bind:complete="onDetailComplete"
+    bind:save="onDetailSave"
+    bind:delete="onDetailDelete"
   />
 </view>

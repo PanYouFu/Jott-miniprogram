@@ -40,7 +40,7 @@
     <jott-icon name="arrow-right" size="28" color="#827568" />
   </view>
 </view>
-<text class="gesture-hint">长按卡片查看</text>
+<text class="gesture-hint">长按卡片查看/编辑</text>
 
 <!-- 进度点 -->
 <view wx:if="{{dots.length > 0}}" class="dots">

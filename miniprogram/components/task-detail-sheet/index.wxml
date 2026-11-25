@@ -3,7 +3,12 @@
   class="detail-mask {{leaving ? 'leaving' : ''}}"
   catchtap="onBackdrop"
 >
-  <view class="detail-card {{leaving ? 'leaving' : ''}}" catchtap="onCardTap">
+  <!-- 展示态 -->
+  <view
+    wx:if="{{mode === 'view'}}"
+    class="detail-card {{leaving ? 'leaving' : ''}}"
+    catchtap="onCardTap"
+  >
     <view class="detail-icon">
       <jott-icon
         wx:if="{{task.iconName}}"
@@ -24,5 +29,69 @@
     <view class="detail-scene">{{task.sceneLabel}}</view>
 
     <text class="detail-hint-text">轻点气泡即完成</text>
+  </view>
+
+  <!-- 编辑态 -->
+  <view wx:else class="detail-card detail-card-edit" catchtap="onStop">
+    <view class="detail-edit-head">
+      <jott-icon
+        wx:if="{{task.iconName}}"
+        name="{{task.iconName}}"
+        size="56"
+        color="#504539"
+      />
+      <text wx:else class="detail-edit-emoji">{{task.iconEmoji}}</text>
+    </view>
+
+    <textarea
+      class="detail-edit-input"
+      value="{{draftContent}}"
+      maxlength="500"
+      auto-height
+      placeholder="写点什么"
+      placeholder-class="detail-edit-placeholder"
+      bindinput="onContentInput"
+    />
+
+    <view class="detail-edit-time">
+      <picker mode="date" value="{{draftDate}}" bindchange="onDateChange">
+        <view class="detail-edit-pill">{{draftDate || '选日期'}}</view>
+      </picker>
+      <picker mode="time" value="{{draftTime}}" bindchange="onTimeChange">
+        <view class="detail-edit-pill">{{draftTime || '选时间'}}</view>
+      </picker>
+      <text wx:if="{{hasTime}}" class="detail-edit-clear" bindtap="onClearTime">清除</text>
+    </view>
+
+    <text wx:if="{{errorText}}" class="detail-edit-error">{{errorText}}</text>
+
+    <view class="detail-edit-actions">
+      <view class="detail-edit-cancel" bindtap="onCancel">取消</view>
+      <view
+        class="detail-edit-save {{saving ? 'disabled' : ''}}"
+        bindtap="onSave"
+      >{{saving ? '保存中...' : '保存'}}</view>
+    </view>
+  </view>
+
+  <!-- 动作区：展示态才出现 -->
+  <view
+    wx:if="{{mode === 'view' && (canEdit || canDelete)}}"
+    class="detail-actions"
+    catchtap="onStop"
+  >
+    <view wx:if="{{canEdit}}" class="detail-action" bindtap="onEdit">
+      <view class="detail-action-circle">
+        <jott-icon name="pencil" size="36" color="#9B6E35" />
+      </view>
+      <text class="detail-action-label">编辑</text>
+    </view>
+
+    <view wx:if="{{canDelete}}" class="detail-action" bindtap="onDelete">
+      <view class="detail-action-circle">
+        <jott-icon name="trash-2" size="36" color="#a73b21" />
+      </view>
+      <text class="detail-action-label">删除</text>
+    </view>
   </view>
 </view>
