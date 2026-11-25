@@ -160,6 +160,13 @@ async function main() {
   assert.strictEqual(time.formatBadgeTime(at(2026, 11, 12, 9, 0), NOW), '周四');
   assert.strictEqual(time.formatBadgeTime(at(2026, 11, 18, 9, 0), NOW), '11月18日');
   assert.strictEqual(time.formatBadgeTime(null, NOW), '随时');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 10, 15, 30), NOW), '15:30');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 10, 0, 0), NOW), '全天');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 11, 15, 30), NOW), '明天');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 12, 9, 0), NOW), '周四');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 18, 9, 0), NOW), '11/18');
+  assert.strictEqual(time.formatBubbleTime(at(2026, 11, 9, 9, 0), NOW), '昨天');
+  assert.strictEqual(time.formatBubbleTime(null, NOW), '');
 
   // 4. 场景标签
   const scenes = [{ id: 'work', name: '上班', icon: '💼' }];

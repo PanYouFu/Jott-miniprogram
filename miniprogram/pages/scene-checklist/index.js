@@ -6,7 +6,7 @@
  * 全部完成后离开页面即关闭本轮清单，场景回到空状态。
  */
 const app = getApp();
-const { timestamp, formatRemindTime } = require('../../utils/time');
+const { timestamp, formatRemindTime, formatBadgeTime, formatBubbleTime } = require('../../utils/time');
 const { createToggleQueue } = require('../../utils/toggle-queue');
 const { enrichTask } = require('../../utils/task-group');
 
@@ -34,6 +34,8 @@ function enrich(task) {
     timeLabel: formatRemindTime(
       task.status === 'done' ? (task.completed_at || task.remind_at) : task.remind_at
     ),
+    badgeText: formatBadgeTime(task.remind_at),
+    bubbleText: formatBubbleTime(task.remind_at),
   };
 }
 
@@ -332,6 +334,8 @@ Page({
     task.status = 'pending';
     delete task.completed_at;
     task.timeLabel = formatRemindTime(task.remind_at);
+    task.badgeText = formatBadgeTime(task.remind_at);
+    task.bubbleText = formatBubbleTime(task.remind_at);
 
     const pending = sortPending([...this.data.pending, task], this.data.sortMode);
     // 气泡模式最多 6 项；恢复后超限则切回卡片，避免槽位复用导致重叠
@@ -672,6 +676,8 @@ Page({
           content,
           remind_at: remindAt,
           timeLabel: formatRemindTime(remindAt),
+          badgeText: formatBadgeTime(remindAt),
+          bubbleText: formatBubbleTime(remindAt),
         };
         const sorted = sortPending(pending, this.data.sortMode);
 

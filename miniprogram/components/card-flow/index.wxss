@@ -117,12 +117,24 @@
   text-align: center;
 }
 
-/* 进度点 */
+/* 进度点 + 当前张/总数 */
+.progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
 .dots {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: var(--space-md);
+}
+
+.card-count {
+  color: var(--color-text-muted);
+  font-size: 22rpx;
 }
 
 .dot {

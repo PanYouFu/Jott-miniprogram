@@ -90,6 +90,12 @@ page {
   /* --- 描边色（进度点、卡片细边）--- */
   --color-outline-variant: #d4c4b5;
 
+  /* --- 气泡（暖杏 secondary-fixed + 深色文字）--- */
+  --color-bubble: #FCDDBD;
+  --color-bubble-text: #281805;
+  --color-bubble-time-bg: #7F561F;
+  --color-bubble-time-text: #FFFFFF;
+
   /* --- 间距（基于 4px 网格系统）---
      rpx 是小程序的响应式像素单位（750rpx = 屏幕宽度）
      xs=8, sm=16, md=24, lg=40, xl=64

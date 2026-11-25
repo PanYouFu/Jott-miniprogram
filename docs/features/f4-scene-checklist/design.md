@@ -324,7 +324,9 @@ wx.getStorageSync(key) // { mode: 'bubble'|'card', sortMode: 'due'|'created' }
 
 **布局**
 
-- 110px（约 220rpx）圆形气泡，球面感：左上高光径向渐变 + 三层外阴影 + 内高光
+- 110px（约 220rpx）圆形气泡，暖杏 `secondary-fixed` #FCDDBD 底 + `shadow-lg`，文字 #281805
+- 气泡内：图标（`jott-icon` 或 emoji）+ 文案（字重 700），图标在上、文案在下
+- 右上角时间药丸：主色 #7F561F 底 + 白字；今天 `HH:MM` / `全天` / `明天` / `周X` / `M/D`；无时间不显示；有时间时内容收成 2 行
 - 画布 670rpx 宽（750 减去左右各 40rpx padding）× 900rpx 高；使用预设槽位实现有机散落：
 
 | 槽位 | left / top（rpx） |

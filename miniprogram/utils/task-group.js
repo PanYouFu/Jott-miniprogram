@@ -8,6 +8,7 @@ const {
   startOfLocalDay,
   formatClock,
   formatBadgeTime,
+  formatBubbleTime,
 } = require('./time');
 
 const GROUP_ORDER = ['today', 'tomorrow', 'later', 'anytime'];
@@ -143,6 +144,7 @@ function enrichTask(task, { scenes = [], now = new Date() } = {}) {
     badgeText: isDone
       ? formatClock(task.completed_at)
       : formatBadgeTime(task.remind_at, now),
+    bubbleText: formatBubbleTime(task.remind_at, now),
     badgeToday: !isDone && remindGroup === 'today',
     doneTimeLabel: isDone ? formatClock(task.completed_at) : '',
   };

@@ -15,32 +15,59 @@
   width: 220rpx;
   height: 220rpx;
   border-radius: 50%;
-  /* 球面感：左上高光 + 右下暖灰，配三层外阴影和内高光 */
-  background: radial-gradient(
-    circle at 32% 26%,
-    #ffffff 0%,
-    #fffdfa 38%,
-    #faf3ea 72%,
-    #f3e7da 100%
-  );
+  /* Tailwind: bg-secondary-fixed + shadow-lg */
+  --tw-bg-opacity: 1;
+  background-color: rgba(252, 221, 189, var(--tw-bg-opacity, 1));
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
   box-shadow:
-    0 2rpx 4rpx rgba(127, 86, 31, 0.06),
-    0 14rpx 30rpx rgba(127, 86, 31, 0.12),
-    0 28rpx 60rpx rgba(127, 86, 31, 0.06),
-    inset 0 3rpx 6rpx rgba(255, 255, 255, 0.95),
-    inset 0 -6rpx 12rpx rgba(127, 86, 31, 0.05);
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6rpx;
   padding: 24rpx;
   box-sizing: border-box;
   animation: bubble-float 2s ease-in-out infinite;
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
+.bubble-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44rpx;
+}
+
+.bubble-emoji {
+  font-size: 40rpx;
+  line-height: 1;
+}
+
+.bubble-time {
+  position: absolute;
+  top: 12rpx;
+  right: 16rpx;
+  z-index: 1;
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-full);
+  --tw-bg-opacity: 1;
+  background-color: rgba(127, 86, 31, var(--tw-bg-opacity, 1));
+  color: var(--color-bubble-time-text);
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.12);
+}
+
 .bubble-text {
-  color: var(--color-text);
+  color: var(--color-bubble-text);
   font-size: 28rpx;
+  font-weight: 700;
   line-height: 1.4;
   text-align: center;
   word-break: break-all;
@@ -48,6 +75,12 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* 有时间药丸时收成 2 行，给右上角留空间 */
+.bubble-has-time .bubble-text {
+  -webkit-line-clamp: 2;
+  padding-top: 8rpx;
 }
 
 .bubble-leaving {

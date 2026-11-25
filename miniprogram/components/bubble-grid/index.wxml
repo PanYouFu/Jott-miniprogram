@@ -2,7 +2,7 @@
   <view
     wx:for="{{renderItems}}"
     wx:key="_id"
-    class="bubble {{item._overflow ? 'bubble-overflow' : ''}} {{item._id === leavingId ? 'bubble-leaving' : ''}}"
+    class="bubble {{item._overflow ? 'bubble-overflow' : ''}} {{item.bubbleText ? 'bubble-has-time' : ''}} {{item._id === leavingId ? 'bubble-leaving' : ''}}"
     style="top: {{item.y}}px; left: {{item.x}}px; width: {{item.size}}px; height: {{item.size}}px; padding: {{item.pad}}px; animation-delay: {{index * 0.6}}s;"
     data-id="{{item._id}}"
     bindtap="onTap"
@@ -13,10 +13,26 @@
       class="bubble-overflow-text"
       style="font-size: {{item.font}}px;"
     >+{{item.count}}</text>
-    <text
-      wx:else
-      class="bubble-text"
-      style="font-size: {{item.font}}px;"
-    >{{item.content}}</text>
+    <block wx:else>
+      <text
+        wx:if="{{item.bubbleText}}"
+        class="bubble-time"
+      >{{item.bubbleText}}</text>
+
+      <view class="bubble-icon">
+        <jott-icon
+          wx:if="{{item.iconName}}"
+          name="{{item.iconName}}"
+          size="44"
+          color="#7F561F"
+        />
+        <text wx:else class="bubble-emoji">{{item.iconEmoji}}</text>
+      </view>
+
+      <text
+        class="bubble-text"
+        style="font-size: {{item.font}}px;"
+      >{{item.content}}</text>
+    </block>
   </view>
 </view>

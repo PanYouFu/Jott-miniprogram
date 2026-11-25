@@ -42,7 +42,10 @@
 </view>
 <text class="gesture-hint">长按卡片查看/编辑</text>
 
-<!-- 进度点 -->
-<view wx:if="{{dots.length > 0}}" class="dots">
-  <view wx:for="{{dots}}" wx:key="i" class="dot {{item.on ? 'dot-on' : ''}}"></view>
+<!-- 进度点 + 当前张/总数 -->
+<view wx:if="{{dots.length > 0}}" class="progress-row">
+  <view class="dots">
+    <view wx:for="{{dots}}" wx:key="i" class="dot {{item.on ? 'dot-on' : ''}}"></view>
+  </view>
+  <text class="card-count">{{position}}/{{deckTotal}}</text>
 </view>

@@ -27,6 +27,8 @@ Component({
     dir: '',
     dragging: false,
     dots: [],
+    position: 0,
+    deckTotal: 0,
   },
 
   observers: {
@@ -77,7 +79,13 @@ Component({
 
     _render() {
       const visible = this._deck.slice(this._index, this._index + 3);
-      this.setData({ visible });
+      const total = this._deck.length;
+
+      this.setData({
+        visible,
+        deckTotal: total,
+        position: total ? Math.min(this._index + 1, total) : 0,
+      });
     },
 
     _buildDots() {

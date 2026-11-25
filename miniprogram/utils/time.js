@@ -139,12 +139,40 @@ function formatBadgeTime(remindAt, now = new Date()) {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+/**
+ * 气泡上的短时间：今天 HH:MM / 全天；明天；周X；M/D
+ * 无时间返回空字符串（不显示药丸）
+ */
+function formatBubbleTime(remindAt, now = new Date()) {
+  if (!remindAt) return '';
+
+  const d = new Date(remindAt);
+  if (isNaN(d.getTime())) return '';
+
+  const from = startOfLocalDay(now);
+  const to = startOfLocalDay(d);
+  if (!from || !to) return '';
+
+  const dayDiff = Math.round((to.getTime() - from.getTime()) / 86400000);
+  const isMidnight = d.getHours() === 0 && d.getMinutes() === 0;
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+
+  if (dayDiff < 0) {
+    return dayDiff === -1 ? '昨天' : `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  if (dayDiff === 0) return isMidnight ? '全天' : formatClock(d);
+  if (dayDiff === 1) return '明天';
+  if (dayDiff <= 6) return `周${weekdays[d.getDay()]}`;
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
 module.exports = {
   timestamp,
   formatRemindTime,
   startOfLocalDay,
   formatClock,
   formatBadgeTime,
+  formatBubbleTime,
   toDateInput,
   toTimeInput,
   buildLocalDateTime,
