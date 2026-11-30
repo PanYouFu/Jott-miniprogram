@@ -314,3 +314,135 @@
   color: var(--color-text-muted);
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   F7 首次进入：开启提醒提示卡
+   固定在底部，内容区预留高度，避免被屏幕高度截断
+   ========================================================================== */
+.reminder-card-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 40rpx calc(24rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.reminder-card {
+  width: 100%;
+  max-width: 702rpx;
+  padding: 32rpx;
+  background: var(--color-surface);
+  border-radius: 32rpx;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.main-content.has-reminder-card {
+  padding-bottom: calc(320rpx + env(safe-area-inset-bottom));
+}
+
+.reminder-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.reminder-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: rgba(155, 110, 53, 0.12);
+  flex-shrink: 0;
+}
+
+.reminder-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-title {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.reminder-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: #9B6E35;
+}
+
+.reminder-desc {
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.reminder-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24rpx;
+  margin-top: 20rpx;
+}
+
+.reminder-later {
+  padding: 12rpx 8rpx;
+  font-size: 26rpx;
+  color: var(--color-text-secondary);
+}
+
+.reminder-enable {
+  padding: 12rpx 28rpx;
+  border-radius: var(--radius-full);
+  background: #6B4A1F;
+  color: #ffffff;
+  font-size: 26rpx;
+}
+
+.reminder-enable-pressed {
+  opacity: 0.75;
+}
+
+/* 小屏压缩卡片，尽量少占高度 */
+@media (max-height: 700px) {
+  .reminder-card {
+    padding: 24rpx;
+  }
+
+  .reminder-icon {
+    width: 64rpx;
+    height: 64rpx;
+  }
+
+  .reminder-title {
+    font-size: 30rpx;
+  }
+
+  .reminder-desc {
+    font-size: 22rpx;
+  }
+
+  .reminder-actions {
+    margin-top: 12rpx;
+  }
+
+  .main-content.has-reminder-card {
+    padding-bottom: calc(280rpx + env(safe-area-inset-bottom));
+  }
+}

@@ -17,7 +17,7 @@
   "commands": {
     "typecheck": "find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check",
     "lint": "",
-    "unit": "node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js",
+    "unit": "node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js && node scripts/check-f7.js && node scripts/check-time.js",
     "test": "",
     "build": "",
     "dev": ""

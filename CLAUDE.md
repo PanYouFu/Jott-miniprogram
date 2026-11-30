@@ -16,6 +16,7 @@
 | scene-empty / scene-checklist(F4,已实现) | `docs/features/f4-scene-checklist/` |
 | all-tasks 全部待办(F5) | `docs/features/f5-all-tasks/` |
 | task-detail 待办详情(F6) | `docs/features/f6-task-detail/` |
+| 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `docs/features/f7-reminders/` |
 | 新功能 | 走 `/frontend-workflow` 产出 brief → blueprint → 实施 |
 
 ## 推进方式（用户 2026-11-12 定）

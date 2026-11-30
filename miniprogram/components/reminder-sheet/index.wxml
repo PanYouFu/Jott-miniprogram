@@ -1,0 +1,83 @@
+<view wx:if="{{visible}}" class="sheet-root">
+  <view class="sheet-backdrop" bindtap="onBackdrop"></view>
+
+  <view class="sheet" catchtap="onStop">
+    <view class="handle"></view>
+
+    <view class="sheet-header">
+      <view class="header-left">
+        <text class="sheet-title">提醒设置</text>
+        <text class="sheet-badge {{draftEnabled ? 'on' : ''}}">{{draftEnabled ? '已开启' : '未开启'}}
+        </text>
+      </view>
+      <view class="sheet-close" bindtap="onClose">
+        <jott-icon name="x" size="40" color="#504539" />
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="sheet-body">
+      <view class="global-card">
+        <view class="global-copy">
+          <text class="global-title">开启待办提醒</text>
+          <text class="global-desc">将在设定的时间通过微信服务通知提醒你</text>
+        </view>
+        <switch
+          checked="{{draftEnabled}}"
+          bindchange="onToggleEnabled"
+          color="#9B6E35"
+        />
+      </view>
+
+      <view class="section-head">
+        <text>日常提醒频次</text>
+        <text>每日循环</text>
+      </view>
+
+      <view class="slot-card">
+        <view
+          wx:for="{{draftTimes}}"
+          wx:key="key"
+          class="slot-row"
+        >
+          <view class="slot-copy">
+            <text class="slot-title">{{item.label}}</text>
+            <text class="slot-hint">{{item.hint}}</text>
+          </view>
+
+          <view class="slot-actions">
+            <picker
+              mode="time"
+              value="{{item.time}}"
+              data-key="{{item.key}}"
+              bindchange="onTimeChange"
+              disabled="{{!draftEnabled}}"
+            >
+              <text class="time-pill {{draftEnabled ? '' : 'disabled'}}">{{item.time}}</text>
+            </picker>
+
+            <switch
+              checked="{{item.enabled}}"
+              data-key="{{item.key}}"
+              bindchange="onToggleSlot"
+              color="#9B6E35"
+              disabled="{{!draftEnabled}}"
+            />
+          </view>
+        </view>
+      </view>
+
+      <text wx:if="{{errorText}}" class="error-text">{{errorText}}</text>
+    </scroll-view>
+
+    <view class="sheet-footer">
+      <button
+        class="save-btn"
+        loading="{{saving}}"
+        disabled="{{saving}}"
+        bindtap="onSave"
+      >保存设置</button>
+
+      <text wx:if="{{showTest}}" class="test-link" bindtap="onTest">发送测试提醒</text>
+    </view>
+  </view>
+</view>

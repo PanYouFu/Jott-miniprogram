@@ -1,6 +1,106 @@
-<!-- Jott · 记一下 — settings -->
-<view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">settings</text>
+<view class="page" style="padding-top: {{statusBarHeight}}px;">
+  <view
+    class="navbar"
+    style="height: {{navHeight}}px; padding-right: {{navRightInset}}px;"
+  >
+    <view class="nav-back" bindtap="onBack" hover-class="nav-pressed">
+      <jott-icon name="chevron-left" size="40" color="#504539" />
+    </view>
+    <text class="nav-title">我的</text>
+    <view class="nav-gear" bindtap="onGear" hover-class="nav-pressed">
+      <jott-icon name="settings" size="40" color="#504539" />
+    </view>
   </view>
+
+  <scroll-view
+    scroll-y
+    class="content"
+    style="height: calc(100vh - {{statusBarHeight + navHeight}}px);"
+  >
+    <view class="profile-card">
+      <view class="avatar">{{profile.initial}}</view>
+      <view class="profile-copy">
+        <text class="profile-name">{{profile.name}}</text>
+        <text class="profile-stats">{{profile.line}}</text>
+      </view>
+    </view>
+
+    <view class="group">
+      <view class="row" bindtap="onOpenReminder" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="bell" size="36" color="#9B6E35" />
+          <text class="row-label">提醒设置</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">{{timesSummary}}</text>
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+
+      <view class="row">
+        <view class="row-left">
+          <jott-icon name="sparkles" size="36" color="#9B6E35" />
+          <text class="row-label">AI 建议</text>
+          <text class="ai-badge">AI</text>
+        </view>
+        <switch checked="{{true}}" disabled="{{true}}" color="#9B6E35" />
+      </view>
+
+      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="package" size="36" color="#9B6E35" />
+          <text class="row-label">场景管理</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">出门·上班·购物</text>
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+
+      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="clipboard-paste" size="36" color="#9B6E35" />
+          <text class="row-label">常用模板</text>
+        </view>
+        <view class="row-right">
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+    </view>
+
+    <view class="group">
+      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="list" size="36" color="#9B6E35" />
+          <text class="row-label">反馈建议</text>
+        </view>
+        <view class="row-right">
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+
+      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="book-open" size="36" color="#9B6E35" />
+          <text class="row-label">关于随记</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">v1.0</text>
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+    </view>
+
+    <view class="logout" bindtap="onLogout" hover-class="row-pressed">退出登录</view>
+  </scroll-view>
+
+  <reminder-sheet
+    visible="{{sheetVisible}}"
+    settings="{{settings}}"
+    saving="{{saving}}"
+    show-test="{{showTest}}"
+    bind:close="onSheetClose"
+    bind:save="onSheetSave"
+    bind:test="onSheetTest"
+  />
 </view>

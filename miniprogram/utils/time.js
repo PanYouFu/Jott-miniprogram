@@ -107,6 +107,46 @@ function buildLocalDateTime(dateStr, timeStr) {
 }
 
 /**
+ * 任意可解析时间 → 本地 naive ISO（无时区）
+ * 用于 ai-result 展示/编辑；跨端时再转绝对时间。
+ */
+function toLocalNaive(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:00`;
+}
+
+/**
+ * AI 返回的时间按“墙上时间”处理：
+ * `20:00Z` / `20:00+08:00` / `20:00` 都视为用户说的 20:00，
+ * 不把 Z 当成 UTC 再换算，避免 20:00 变成次日 04:00。
+ */
+function toLocalWall(value) {
+  if (!value) return null;
+  if (value instanceof Date || typeof value === 'number') {
+    return toLocalNaive(value);
+  }
+
+  const raw = String(value).trim();
+  const wall = raw
+    .replace(/[Zz]$/, '')
+    .replace(/[+-]\d{2}:?\d{2}$/, '');
+  return toLocalNaive(wall);
+}
+
+/**
+ * 本地 naive（或任意可解析时间）→ 绝对 ISO（带 Z）
+ * 发往云函数前必须转成绝对时间，避免云端按 UTC 解释。
+ */
+function toAbsoluteIso(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+/**
  * 全部待办用的短徽章
  *
  * 全天 / HH:MM / 昨天 HH:MM / 明天 [HH:MM] / 周X / M月D日 / 随时
@@ -176,4 +216,7 @@ module.exports = {
   toDateInput,
   toTimeInput,
   buildLocalDateTime,
+  toLocalNaive,
+  toLocalWall,
+  toAbsoluteIso,
 };

@@ -214,22 +214,25 @@
 
 .tabs {
   display: flex;
+  width: 100%;
   margin: var(--space-xs) 0 var(--space-sm);
   padding: 4rpx;
   background: var(--color-surface-low);
   border-radius: var(--radius-full);
+  box-sizing: border-box;
 }
 
 .tab {
-  flex: 1;
-  padding: 12rpx 0;
-  min-height: 88rpx;
+  flex: 1 1 0;
+  padding: 6rpx 0;
+  min-height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-secondary);
   font-size: 24rpx;
   text-align: center;
+  white-space: nowrap;
   border-radius: var(--radius-full);
   transition: background 0.2s ease, color 0.2s ease;
 }

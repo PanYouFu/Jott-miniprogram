@@ -78,7 +78,7 @@
       >
         <view class="progress">
           <view class="progress-row">
-            <text class="progress-label">今日进度</text>
+            <text class="progress-label">{{progressLabel}}</text>
             <text class="progress-num">{{activeDone}}/{{activeTotal}} 已完成</text>
           </view>
           <view class="progress-track">
@@ -88,12 +88,12 @@
 
         <view class="tabs">
           <view
-            wx:for="{{groups}}"
+            wx:for="{{tabGroups}}"
             wx:key="key"
             class="tab {{item.key === activeTab ? 'tab-active' : ''}}"
             data-key="{{item.key}}"
             bindtap="onSwitchTab"
-          >{{item.label}}</view>
+          >{{item.tabLabel || item.label}}</view>
         </view>
 
         <view class="bubble-hint">轻点完成 · 长按查看/编辑</view>

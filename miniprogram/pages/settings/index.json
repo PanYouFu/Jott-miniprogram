@@ -1,4 +1,7 @@
 {
-  "usingComponents": {},
-  "navigationStyle": "custom"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "jott-icon": "../../components/jott-icon/index",
+    "reminder-sheet": "../../components/reminder-sheet/index"
+  }
 }

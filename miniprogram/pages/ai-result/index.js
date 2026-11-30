@@ -8,17 +8,17 @@
  */
 
 const { resolveSceneId } = require('../../utils/scene');
+const { toDateInput, toLocalWall, toAbsoluteIso } = require('../../utils/time');
 
 const app = getApp();
 
 // ─── 工具函数 ────────────────────────────────────────────────
 
-/** 时间字符串 → "8月3日 15:30"（本地时间，去时区） */
+/** 时间字符串 → "8月3日 15:30"（按手机本地时间） */
 function formatTime(str) {
   if (!str) return null;
-  const local = str.replace(/[Zz]$/, '').replace(/[+-]\d{2}:\d{2}$/, '');
-  const d = new Date(local);
-  if (isNaN(d.getTime())) return str;
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return null;
   return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -35,19 +35,22 @@ function buildLocalTime(dateStr, timeStr) {
 
 /** 从 AI 返回的 item 构建 UI 状态 */
 function enrichItem(item) {
-  const display = formatTime(item.time);
-  const hasTime = !!(item.time && display && display.includes(':'));
+  // 统一成本地墙上时间，后续展示/编辑/入库都用它
+  const normalizedTime = toLocalWall(item.time);
+  const display = formatTime(normalizedTime);
+  const hasTime = !!(normalizedTime && display && display.includes(':'));
   const parts = hasTime ? display.split(' ') : [display];
   return {
     ...item,
+    time: normalizedTime,
     timeDisplay: display,
     _hasTime: hasTime,
     _datePart: parts[0] || '',
     _timePart: parts[1] || '',
     iconName: item.icon_name || null,
     iconEmoji: item.icon_name ? null : (item.emoji || '📋'),
-    _editDate: item.time ? item.time.slice(0, 10) : '',
-    _editTime: item.time ? item.time.slice(11, 16) : '',
+    _editDate: normalizedTime ? normalizedTime.slice(0, 10) : '',
+    _editTime: normalizedTime ? normalizedTime.slice(11, 16) : '',
     status: 'pending',
     _translateX: 0,
     _transition: 'none',
@@ -219,13 +222,23 @@ Page({
     const idx = e.currentTarget.dataset.index;
     const dateStr = e.detail.value;
     const label = dateLabel(dateStr);
-    const tp = this.data.items[idx]._editTime || '';
+    const item = this.data.items[idx];
+    const tp = item._editTime || '';
     const display = tp ? `${label} ${tp}` : label;
-    this.setData({
+    const patch = {
       [`items[${idx}].timeDisplay`]: display,
       [`items[${idx}]._datePart`]: label,
       [`items[${idx}]._editDate`]: dateStr,
-    });
+    };
+    // 已有时间时，改日期必须同步 time，否则入库还是旧日期
+    if (item._hasTime && tp) {
+      const local = buildLocalTime(dateStr, tp);
+      const parts = display.split(' ');
+      patch[`items[${idx}].time`] = local;
+      patch[`items[${idx}]._datePart`] = parts[0];
+      patch[`items[${idx}]._timePart`] = parts[1];
+    }
+    this.setData(patch);
   },
 
   /** 编辑时间（保留已有日期，或默认今天） */
@@ -233,7 +246,7 @@ Page({
     const idx = e.currentTarget.dataset.index;
     const timeStr = e.detail.value;
     const item = this.data.items[idx];
-    const dateStr = item._editDate || new Date().toISOString().slice(0, 10);
+    const dateStr = item._editDate || toDateInput(new Date());
     const local = buildLocalTime(dateStr, timeStr);
     const display = formatTime(local);
     const parts = display.split(' ');
@@ -276,14 +289,24 @@ Page({
   onAddDateChange(e) {
     const dateStr = e.detail.value;
     const label = dateLabel(dateStr);
-    const tp = this.data.addTimePart;
+    const tp = this.data.addTimeTime;
     const display = tp ? `${label} ${tp}` : label;
-    this.setData({ addTimeDate: dateStr, addTimeDisplay: display, addDatePart: label });
+    const patch = {
+      addTimeDate: dateStr,
+      addTimeDisplay: display,
+      addDatePart: label,
+    };
+    // 先选时间再改日期时，同步 addTime
+    if (tp) {
+      patch.addTime = buildLocalTime(dateStr, tp);
+      patch.addTimePart = tp;
+    }
+    this.setData(patch);
   },
 
   onAddTimeOnlyChange(e) {
     const timeStr = e.detail.value;
-    const dateStr = this.data.addTimeDate || new Date().toISOString().slice(0, 10);
+    const dateStr = this.data.addTimeDate || toDateInput(new Date());
     const local = buildLocalTime(dateStr, timeStr);
     const display = formatTime(local);
     const parts = display.split(' ');
@@ -351,7 +374,7 @@ Page({
             content: t.content,
             icon_name: t.icon_name || t.iconName || null,
             emoji: t.emoji || t.iconEmoji || null,
-            remind_at: t.time || null,
+            remind_at: t.time ? toAbsoluteIso(t.time) : null,
             // 场景流程下用当前场景覆盖 AI 的判断
             scene_id: scene ? scene.sceneId : resolveSceneId(t.scene, presetScenes),
             list_id: scene ? scene.listId : null,

@@ -113,7 +113,7 @@ const at = (y, m, d, h = 9, min = 0) => new Date(y, m - 1, d, h, min, 0);
 
 async function main() {
   // 1. 分组
-  assert.strictEqual(group.classifyRemind(at(2026, 11, 9), NOW), 'today', '过期归今天');
+  assert.strictEqual(group.classifyRemind(at(2026, 11, 9), NOW), 'overdue', '过期单独一组');
   assert.strictEqual(group.classifyRemind(at(2026, 11, 10), NOW), 'today');
   assert.strictEqual(group.classifyRemind(at(2026, 11, 11), NOW), 'tomorrow');
   assert.strictEqual(group.classifyRemind(at(2026, 11, 12), NOW), 'later');
@@ -129,11 +129,15 @@ async function main() {
   ];
 
   const groups = group.groupPending(pending, NOW);
-  assert.deepStrictEqual(groups.map((g) => g.key), ['today', 'tomorrow', 'later', 'anytime']);
-  assert.deepStrictEqual(groups[0].items.map((t) => t._id), ['b', 'd'], '今天组内按时间升序');
-  assert.deepStrictEqual(groups[1].items.map((t) => t._id), ['e']);
-  assert.deepStrictEqual(groups[2].items.map((t) => t._id), ['a']);
-  assert.deepStrictEqual(groups[3].items.map((t) => t._id), ['c']);
+  assert.deepStrictEqual(
+    groups.map((g) => g.key),
+    ['overdue', 'today', 'tomorrow', 'later', 'anytime']
+  );
+  assert.deepStrictEqual(groups[0].items.map((t) => t._id), ['b'], '过期组');
+  assert.deepStrictEqual(groups[1].items.map((t) => t._id), ['d'], '今天组内按时间升序');
+  assert.deepStrictEqual(groups[2].items.map((t) => t._id), ['e']);
+  assert.deepStrictEqual(groups[3].items.map((t) => t._id), ['a']);
+  assert.deepStrictEqual(groups[4].items.map((t) => t._id), ['c']);
 
   // 2. 今日完成
   const doneTasks = [
@@ -419,15 +423,59 @@ async function main() {
   ];
   page._recompute({ fresh: true });
   assert.strictEqual(page.data.visibleGroups.length, 2, '今天 + 随时 两组');
+  assert.deepStrictEqual(
+    page.data.tabGroups.map((g) => g.key),
+    ['today', 'tomorrow', 'later', 'anytime'],
+    '固定三组 + 非空随时'
+  );
   assert.strictEqual(page.data.activeTab, 'today');
   assert.strictEqual(page.data.activeItems.length, 1);
   assert.strictEqual(page.data.activeDone, 1);
   assert.strictEqual(page.data.activeTotal, 2);
   assert.strictEqual(page.data.progressPercent, 50);
 
+  // 13a. 过期单独成组；有今天时默认仍停在今天
+  const yesterdayAt = (h) => new Date(
+    now.getFullYear(), now.getMonth(), now.getDate() - 1, h
+  ).toISOString();
+  const pageOverdue = makeF5Page();
+  pageOverdue._rawPending = [
+    rawTask('old', 'L1', { remind_at: yesterdayAt(9) }),
+    rawTask('today', 'L1', { remind_at: todayAt(9) }),
+  ];
+  pageOverdue._rawDone = [];
+  pageOverdue._recompute({ fresh: true });
+  assert.strictEqual(pageOverdue.data.visibleGroups[0].key, 'overdue');
+  assert.deepStrictEqual(
+    pageOverdue.data.tabGroups.map((g) => g.key),
+    ['overdue', 'today', 'tomorrow', 'later']
+  );
+  assert.strictEqual(pageOverdue.data.activeTab, 'today', '有今天时默认今天');
+
+  const pageOnlyOverdue = makeF5Page();
+  pageOnlyOverdue._rawPending = [rawTask('old2', 'L1', { remind_at: yesterdayAt(9) })];
+  pageOnlyOverdue._rawDone = [];
+  pageOnlyOverdue._recompute({ fresh: true });
+  assert.deepStrictEqual(
+    pageOnlyOverdue.data.tabGroups.map((g) => g.key),
+    ['overdue', 'today', 'tomorrow', 'later']
+  );
+  assert.strictEqual(pageOnlyOverdue.data.activeTab, 'overdue', '只有过期时默认过期');
+
+  // 13c. 今天/明天/更晚固定保留；随时只在有内容时出现
+  const pageAnytime = makeF5Page();
+  pageAnytime._rawPending = [rawTask('any2', null)];
+  pageAnytime._rawDone = [];
+  pageAnytime._recompute({ fresh: true });
+  assert.deepStrictEqual(
+    pageAnytime.data.tabGroups.map((g) => g.key),
+    ['today', 'tomorrow', 'later', 'anytime']
+  );
+  assert.strictEqual(pageAnytime.data.activeTab, 'anytime');
+
   // 13b. 气泡空组：已完成折叠内嵌在空态区，展开不锁高
   const pInline = makeF5Page({ activeTab: 'today', mode: 'bubble' });
-  pInline._rawPending = [rawTask('any1', null)];
+  pInline._rawPending = [];
   pInline._rawDone = [
     { ...rawTask('d1', 'L1'), status: 'done', completed_at: todayAt(10) },
   ];

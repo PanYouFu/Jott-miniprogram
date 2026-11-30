@@ -48,6 +48,17 @@ function buildIconList() {
   return ICONS.map(i => `  ${i.name.padEnd(16)}— ${i.desc}`).join('\n');
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** 当前时间的 UTC+8 ISO（带 +08:00），避免模型按 UTC 理解“今天” */
+function nowUtc8Iso() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+    + `T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}+08:00`;
+}
+
 /**
  * 构建系统提示词
  * 每次调用时注入当前时间，确保相对时间解析正确
@@ -60,19 +71,19 @@ ${buildIconList()}
 
 你的任务：
 1. 将用户输入拆解为独立的待办事项，每项一句话，去掉口语冗余
-2. 提取时间 ISO 8601，相对时间→绝对时间（当前时间已给出），没有→null
+2. 提取时间 ISO 8601，必须带 +08:00 时区；相对时间→绝对时间（当前时间已给出），没有→null
 3. 判断场景：出门/上班/购物，不确定→null
 4. icon_name：仅限上方列表，不匹配必须填 null（宁可 null 也别乱猜）
 5. emoji：选最贴切的一个 emoji
 
-当前时间：${new Date().toISOString()}
+当前时间（UTC+8）：${nowUtc8Iso()}
 
 示例：
 输入："明天下午三点取快递，顺便买牛奶"
-输出：[{"content":"取快递","time":"2026-07-21T15:00:00","timeDisplay":"明天下午3点","scene":null,"icon_name":"package","emoji":"📦"},{"content":"买牛奶","time":null,"timeDisplay":null,"scene":"购物","icon_name":"shopping-basket","emoji":"🥛"}]
+输出：[{"content":"取快递","time":"2026-07-21T15:00:00+08:00","timeDisplay":"明天下午3点","scene":null,"icon_name":"package","emoji":"📦"},{"content":"买牛奶","time":null,"timeDisplay":null,"scene":"购物","icon_name":"shopping-basket","emoji":"🥛"}]
 
 输入："后天上午十点开会记得带电脑"
-输出：[{"content":"开会","time":"2026-07-23T10:00:00","timeDisplay":"后天上午10点","scene":"上班","icon_name":"clock","emoji":"💼"},{"content":"带电脑","time":null,"timeDisplay":null,"scene":"上班","icon_name":null,"emoji":"💻"}]
+输出：[{"content":"开会","time":"2026-07-23T10:00:00+08:00","timeDisplay":"后天上午10点","scene":"上班","icon_name":"clock","emoji":"💼"},{"content":"带电脑","time":null,"timeDisplay":null,"scene":"上班","icon_name":null,"emoji":"💻"}]
 
 返回格式（严格 JSON 数组，不要任何额外文字）：
 [{"content":"...","time":"ISO8601或null","timeDisplay":"人类可读或null","scene":"出门/上班/购物或null","icon_name":"可用图标名或null","emoji":"🍎"}]`;

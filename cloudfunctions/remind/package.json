@@ -1,0 +1,10 @@
+{
+  "name": "remind",
+  "version": "1.0.0",
+  "description": "Jott F7 订阅提醒 — 设置、测试发送、定时摘要",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest",
+    "node-fetch": "^2.7.0"
+  }
+}

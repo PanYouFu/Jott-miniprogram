@@ -1,4 +1,5 @@
 const cloud = require('wx-server-sdk');
+const { parseRemindAt } = require('./time');
 
 // 初始化云开发环境
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -56,6 +57,8 @@ exports.main = async (event) => {
       return await getRecentTasks(event.limit || 3, openid, db);
     case 'getAllTasks':
       return await getAllTasks(event, openid, db);
+    case 'getProfileStats':
+      return await getProfileStats(openid, db);
     case 'getSceneStatus':
       return await getSceneStatus(event.sceneIds, openid, db);
     default:
@@ -137,7 +140,7 @@ async function batchAdd(tasks, openid, db) {
         scene_id: sceneId,
         list_id: listId,
         status: 'pending',
-        remind_at: task.remind_at ? new Date(task.remind_at) : null,
+        remind_at: parseRemindAt(task.remind_at),
         created_by: task.created_by || 'user',
         created_at: new Date(),
         completed_at: null,
@@ -313,11 +316,10 @@ async function updateTask(event, openid, db) {
 
   let remind = null;
   if (remindAt) {
-    const d = new Date(remindAt);
-    if (isNaN(d.getTime())) {
+    remind = parseRemindAt(remindAt);
+    if (!remind) {
       return { success: false, error: '提醒时间非法' };
     }
-    remind = d;
   }
 
   const res = await db.collection('tasks')
@@ -530,6 +532,34 @@ async function getAllTasks(event, openid, db) {
     tasks: res.data,
     hasMore: res.data.length === safeLimit,
     todayDoneCount: doneRes.total,
+  };
+}
+
+/**
+ * 「我的」页资料卡统计（F7）
+ *
+ * 只读：总任务数 + 最早一条任务的创建时间。
+ * 不做用户体系，仍按 _openid 隔离。
+ *
+ * @param {string} openid
+ * @param {object} db
+ * @returns {object} { success, totalCount, firstCreatedAt }
+ */
+async function getProfileStats(openid, db) {
+  const totalRes = await db.collection('tasks')
+    .where({ _openid: openid })
+    .count();
+
+  const firstRes = await db.collection('tasks')
+    .where({ _openid: openid })
+    .orderBy('created_at', 'asc')
+    .limit(1)
+    .get();
+
+  return {
+    success: true,
+    totalCount: totalRes.total,
+    firstCreatedAt: firstRes.data.length ? firstRes.data[0].created_at : null,
   };
 }
 

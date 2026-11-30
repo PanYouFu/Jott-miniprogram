@@ -11,9 +11,19 @@ const {
   formatBubbleTime,
 } = require('./time');
 
-const GROUP_ORDER = ['today', 'tomorrow', 'later', 'anytime'];
+const GROUP_ORDER = ['overdue', 'today', 'tomorrow', 'later', 'anytime'];
 
 const GROUP_LABELS = {
+  overdue: '已过期',
+  today: '今天',
+  tomorrow: '明天',
+  later: '更晚',
+  anytime: '随时',
+};
+
+// 气泡 tab 用更短的字，避免 5 个 tab 显得臃肿
+const GROUP_TAB_LABELS = {
+  overdue: '过期',
   today: '今天',
   tomorrow: '明天',
   later: '更晚',
@@ -36,12 +46,13 @@ function dayDiff(remindAt, now = new Date()) {
 
 /**
  * 归属分组
- * 已过期也归「今天」；无时间/非法归「随时」
+ * 过期单独一组；无时间/非法归「随时」
  */
 function classifyRemind(remindAt, now = new Date()) {
   const diff = dayDiff(remindAt, now);
   if (diff === null) return 'anytime';
-  if (diff <= 0) return 'today';
+  if (diff < 0) return 'overdue';
+  if (diff === 0) return 'today';
   if (diff === 1) return 'tomorrow';
   return 'later';
 }
@@ -56,10 +67,11 @@ function sortPending(tasks, now = new Date()) {
     });
 }
 
-/** 返回固定顺序的四个分组（含空组） */
+/** 返回固定顺序的五个分组（含空组） */
 function groupPending(tasks, now = new Date()) {
   const sorted = sortPending(tasks, now);
   const buckets = {
+    overdue: [],
     today: [],
     tomorrow: [],
     later: [],
@@ -73,6 +85,7 @@ function groupPending(tasks, now = new Date()) {
   return GROUP_ORDER.map((key) => ({
     key,
     label: GROUP_LABELS[key],
+    tabLabel: GROUP_TAB_LABELS[key] || GROUP_LABELS[key],
     items: buckets[key],
   }));
 }

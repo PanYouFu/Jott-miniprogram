@@ -30,7 +30,7 @@
   <!-- ============================================================
        主内容区（垂直居中）
        ============================================================ -->
-  <view class="main-content">
+  <view class="main-content {{reminderCardVisible ? 'has-reminder-card' : ''}}">
 
     <!-- 「记一下」大按钮
          点按 → 文字输入 / 长按 → 语音录制 -->
@@ -117,6 +117,31 @@
 
     </view>
 
+  </view>
+
+  <!-- F7 首次进入：开启提醒提示卡（固定底部，避免被屏幕高度截断） -->
+  <view wx:if="{{reminderCardVisible}}" class="reminder-card-dock">
+    <view class="reminder-card">
+      <view class="reminder-card-top">
+        <view class="reminder-icon">
+          <jott-icon name="bell" size="40" color="#6B4A1F" />
+        </view>
+        <view class="reminder-copy">
+          <view class="reminder-title">
+            <text>开启待办提醒</text>
+            <text class="reminder-dot"></text>
+          </view>
+          <text class="reminder-desc">准时通知出门、打卡等重要事项，不再遗漏。</text>
+        </view>
+      </view>
+
+      <view class="reminder-actions">
+        <text class="reminder-later" bindtap="onDismissReminder">以后再说</text>
+        <view class="reminder-enable" bindtap="onEnableReminder" hover-class="reminder-enable-pressed">
+          开启提醒
+        </view>
+      </view>
+    </view>
   </view>
 
 </view>

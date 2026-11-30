@@ -33,6 +33,15 @@
 
 const app = getApp();
 const { formatRemindTime } = require('../../utils/time');
+const {
+  TEMPLATE_ID,
+  defaultSettings,
+  normalizeSettings,
+  hasEnabledSlot,
+  isReminderCardVisible,
+  cacheSettings,
+  readCachedSettings,
+} = require('../../utils/reminder');
 
 Page({
 
@@ -64,6 +73,9 @@ Page({
     // "全部"入口显示的待办总数
     // 如果 >0，页面上的"全部"标签可以高亮
     totalPending: 0,
+
+    // F7 首次进入的提醒提示卡
+    reminderCardVisible: false,
   },
 
   // =========================================================================
@@ -95,6 +107,7 @@ Page({
 
     this.loadSceneStatus();
     this.loadRecentTasks();
+    this.loadReminderCard();
   },
 
   onHide() {
@@ -211,6 +224,109 @@ Page({
       });
     }).catch((err) => {
       console.error('[Jott] loadRecentTasks 失败:', err);
+    });
+  },
+
+  /**
+   * F7 首次进入提示卡
+   * 先用缓存决定是否立刻显示，再用云端设置校正。
+   */
+  loadReminderCard() {
+    if (this._reminderCardFailed) return;
+
+    const token = (this._reminderLoadToken || 0) + 1;
+    this._reminderLoadToken = token;
+
+    const cached = readCachedSettings();
+    if (cached) {
+      this.setData({ reminderCardVisible: isReminderCardVisible(cached) });
+    }
+
+    wx.cloud.callFunction({
+      name: 'remind',
+      data: { action: 'getSettings' },
+    }).then((res) => {
+      if (token !== this._reminderLoadToken) return;
+
+      const result = res && res.result;
+      if (!result || !result.success) {
+        this.setData({ reminderCardVisible: false });
+        return;
+      }
+
+      const settings = normalizeSettings(result);
+      cacheSettings(settings);
+      this.setData({ reminderCardVisible: isReminderCardVisible(settings) });
+    }).catch((err) => {
+      if (token !== this._reminderLoadToken) return;
+      this.setData({ reminderCardVisible: false });
+      console.error('[Jott] loadReminderCard 失败:', err);
+    });
+  },
+
+  onEnableReminder() {
+    if (typeof wx.requestSubscribeMessage !== 'function') {
+      wx.showToast({ title: '当前微信版本不支持订阅消息', icon: 'none' });
+      return;
+    }
+
+    wx.requestSubscribeMessage({
+      tmplIds: [TEMPLATE_ID],
+      success: (res) => {
+        const accepted = !!(res && res[TEMPLATE_ID] === 'accept');
+        this._saveReminderCard(accepted);
+        if (!accepted) {
+          wx.showToast({ title: '随时可在“我的”里开启', icon: 'none' });
+        }
+      },
+      fail: (err) => {
+        console.error('[Jott] requestSubscribeMessage 失败:', err);
+        // 技术失败不写 prompted，避免把“没弹出来”当成用户拒绝；
+        // 本次会话先隐藏，下次启动还能再试。
+        this._reminderLoadToken = (this._reminderLoadToken || 0) + 1;
+        this._reminderCardFailed = true;
+        this.setData({ reminderCardVisible: false });
+        wx.showToast({ title: '未开启提醒，可稍后再试', icon: 'none' });
+      },
+    });
+  },
+
+  onDismissReminder() {
+    this._saveReminderCard(false);
+  },
+
+  _saveReminderCard(enabled) {
+    // 作废可能在途的 getSettings，避免旧响应把卡片又显示回来
+    this._reminderLoadToken = (this._reminderLoadToken || 0) + 1;
+    this.setData({ reminderCardVisible: false });
+
+    const current = readCachedSettings() || defaultSettings();
+    let times = current.times;
+    if (!hasEnabledSlot(times)) times = defaultSettings().times;
+
+    const next = {
+      ...current,
+      enabled,
+      times,
+      prompted_at: current.prompted_at || new Date().toISOString(),
+    };
+    cacheSettings(next);
+
+    wx.cloud.callFunction({
+      name: 'remind',
+      data: {
+        action: 'saveSettings',
+        enabled,
+        times,
+        prompted: true,
+      },
+    }).then((res) => {
+      const result = res && res.result;
+      if (result && result.success && result.settings) {
+        cacheSettings(result.settings);
+      }
+    }).catch((err) => {
+      console.error('[Jott] saveSettings 失败:', err);
     });
   },
 

@@ -23,6 +23,8 @@
 | L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
 | L3 | `1-design/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射与读取优先级 | 工具索引 |
 | — | `1-design/Jott-backlog.md` | 非当期待办池（走查/反馈里「先记下」的事项） | 持续维护 |
+| L1 | `1-design/Jott-app-companion-plan.md` | 下一大阶段：小程序 + 伴随 APP 的方向与范围 | 方向已定，待立项 |
+| L1 | `1-design/Jott-debugging-guide.md` | 小程序调试：模拟器断点 / 云函数本地调试 / 真机 / 订阅授权 | 常青 |
 | — | `2-research/Jott-ai-concepts-pseudocode.md` | AI 预研:prompt / function-calling / RAG / agent | 参考 |
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
@@ -30,6 +32,7 @@
 | F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 已完成（P5 验收通过） |
 | F5 | `features/f5-all-tasks/design.md` | 全部待办：时间线分组、列表/气泡双模式、完成撤销与清单关闭 | 已完成（P5 验收通过） |
 | F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 已完成（P5 验收通过） |
+| F7 | `features/f7-reminders/design.md` | 订阅摘要提醒：我的页/提醒弹窗/首页引导卡/定时摘要 | 已完成（P5 验收通过） |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 
@@ -37,5 +40,8 @@
 |---|---|
 | 首页 / text-input / ai-result 链路 | `features/home/`、`features/f2-text-input/`、`1-design/Jott-design-doc.md` |
 | scene-empty / scene-checklist(F4) | `features/f4-scene-checklist/` |
+| all-tasks / 日期分组(F5) | `features/f5-all-tasks/` |
+| 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `features/f7-reminders/` |
+| 调试 / 断点 / 云函数本地调试 | `1-design/Jott-debugging-guide.md` |
 | 视觉还原 / 找设计稿 | `1-design/Jott-stitch-mapping.md` → `UI/`(gitignore,磁盘在) |
 | 全局样式 / 设计 Token | `miniprogram/app.wxss`(CSS 变量) |

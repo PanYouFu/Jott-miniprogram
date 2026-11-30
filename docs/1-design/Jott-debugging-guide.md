@@ -1,0 +1,153 @@
+# Jott — 小程序调试指南
+
+> 日期：2026-11-27 | 层级：L1 研发指南 | 适用范围：原生微信小程序 + 云开发
+> 目标：像调试 H5 一样，在微信开发者工具里打断点、看调用栈、调云函数。
+
+---
+
+## 1. 模拟器断点（最接近 H5）
+
+1. 用微信开发者工具打开项目。
+2. 打开顶部 **调试器**（或按工具提示的快捷键）。
+3. 切到 **Sources**：
+   - 页面 JS：`miniprogram/pages/<name>/index.js`
+   - 组件 JS：`miniprogram/components/<name>/index.js`
+   - 工具函数：`miniprogram/utils/*.js`
+4. 在行号上点一下设断点；也可以在代码里写 `debugger;`。
+5. 在模拟器里触发交互（点按钮、进页面），代码会停在断点处。
+
+调试器里可用的东西和 Chrome DevTools 基本一致：
+
+- **Call Stack**：谁调用了这个函数
+- **Scope**：`this`、局部变量、闭包
+- **Watch**：手动加表达式
+- **Console**：执行表达式、看 `console.log`
+- **Step over / into / out**：单步
+
+本项目的 F7 常用断点：
+
+- `pages/settings/index.js` → `onSheetSave`、`_saveSettings`
+- `components/reminder-sheet/index.js` → `onSave`、`onTimeChange`
+- `utils/reminder.js` → `validateTimes`、`normalizeTimes`
+
+---
+
+## 2. WXML / WXSS 调试
+
+小程序不是 DOM，**Elements 面板不适用**。用调试器的 **Wxml** 面板：
+
+- 选中节点，看它的 WXML 结构、class、样式
+- 右侧看 computed style
+- 改样式是临时的，刷新即失效
+
+布局问题优先看 Wxml + 真机截图；不要用 H5 的 `document.querySelector` 思路。
+
+---
+
+## 3. 云函数调试
+
+### 3.1 远程调用（默认）
+
+模拟器里 `wx.cloud.callFunction` 调的是**已部署**的云函数。你在本地 `cloudfunctions/remind/index.js` 打断点不会命中。
+
+看日志：
+
+- 开发者工具 → 云开发 → 云函数 → 日志
+- 或 `console.log` 后看云函数控制台
+
+### 3.2 本地调试（可断点）
+
+1. 右键 `cloudfunctions/remind` → **本地调试 / 开启本地调试**。
+2. 在本地 `index.js` 行号上打断点。
+3. 从模拟器触发 `remind` 调用。
+4. 断点会停在本地 Node 代码里，能看 `event`、`openid`、`db` 调用。
+
+注意：
+
+- 本地调试时，云函数使用的数据库/环境要和开发者工具当前环境一致。
+- 本地调试的 `cloud.getWXContext()` 可能和线上有差异，最终以远程日志为准。
+
+---
+
+## 4. 真机调试
+
+1. 开发者工具点 **真机调试**，扫码。
+2. 真机调试窗口能看 Console / Network / Storage，但**源码断点不如模拟器完整**。
+3. 真机优先用：
+   - `console.log` / `console.error`
+   - `wx.setEnableDebug({ enableDebug: true })` 打开 vConsole（开发/体验版）
+   - 真机调试面板的 Network 看云函数请求
+
+模拟器和真机 JS 引擎不同（iOS 是 JavaScriptCore），**模拟器过了不代表真机过**；F7 的订阅授权、消息发送必须真机验证。
+
+---
+
+## 5. `requestSubscribeMessage` 调试
+
+这是 F7 最容易踩的点：
+
+- 只能在**用户点击**的同步调用链里调用；不能在 `onLoad` / `onShow` 自动弹。
+- 自定义组件事件（`triggerEvent`）通常能保留手势；如果失败信息是 `can only be invoked by user TAP gesture`，把调用移到组件按钮的 `bindtap` 方法里，再把结果 `triggerEvent` 给页面。
+- 模板 ID 必须是**当前小程序 AppID** 下的模板；类型要匹配（F7 是一次性订阅）。
+- 开发者工具里可能直接 `fail`，真机更可靠；`fail` 回调一定要把完整 `err` 打出来：
+
+```js
+fail: (err) => {
+  console.error('subscribe fail', err);
+  // err.errMsg / err.errCode
+}
+```
+
+- 每次接受只增加 1 条发送额度；额度不足时云端发送会失败，但不应阻塞页面。
+
+---
+
+## 6. 云数据库调试
+
+- `doc.set` / `add` **不会自动建集合**；先在云开发控制台建 `reminder_settings`、`reminder_logs`。
+- 权限：
+  - 推荐自定义安全规则 `{"read": false, "write": false}`；
+  - 没有该入口就选「仅创建者可读写」；
+  - 云函数走管理权限，不受安全规则影响。
+- 环境：`cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })` 使用函数部署所在环境；确认控制台左上角环境与函数一致。
+- 查询报索引错误时，在控制台给对应字段建复合索引（如 `tasks._openid + tasks.created_at`）。
+
+---
+
+## 7. 本项目常用命令
+
+```bash
+# F7 无头测试
+node scripts/check-f7.js
+
+# 全量 JS 语法检查
+find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 \
+  | xargs -0 -n1 node --check
+```
+
+无头测试不能替代真机；订阅授权、模板字段、定时器时区都要真机/控制台确认。
+
+---
+
+## 8. 时间 / 时区（F2 / F6 / F7）
+
+- **小程序端**：展示、编辑用本地 naive 时间（`YYYY-MM-DDTHH:mm:00`）；发云函数前用 `utils/time.js` 的 `toAbsoluteIso()` 转成带 `Z` 的绝对时间。
+- **云端**：`cloudfunctions/taskCrud/time.js` 的 `parseRemindAt()` 兜底——带 `Z` / `+08:00` 按绝对时间，无时区按 **UTC+8** 解释。云函数运行在 UTC，直接把 naive 字符串交给 `new Date()` 会整体 +8 小时。
+- **AI**：`parseUserInput/prompt.js` 的当前时间按 UTC+8 给出，并要求模型输出带 `+08:00` 的 ISO。客户端 `ai-result` 用 `toLocalWall()` 把 AI 的 `time` 按墙上时间处理（`20:00Z` 也当 20:00），**不要**把模型输出里的 `Z` 当 UTC 再 +8 换算；入库前再用 `toAbsoluteIso()` 转绝对时间。
+- **旧数据**：如果历史上已经存成 +8 的错误时间，不要全局减 8 小时（有些记录本来就是对的）；让用户手动改时间，或按 `created_at`/内容人工核对。
+- **排查**：`scripts/check-time.js` 覆盖 naive ↔ 绝对时间、云端兜底解析；改动时间逻辑后先跑它。
+
+---
+
+## 9. 调试清单（F7 1A）
+
+1. 进入「我的」页，看 `getSettings` 是否返回 `success`。
+2. 打开提醒设置，改时间，点保存：
+   - 断点停在 `onSheetSave`
+   - `wx.requestSubscribeMessage` 的 `success/fail` 是否触发
+   - `saveSettings` 云函数返回什么
+3. 云开发控制台看 `reminder_settings` 是否写入、`_id` 是否为 openid。
+4. 点「发送测试提醒」：
+   - 云函数日志看 `subscribeMessage.send` 的 errCode
+   - 真机看是否收到消息
+5. 失败时先区分：集合不存在 / 权限 / 模板 ID / 用户未授权 / 配额不足。

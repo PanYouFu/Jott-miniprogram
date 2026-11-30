@@ -20,6 +20,16 @@ const UNDO_MS = 3000;
 const CLOSE_DELAY = 3100;
 const CLOSE_TIMEOUT = 2500;
 
+const PROGRESS_LABELS = {
+  today: '今日进度',
+  overdue: '过期处理',
+  tomorrow: '明日进度',
+  later: '更晚进度',
+  anytime: '随时进度',
+};
+
+const FIXED_TAB_KEYS = ['today', 'tomorrow', 'later'];
+
 function dayKey(now = new Date()) {
   return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 }
@@ -37,11 +47,13 @@ Page({
 
     groups: [],
     visibleGroups: [],
+    tabGroups: [],
     activeTab: 'today',
     activeItems: [],
     activeDone: 0,
     activeTotal: 0,
     progressPercent: 0,
+    progressLabel: '今日进度',
 
     done: [],
     doneCount: 0,
@@ -260,13 +272,22 @@ Page({
       filterTodayDone(this._rawDone).map((task) => enrichTask(task, { scenes, now }))
     );
     const visibleGroups = groups.filter((group) => group.items.length > 0);
+    // 今天/明天/更晚固定保留；过期/随时只在该组有内容时出现
+    const tabGroups = groups.filter(
+      (group) => FIXED_TAB_KEYS.includes(group.key) || group.items.length > 0
+    );
 
     let activeTab = this.data.activeTab;
     if (fresh || !activeTab) {
-      activeTab = visibleGroups.length ? visibleGroups[0].key : 'today';
+      // 非空的今天优先；否则第一个非空组；全空则今天
+      const todayVisible = visibleGroups.find((group) => group.key === 'today');
+      activeTab = todayVisible ? 'today' : (visibleGroups[0] ? visibleGroups[0].key : 'today');
     }
     if (focusGroup) activeTab = focusGroup;
-    if (!groups.some((group) => group.key === activeTab)) activeTab = 'today';
+    if (!tabGroups.some((group) => group.key === activeTab)) {
+      const todayVisible = visibleGroups.find((group) => group.key === 'today');
+      activeTab = todayVisible ? 'today' : (visibleGroups[0] ? visibleGroups[0].key : 'today');
+    }
 
     const activeGroup = groups.find((group) => group.key === activeTab) || groups[0];
     const activeItems = activeGroup ? activeGroup.items : [];
@@ -293,11 +314,13 @@ Page({
     this.setData({
       groups,
       visibleGroups,
+      tabGroups,
       activeTab,
       activeItems,
       activeDone,
       activeTotal,
       progressPercent,
+      progressLabel: PROGRESS_LABELS[activeTab] || '本组进度',
       done,
       doneCount,
       showPageDone,
