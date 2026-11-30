@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 const { parseRemindAt } = require('./time');
+const history = require('./history');
 
 // 初始化云开发环境
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -57,6 +58,8 @@ exports.main = async (event) => {
       return await getRecentTasks(event.limit || 3, openid, db);
     case 'getAllTasks':
       return await getAllTasks(event, openid, db);
+    case 'getHistory':
+      return await getHistory(event, openid, db);
     case 'getProfileStats':
       return await getProfileStats(openid, db);
     case 'getSceneStatus':
@@ -533,6 +536,94 @@ async function getAllTasks(event, openid, db) {
     hasMore: res.data.length === safeLimit,
     todayDoneCount: doneRes.total,
   };
+}
+
+/**
+ * 历史记录：只返回完成满 7 个 UTC+8 自然日的任务。
+ *
+ * 不依赖清单是否关闭；任务撤销完成或删除后自然不再出现在查询结果。
+ *
+ * @param {{limit?: number, skip?: number}} event
+ * @param {string} openid
+ * @param {object} db
+ * @returns {object} { success, records, hasMore, nextSkip, counts }
+ */
+async function getHistory(event, openid, db) {
+  const { limit, skip } = history.safePagination(event);
+  const window = history.historyWindow();
+
+  const res = await db.collection('tasks')
+    .where({
+      _openid: openid,
+      status: 'done',
+      completed_at: _.lte(window.cutoff),
+    })
+    .orderBy('completed_at', 'desc')
+    .skip(skip)
+    .limit(limit)
+    .get();
+
+  const records = (res.data || [])
+    .map(history.projectRecord)
+    .filter(Boolean);
+
+  const counts = skip === 0
+    ? await getHistoryCounts(window, openid, db)
+    : null;
+
+  return {
+    success: true,
+    records,
+    hasMore: records.length === limit,
+    nextSkip: skip + records.length,
+    counts,
+  };
+}
+
+/**
+ * 首屏分组计数。失败时返回 null，不影响记录本身。
+ */
+async function getHistoryCounts(window, openid, db) {
+  try {
+    const currentMonth = db.collection('tasks')
+      .where({
+        _openid: openid,
+        status: 'done',
+        completed_at: _.gte(window.currentMonthStart).and(_.lte(window.cutoff)),
+      })
+      .count();
+
+    const previousMonth = db.collection('tasks')
+      .where({
+        _openid: openid,
+        status: 'done',
+        completed_at: _.gte(window.previousMonthStart).and(_.lt(window.currentMonthStart)),
+      })
+      .count();
+
+    const earlier = db.collection('tasks')
+      .where({
+        _openid: openid,
+        status: 'done',
+        completed_at: _.lt(window.previousMonthStart),
+      })
+      .count();
+
+    const [currentRes, previousRes, earlierRes] = await Promise.all([
+      currentMonth,
+      previousMonth,
+      earlier,
+    ]);
+
+    return {
+      currentMonth: currentRes.total,
+      previousMonth: previousRes.total,
+      earlier: earlierRes.total,
+    };
+  } catch (err) {
+    console.warn('[taskCrud] getHistoryCounts 失败:', err);
+    return null;
+  }
 }
 
 /**
