@@ -146,6 +146,10 @@ Page({
     this.setData({ sheetVisible: true });
   },
 
+  onOpenHistory() {
+    wx.navigateTo({ url: '/pages/history/index' });
+  },
+
   onSheetClose() {
     if (this.data.saving) return;
     this.setData({ sheetVisible: false });

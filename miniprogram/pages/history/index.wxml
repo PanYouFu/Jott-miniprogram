@@ -1,6 +1,65 @@
-<!-- Jott · 记一下 — history -->
+<!-- Jott — 历史记录 -->
 <view class="page">
-  <view class="page-placeholder">
-    <text class="placeholder-text">history</text>
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
+      <jott-icon name="chevron-left" size="44" color="#504539" />
+    </view>
+    <text class="nav-title">历史记录</text>
+    <view class="nav-btn nav-btn-ghost"></view>
+  </view>
+
+  <view wx:if="{{loading}}" class="skeleton-list">
+    <view wx:for="{{skeletonRows}}" wx:key="*this" class="skeleton-group">
+      <view wx:if="{{index === 0}}" class="skeleton-heading"></view>
+      <view class="skeleton-row">
+        <view class="skeleton-content"></view>
+        <view class="skeleton-meta"></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:elif="{{loadError}}" class="state-screen">
+    <text class="state-title">加载失败</text>
+    <view class="state-btn" bindtap="onRetry" hover-class="state-btn-pressed">重试</view>
+  </view>
+
+  <view wx:elif="{{empty}}" class="state-screen">
+    <text class="state-title">还没有完成记录</text>
+  </view>
+
+  <view wx:else class="history-body">
+    <view wx:for="{{groups}}" wx:key="key" class="group">
+      <view class="group-header">
+        <text class="group-title">{{item.label}}</text>
+        <text class="group-count">{{item.count}} 项</text>
+      </view>
+
+      <view class="history-list">
+        <view
+          wx:for="{{item.items}}"
+          wx:for-item="record"
+          wx:key="_id"
+          class="history-row"
+        >
+          <text class="history-content">{{record.content}}</text>
+          <view class="history-meta">
+            <text class="history-date">{{record.dateLabel}}</text>
+            <text class="history-tag">{{record.sceneLabel}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view
+      wx:if="{{hasMore || loadingMore || loadMoreError}}"
+      class="load-more"
+      bindtap="onLoadMoreTap"
+    >
+      <text wx:if="{{loadMoreError}}" class="load-more-retry">加载失败，点击重试</text>
+      <text wx:elif="{{loadingMore}}" class="load-more-text">加载中...</text>
+      <text wx:else class="load-more-text">继续下滑加载</text>
+    </view>
   </view>
 </view>

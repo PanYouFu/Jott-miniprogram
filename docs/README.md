@@ -33,6 +33,7 @@
 | F5 | `features/f5-all-tasks/design.md` | 全部待办：时间线分组、列表/气泡双模式、完成撤销与清单关闭 | 已完成（P5 验收通过） |
 | F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 已完成（P5 验收通过） |
 | F7 | `features/f7-reminders/design.md` | 订阅摘要提醒：我的页/提醒弹窗/首页引导卡/定时摘要 | 已完成（P5 验收通过） |
+| F8 | `features/f8-history/design.md` | 历史记录：7 天冷却、自然月分组、只读轻列表与分页 | 已完成（P5 验收通过） |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 
@@ -42,6 +43,7 @@
 | scene-empty / scene-checklist(F4) | `features/f4-scene-checklist/` |
 | all-tasks / 日期分组(F5) | `features/f5-all-tasks/` |
 | 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `features/f7-reminders/` |
+| history 历史记录(F8) | `features/f8-history/` |
 | 调试 / 断点 / 云函数本地调试 | `1-design/Jott-debugging-guide.md` |
 | 视觉还原 / 找设计稿 | `1-design/Jott-stitch-mapping.md` → `UI/`(gitignore,磁盘在) |
 | 全局样式 / 设计 Token | `miniprogram/app.wxss`(CSS 变量) |

@@ -37,6 +37,16 @@
         </view>
       </view>
 
+      <view class="row" bindtap="onOpenHistory" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="clock" size="36" color="#9B6E35" />
+          <text class="row-label">历史记录</text>
+        </view>
+        <view class="row-right">
+          <jott-icon name="chevron-right" size="28" color="#827568" />
+        </view>
+      </view>
+
       <view class="row">
         <view class="row-left">
           <jott-icon name="sparkles" size="36" color="#9B6E35" />

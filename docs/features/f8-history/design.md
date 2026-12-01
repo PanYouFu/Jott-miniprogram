@@ -74,8 +74,8 @@
 视觉规格：
 
 - 首组距离导航 8rpx，其他组之间 40rpx。
-- 组标题 26rpx，`var(--color-text-muted)`，字重 500。
-- 组标题右侧显示当前已加载条数，20rpx，同 muted 色。
+- 组标题 26rpx，`var(--color-text-secondary)`，字重 500，确保小字号对比度达到 WCAG AA。
+- 组标题右侧显示当前已加载条数，20rpx，同 secondary 色。
 - 组标题只作为标题，不可点击，不显示展开箭头。
 - 每组内部按 `completed_at` 倒序排列。
 
@@ -101,7 +101,7 @@
 | 内容行高 | 1.45 |
 | 内容颜色 | `var(--color-text-secondary)` |
 | 元信息字号 | 20rpx |
-| 元信息颜色 | `var(--color-text-muted)` |
+| 元信息颜色 | `var(--color-text-secondary)` |
 | 场景标签背景 | `var(--color-surface-low)` |
 | 场景标签圆角 | `var(--radius-sm)` |
 | 内容与元信息间距 | 24rpx |
