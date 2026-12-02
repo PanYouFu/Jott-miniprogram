@@ -1,5 +1,13 @@
 <!-- Jott · 记一下 — 场景空状态 -->
-<view class="page">
+<view
+  class="page"
+  capture-bind:touchstart="onVoiceTouchStart"
+  capture-bind:touchmove="onVoiceTouchMove"
+  capture-bind:touchend="onVoiceTouchEnd"
+  capture-bind:touchcancel="onVoiceTouchCancel"
+  bindtouchend="onVoiceTouchEnd"
+  bindtouchcancel="onVoiceTouchCancel"
+>
   <view style="height: {{statusBarHeight}}px;"></view>
 
   <!-- 导航 -->
@@ -32,8 +40,16 @@
 
     <!-- 输入区 -->
     <view class="input-pill {{focused ? 'input-pill-focus' : ''}}">
-      <view class="pill-btn" bindtap="onVoice" hover-class="pill-btn-pressed">
-        <jott-icon name="mic" size="40" color="#9B6E35" />
+      <view
+        class="pill-btn"
+        bindtap="onVoiceHint"
+        bindlongpress="onVoice"
+        hover-class="pill-btn-pressed"
+        aria-label="按住语音输入"
+      >
+        <view class="pill-icon">
+          <jott-icon name="mic" size="34" color="#9B6E35" />
+        </view>
       </view>
 
       <textarea
@@ -73,4 +89,10 @@
   </view>
 
   <view class="bottom-safe"></view>
+
+  <voice-capture
+    visible="{{voiceVisible}}"
+    state="{{voiceState}}"
+    duration-text="{{voiceDurationText}}"
+  />
 </view>

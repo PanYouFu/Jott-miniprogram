@@ -1,0 +1,330 @@
+.voice-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) 48rpx env(safe-area-inset-bottom);
+  box-sizing: border-box;
+  background: rgba(255, 248, 243, 0.95);
+  color: var(--color-text);
+}
+
+.voice-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 620rpx;
+  padding-bottom: 72rpx;
+}
+
+.pulse-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 640rpx;
+  height: 640rpx;
+}
+
+.pulse-ring {
+  position: absolute;
+  width: 260rpx;
+  height: 260rpx;
+  border: 3rpx solid rgba(243, 188, 124, 0.72);
+  border-radius: var(--radius-full);
+  background: radial-gradient(
+    circle,
+    rgba(254, 224, 180, 0.38) 0%,
+    rgba(243, 188, 124, 0.16) 55%,
+    rgba(243, 188, 124, 0) 76%
+  );
+  opacity: 0;
+  transform: scale(0.92);
+  animation: voice-ripple 2.1s cubic-bezier(0.1, 0.75, 0.25, 1) infinite;
+}
+
+.ripple-1 {
+  animation-delay: 0s;
+}
+
+.ripple-2 {
+  animation-delay: 0.52s;
+}
+
+.ripple-3 {
+  animation-delay: 1.04s;
+}
+
+.ripple-4 {
+  animation-delay: 1.56s;
+}
+
+.voice-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.voice-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: var(--radius-full);
+  background: #f3bc7c;
+  box-shadow: 0 0 12rpx rgba(243, 188, 124, 0.72);
+  opacity: 0;
+}
+
+.particle-1 {
+  width: 12rpx;
+  height: 12rpx;
+  animation: particle-one 1.8s ease-out infinite;
+}
+
+.particle-2 {
+  width: 9rpx;
+  height: 9rpx;
+  background: #e7a75e;
+  animation: particle-two 2s ease-out 0.25s infinite;
+}
+
+.particle-3 {
+  width: 14rpx;
+  height: 14rpx;
+  background: #fce2b6;
+  animation: particle-three 1.7s ease-out 0.55s infinite;
+}
+
+.particle-4 {
+  width: 10rpx;
+  height: 10rpx;
+  animation: particle-four 2.1s ease-out 0.85s infinite;
+}
+
+.voice-core {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 260rpx;
+  height: 260rpx;
+  border-radius: var(--radius-full);
+  background: #f3bc7c;
+  box-shadow:
+    0 16rpx 36rpx -4rpx rgba(243, 188, 124, 0.5),
+    0 0 36rpx rgba(243, 188, 124, 0.34);
+  animation: voice-core-breathe 1.6s ease-in-out infinite;
+  transition: opacity 0.2s ease;
+}
+
+.voice-core.is-cancel {
+  opacity: 0.72;
+  transform: scale(0.94);
+}
+
+.voice-core-icon {
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  overflow: visible;
+}
+
+.voice-core-text {
+  margin-top: 8rpx;
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-height: 64rpx;
+  margin-top: 4rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-low);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  animation: voice-dot 1.2s ease-in-out infinite;
+}
+
+.status-text {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.status-cancel {
+  background: rgba(167, 59, 33, 0.08);
+}
+
+.status-cancel .status-dot {
+  background: var(--color-danger);
+  animation: none;
+}
+
+.status-cancel .status-text {
+  color: var(--color-danger);
+}
+
+.duration {
+  margin-top: 22rpx;
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.voice-hints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  margin-top: 26rpx;
+}
+
+.hint-primary,
+.hint-danger,
+.hint-divider {
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.hint-primary {
+  color: var(--color-text-secondary);
+}
+
+.hint-danger {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.hint-divider {
+  color: var(--color-text-muted);
+}
+
+.voice-helper {
+  margin-top: 14rpx;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.is-processing .pulse-ring {
+  animation-duration: 2.8s;
+  animation-delay: 0s;
+}
+
+.is-requesting .pulse-ring {
+  animation-duration: 2.5s;
+  animation-delay: 0s;
+}
+
+.is-requesting .status-dot {
+  animation-duration: 2s;
+}
+
+.is-processing .status-dot {
+  animation-duration: 1.8s;
+}
+
+.reduced-motion .pulse-ring,
+.reduced-motion .status-dot,
+.reduced-motion .voice-particle,
+.reduced-motion .voice-core {
+  animation: none;
+}
+
+@keyframes voice-ripple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
+@keyframes voice-core-breathe {
+  0%, 100% {
+    box-shadow:
+      0 16rpx 36rpx -4rpx rgba(243, 188, 124, 0.5),
+      0 0 36rpx rgba(243, 188, 124, 0.34);
+  }
+  50% {
+    box-shadow:
+      0 22rpx 48rpx -4rpx rgba(243, 188, 124, 0.68),
+      0 0 52rpx rgba(243, 188, 124, 0.46);
+  }
+}
+
+@keyframes particle-one {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  35% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(-174rpx, -214rpx) scale(1.1); }
+}
+
+@keyframes particle-two {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  40% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate(128rpx, -196rpx) scale(1.15); }
+}
+
+@keyframes particle-three {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  35% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(154rpx, 130rpx) scale(1.2); }
+}
+
+@keyframes particle-four {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  45% { opacity: 0.74; }
+  100% { opacity: 0; transform: translate(-136rpx, 142rpx) scale(1.15); }
+}
+
+@keyframes voice-dot {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ring,
+  .status-dot,
+  .voice-particle,
+  .voice-core {
+    animation: none;
+  }
+}

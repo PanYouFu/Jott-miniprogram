@@ -1,5 +1,14 @@
 <!-- Jott — 文字输入页（Stitch 新版） -->
-<view class="page" style="padding-top: {{statusBarHeight}}px;">
+<view
+  class="page"
+  style="padding-top: {{statusBarHeight}}px;"
+  capture-bind:touchstart="onVoiceTouchStart"
+  capture-bind:touchmove="onVoiceTouchMove"
+  capture-bind:touchend="onVoiceTouchEnd"
+  capture-bind:touchcancel="onVoiceTouchCancel"
+  bindtouchend="onVoiceTouchEnd"
+  bindtouchcancel="onVoiceTouchCancel"
+>
 
   <!-- 导航栏：关闭 + 标题，左对齐 -->
   <view class="header">
@@ -26,8 +35,16 @@
 
     <!-- 操作按钮：语音输入 + 粘贴 + AI 提示 -->
     <view class="input-actions">
-      <view class="action-btn" bindtap="onSwitchToVoice" hover-class="action-btn-pressed">
-        <jott-icon name="mic" size="36" color="#9B6E35" />
+      <view
+        class="action-btn"
+        bindtap="onVoiceHint"
+        bindlongpress="onSwitchToVoice"
+        hover-class="action-btn-pressed"
+        aria-label="按住语音输入"
+      >
+        <view class="action-icon">
+          <jott-icon name="mic" size="34" color="#9B6E35" />
+        </view>
         <text class="action-btn-text primary">语音输入</text>
       </view>
       <view class="action-btn" bindtap="onPaste" hover-class="action-btn-pressed">
@@ -48,4 +65,10 @@
       <text class="parse-btn-text">解析</text>
     </view>
   </view>
+
+  <voice-capture
+    visible="{{voiceVisible}}"
+    state="{{voiceState}}"
+    duration-text="{{voiceDurationText}}"
+  />
 </view>

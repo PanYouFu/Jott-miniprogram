@@ -4,18 +4,58 @@
  * 打字/粘贴 → 调 AI 解析 → 跳转 ai-result。
  * 相同文本 5 分钟内走缓存，不重复消耗 API。
  */
-const parseCache = new Map();
-const CACHE_TTL = 5 * 60 * 1000;
+const app = getApp();
+const { parseText } = require('../../utils/parse-input');
+const {
+  createVoiceSession,
+  ensureRecordPermission,
+  formatDuration,
+  showVoiceError,
+} = require('../../utils/voice');
 
 Page({
   data: {
     inputText: '',
     statusBarHeight: 0,
+    voiceVisible: false,
+    voiceState: 'idle',
+    voiceDurationText: '00:00',
   },
 
   onLoad() {
     const sysInfo = wx.getSystemInfoSync();
-    this.setData({ statusBarHeight: sysInfo.statusBarHeight });
+    const pendingText = app.globalData.pendingText || '';
+    app.globalData.pendingText = null;
+    this.setData({
+      statusBarHeight: sysInfo.statusBarHeight,
+      inputText: pendingText,
+    });
+    this._voiceCancelPx = 96 * sysInfo.windowWidth / 750;
+    this._voiceFinalToken = 0;
+    this._voiceTouchHeld = false;
+    this._voiceStarting = false;
+    this._voiceUsed = false;
+    this._unloaded = false;
+    this._initVoice();
+  },
+
+  onShow() {
+    if (this._voiceUsed && this._voiceSession) {
+      this._voiceSession.release();
+    }
+  },
+
+  onHide() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession && this._voiceSession.isGestureActive()) {
+      this._voiceSession.cancel('hide');
+    }
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    this._voiceFinalToken += 1;
+    if (this._voiceSession) this._voiceSession.destroy();
   },
 
   onInput(e) {
@@ -39,7 +79,95 @@ Page({
   },
 
   onSwitchToVoice() {
-    wx.showToast({ title: '语音功能即将上线', icon: 'none' });
+    this._requestVoiceStart();
+  },
+
+  onVoiceHint() {
+    if (Date.now() < (this._voiceTapSuppressUntil || 0)) return;
+    wx.showToast({ title: '按住说话', icon: 'none' });
+  },
+
+  async _requestVoiceStart() {
+    if (this._voiceStarting || !this._voiceSession) return;
+    if (this._voiceSession.getState() !== 'idle') return;
+
+    this._voiceStarting = true;
+    this._voiceTapSuppressUntil = Date.now() + 1200;
+    try {
+      const allowed = await ensureRecordPermission();
+      if (!allowed || this._unloaded || !this._voiceTouchHeld) return;
+      this._voiceUsed = true;
+      this._voiceSession.start();
+    } finally {
+      this._voiceStarting = false;
+    }
+  },
+
+  onVoiceTouchStart(e) {
+    this._voiceTouchHeld = true;
+    if (this._voiceSession) {
+      this._voiceSession.touchStart(e, { cancelPx: this._voiceCancelPx });
+    }
+  },
+
+  onVoiceTouchMove(e) {
+    if (this._voiceSession) this._voiceSession.touchMove(e);
+  },
+
+  onVoiceTouchEnd() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchEnd();
+  },
+
+  onVoiceTouchCancel() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchCancel();
+  },
+
+  _initVoice() {
+    this._voiceSession = createVoiceSession({
+      onState: (state) => this._handleVoiceState(state),
+      onFinal: (result) => this._handleVoiceFinal(result),
+      onError: (error) => this._handleVoiceError(error),
+      onCancel: () => this._closeVoiceLayer(),
+    });
+    this._voiceSession.preload();
+  },
+
+  _handleVoiceState(state) {
+    const visible = state.state === 'requesting'
+      || state.state === 'listening'
+      || state.state === 'cancelArmed'
+      || state.state === 'processing';
+
+    this.setData({
+      voiceVisible: visible,
+      voiceState: state.state,
+      voiceDurationText: formatDuration(state.durationMs),
+    });
+  },
+
+  _handleVoiceFinal(result) {
+    const token = ++this._voiceFinalToken;
+    if (token !== this._voiceFinalToken || this._unloaded) return;
+    this._closeVoiceLayer();
+    this._voiceSession.release();
+    this._navigateToResult([], 'voice', result.text, true);
+  },
+
+  _handleVoiceError(error) {
+    if (this._voiceSession) this._voiceSession.reset();
+    this._closeVoiceLayer();
+    showVoiceError(error);
+  },
+
+  _closeVoiceLayer() {
+    this.setData({
+      voiceVisible: false,
+      voiceState: 'idle',
+      voiceDurationText: '00:00',
+    });
+    if (this._voiceSession) this._voiceSession.reset();
   },
 
   /** 调 AI 解析，带缓存 */
@@ -50,40 +178,29 @@ Page({
       return;
     }
 
-    // 缓存命中 → 直接跳转
-    const cached = parseCache.get(text);
-    if (cached && (Date.now() - cached.time < CACHE_TTL)) {
-      this._navigateToResult(cached.items, 'text', text);
-      return;
-    }
-
     wx.showLoading({ title: 'AI 正在理解...', mask: true });
     try {
-      const res = await wx.cloud.callFunction({
-        name: 'parseUserInput',
-        data: { text, source: 'text' },
-      });
+      const parsed = await parseText(text, { source: 'text' });
       wx.hideLoading();
-
-      if (res.result && res.result.success) {
-        parseCache.set(text, { items: res.result.items, time: Date.now() });
-        this._navigateToResult(res.result.items, 'text', text);
-      } else {
-        wx.showToast({ title: res.result?.error || '解析失败，请重试', icon: 'none' });
-      }
+      this._navigateToResult(parsed.items, 'text', parsed.rawText);
     } catch (e) {
       wx.hideLoading();
       console.error('[Jott] parseUserInput 失败:', e);
-      wx.showToast({ title: '网络异常，请重试', icon: 'none' });
+      wx.showToast({ title: e.message || '网络异常，请重试', icon: 'none' });
     }
   },
 
   /** 跳转到 ai-result，通过 eventChannel 传数据 */
-  _navigateToResult(items, source, rawText) {
+  _navigateToResult(items, source, rawText, parseOnLoad = false) {
     wx.navigateTo({
       url: '/pages/ai-result/index',
       success: (navRes) => {
-        navRes.eventChannel.emit('transferData', { items, source, rawText });
+        navRes.eventChannel.emit('transferData', {
+          items,
+          source,
+          rawText,
+          parseOnLoad,
+        });
       },
     });
   },

@@ -1,0 +1,65 @@
+<view
+  wx:if="{{visible}}"
+  class="voice-layer {{state === 'processing' ? 'is-processing' : ''}} {{state === 'requesting' ? 'is-requesting' : ''}} {{reducedMotion ? 'reduced-motion' : ''}}"
+  catchtap="onBlock"
+>
+  <view class="voice-content">
+    <view class="pulse-stage">
+      <view class="pulse-ring ripple-1"></view>
+      <view class="pulse-ring ripple-2"></view>
+      <view class="pulse-ring ripple-3"></view>
+      <view class="pulse-ring ripple-4"></view>
+
+      <view wx:if="{{state !== 'processing'}}" class="voice-particles">
+        <view class="voice-particle particle-1"></view>
+        <view class="voice-particle particle-2"></view>
+        <view class="voice-particle particle-3"></view>
+        <view class="voice-particle particle-4"></view>
+      </view>
+
+      <view class="voice-core {{state === 'cancelArmed' ? 'is-cancel' : ''}}">
+        <view class="voice-core-icon">
+          <jott-icon
+            name="{{state === 'processing' ? 'sparkles' : 'mic'}}"
+            size="52"
+            color="#ffffff"
+          />
+        </view>
+        <text class="voice-core-text">
+          {{state === 'processing' ? '整理中' : (state === 'requesting' ? '准备中' : '记一下')}}
+        </text>
+      </view>
+    </view>
+
+    <view class="status-pill {{state === 'cancelArmed' ? 'status-cancel' : ''}}">
+      <view class="status-dot"></view><text class="status-text">{{state === 'processing' ? '正在整理你说的话...' : (state === 'requesting' ? '正在准备麦克风...' : (state === 'cancelArmed' ? '松开取消' : '正在聆听你的声音...'))}}</text>
+    </view>
+
+    <text wx:if="{{state === 'listening' || state === 'cancelArmed'}}" class="duration">{{durationText}}</text>
+
+    <view wx:if="{{state === 'listening'}}" class="voice-hints">
+      <text class="hint-primary">上滑取消</text>
+      <text class="hint-divider">|</text>
+      <text class="hint-primary">松开结束</text>
+    </view>
+
+    <view wx:elif="{{state === 'requesting'}}" class="voice-hints">
+      <text class="hint-primary">请继续按住</text>
+      <text class="hint-divider">|</text>
+      <text class="hint-primary">松开结束</text>
+    </view>
+
+    <view wx:elif="{{state === 'cancelArmed'}}" class="voice-hints">
+      <text class="hint-danger">松开取消</text>
+      <text class="hint-divider">|</text>
+      <text class="hint-primary">下移返回</text>
+    </view>
+
+    <text wx:if="{{state === 'requesting'}}" class="voice-helper">
+      正在连接语音识别服务
+    </text>
+    <text wx:elif="{{state !== 'processing'}}" class="voice-helper">
+      松手后自动识别并生成待办
+    </text>
+  </view>
+</view>

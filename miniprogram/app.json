@@ -18,12 +18,24 @@
     "navigationBarTextStyle": "black",
     "navigationStyle": "custom"
   },
+  "plugins": {
+    "WechatSI": {
+      "version": "0.0.7",
+      "provider": "wx069ba97219f66d99"
+    }
+  },
+  "permission": {
+    "scope.record": {
+      "desc": "用于将你的语音转换为待办文字"
+    }
+  },
   "usingComponents": {
     "jott-icon": "/components/jott-icon/index",
     "bubble-grid": "/components/bubble-grid/index",
     "card-flow": "/components/card-flow/index",
     "task-row": "/components/task-row/index",
-    "task-detail-sheet": "/components/task-detail-sheet/index"
+    "task-detail-sheet": "/components/task-detail-sheet/index",
+    "voice-capture": "/components/voice-capture/index"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

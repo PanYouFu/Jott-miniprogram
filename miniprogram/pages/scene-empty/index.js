@@ -7,6 +7,13 @@
  * 场景上下文写入 app.globalData.currentScene，供 ai-result 使用。
  */
 const app = getApp();
+const { parseText } = require('../../utils/parse-input');
+const {
+  createVoiceSession,
+  ensureRecordPermission,
+  formatDuration,
+  showVoiceError,
+} = require('../../utils/voice');
 
 /** 安全解码 URL 参数 */
 function decode(value, fallback) {
@@ -27,6 +34,9 @@ Page({
     inputText: '',
     parsing: false,
     focused: false,
+    voiceVisible: false,
+    voiceState: 'idle',
+    voiceDurationText: '00:00',
   },
 
   onLoad(options) {
@@ -53,6 +63,32 @@ Page({
       sceneName,
       sceneIcon,
     });
+    this._voiceCancelPx = 96 * sysInfo.windowWidth / 750;
+    this._voiceFinalToken = 0;
+    this._voiceTouchHeld = false;
+    this._voiceStarting = false;
+    this._voiceUsed = false;
+    this._unloaded = false;
+    this._initVoice();
+  },
+
+  onShow() {
+    if (this._voiceUsed && this._voiceSession) {
+      this._voiceSession.release();
+    }
+  },
+
+  onHide() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession && this._voiceSession.isGestureActive()) {
+      this._voiceSession.cancel('hide');
+    }
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    this._voiceFinalToken += 1;
+    if (this._voiceSession) this._voiceSession.destroy();
   },
 
   onBack() {
@@ -72,7 +108,102 @@ Page({
   },
 
   onVoice() {
-    wx.showToast({ title: '语音功能即将上线', icon: 'none' });
+    this._requestVoiceStart();
+  },
+
+  onVoiceHint() {
+    if (Date.now() < (this._voiceTapSuppressUntil || 0)) return;
+    wx.showToast({ title: '按住说话', icon: 'none' });
+  },
+
+  async _requestVoiceStart() {
+    if (this._voiceStarting || !this._voiceSession) return;
+    if (this._voiceSession.getState() !== 'idle') return;
+
+    this._voiceStarting = true;
+    this._voiceTapSuppressUntil = Date.now() + 1200;
+    try {
+      const allowed = await ensureRecordPermission();
+      if (!allowed || this._unloaded || !this._voiceTouchHeld) return;
+      this._voiceUsed = true;
+      this._voiceSession.start();
+    } finally {
+      this._voiceStarting = false;
+    }
+  },
+
+  onVoiceTouchStart(e) {
+    this._voiceTouchHeld = true;
+    if (this._voiceSession) {
+      this._voiceSession.touchStart(e, { cancelPx: this._voiceCancelPx });
+    }
+  },
+
+  onVoiceTouchMove(e) {
+    if (this._voiceSession) this._voiceSession.touchMove(e);
+  },
+
+  onVoiceTouchEnd() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchEnd();
+  },
+
+  onVoiceTouchCancel() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchCancel();
+  },
+
+  _initVoice() {
+    this._voiceSession = createVoiceSession({
+      onState: (state) => this._handleVoiceState(state),
+      onFinal: (result) => this._handleVoiceFinal(result),
+      onError: (error) => this._handleVoiceError(error),
+      onCancel: () => this._closeVoiceLayer(),
+    });
+    this._voiceSession.preload();
+  },
+
+  _handleVoiceState(state) {
+    const visible = state.state === 'requesting'
+      || state.state === 'listening'
+      || state.state === 'cancelArmed'
+      || state.state === 'processing';
+
+    this.setData({
+      voiceVisible: visible,
+      voiceState: state.state,
+      voiceDurationText: formatDuration(state.durationMs),
+    });
+  },
+
+  _handleVoiceFinal(result) {
+    const token = ++this._voiceFinalToken;
+    if (token !== this._voiceFinalToken || this._unloaded) return;
+
+    this._closeVoiceLayer();
+    this._voiceSession.release();
+    app.globalData.pendingParse = {
+      items: [],
+      source: 'voice',
+      rawText: result.text,
+      parseOnLoad: true,
+    };
+    wx.redirectTo({ url: '/pages/ai-result/index' });
+  },
+
+  _handleVoiceError(error) {
+    if (this._voiceSession) this._voiceSession.reset();
+    this._closeVoiceLayer();
+    showVoiceError(error);
+  },
+
+  _closeVoiceLayer() {
+    this.setData({
+      voiceVisible: false,
+      voiceState: 'idle',
+      voiceDurationText: '00:00',
+    });
+    if (this._voiceSession) this._voiceSession.reset();
   },
 
   onTemplate() {
@@ -91,16 +222,12 @@ Page({
     wx.showLoading({ title: 'AI 正在理解...', mask: true });
 
     try {
-      const res = await wx.cloud.callFunction({
-        name: 'parseUserInput',
-        data: { text, source: 'text' },
-      });
+      const parsed = await parseText(text, { source: 'text' });
       wx.hideLoading();
 
-      const result = res.result;
-      if (!result || !result.success || !result.items || !result.items.length) {
+      if (!parsed.items || !parsed.items.length) {
         wx.showToast({
-          title: (result && result.error) || '没理解出待办，换个说法试试',
+          title: '没理解出待办，换个说法试试',
           icon: 'none',
         });
         this.setData({ parsing: false });
@@ -108,16 +235,16 @@ Page({
       }
 
       app.globalData.pendingParse = {
-        items: result.items,
+        items: parsed.items,
         source: 'text',
-        rawText: text,
+        rawText: parsed.rawText,
       };
 
       wx.redirectTo({ url: '/pages/ai-result/index' });
     } catch (e) {
       wx.hideLoading();
       console.error('[Jott] parseUserInput 失败:', e);
-      wx.showToast({ title: '网络异常，请重试', icon: 'none' });
+      wx.showToast({ title: e.message || '网络异常，请重试', icon: 'none' });
       this.setData({ parsing: false });
     }
   },

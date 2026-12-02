@@ -9,6 +9,7 @@
 
 const { resolveSceneId } = require('../../utils/scene');
 const { toDateInput, toLocalWall, toAbsoluteIso } = require('../../utils/time');
+const { parseText } = require('../../utils/parse-input');
 
 const app = getApp();
 
@@ -87,7 +88,8 @@ Page({
     rawText: '',
     items: [],
     totalCount: 0,
-    showWaveform: false,
+    parsing: false,
+    parseError: false,
     showSheet: false,
     editingIndex: -1,
     statusBarHeight: 0,
@@ -115,12 +117,15 @@ Page({
 
     // 文字输入页走 eventChannel
     const channel = this.getOpenerEventChannel();
-    channel.on('transferData', (data) => this._applyData(data));
+    if (channel && typeof channel.on === 'function') {
+      channel.on('transferData', (data) => this._applyData(data));
+    }
   },
 
   onUnload() {
     // 页面已离开时不要再执行延迟跳转
     clearTimeout(this._navTimer);
+    this._voiceParseToken = (this._voiceParseToken || 0) + 1;
   },
 
   /** 把解析结果写入页面数据（两个来源共用） */
@@ -129,11 +134,57 @@ Page({
     this.setData({
       source: data.source || 'text',
       rawText: data.rawText || '',
-      showWaveform: data.source === 'voice',
       items,
       totalCount: items.length,
+      parsing: data.parseOnLoad === true,
+      parseError: false,
       statusBarHeight: this._statusBarHeight,
     });
+
+    if (data.parseOnLoad === true && data.rawText) {
+      this._parseVoiceText(data.rawText);
+    }
+  },
+
+  async _parseVoiceText(rawText) {
+    const token = (this._voiceParseToken || 0) + 1;
+    this._voiceParseToken = token;
+    this.setData({ parsing: true, parseError: false });
+
+    try {
+      const parsed = await parseText(rawText, { source: 'voice' });
+      if (token !== this._voiceParseToken) return;
+
+      if (!parsed.items.length) {
+        throw new Error('没理解出待办，换个说法试试');
+      }
+
+      const items = parsed.items.map(enrichItem);
+      this.setData({
+        items,
+        totalCount: items.length,
+        parsing: false,
+        parseError: false,
+      });
+    } catch (err) {
+      if (token !== this._voiceParseToken) return;
+      console.error('[Jott] 语音结果页解析失败:', err);
+      this.setData({
+        items: [],
+        totalCount: 0,
+        parsing: false,
+        parseError: true,
+      });
+      wx.showToast({
+        title: err.message || 'AI 解析失败，请重试',
+        icon: 'none',
+      });
+    }
+  },
+
+  onRetryVoiceParse() {
+    if (this.data.parsing || !this.data.rawText) return;
+    this._parseVoiceText(this.data.rawText);
   },
 
   // =========================================================================

@@ -61,6 +61,15 @@ APP 的推送是**更强的提醒通道**，与小程序 F7 是并行/先后关�
 - **环境配置**：如果走微信「多端应用」，需要把云环境共享给移动应用 AppID，并按官方要求初始化；独立 APP 则用 HTTP API + AccessToken，注意 CORS/安全来源。
 - **不建议**继续用旧的 `X-WX-SERVICE-KEY` 签名接口；新项目用 CloudBase HTTP API。
 
+## 语音适配（F3 结论）
+
+- 小程序使用 `WechatSI`；APP 不复用该插件。
+- APP 优先接系统原生 ASR：iOS Speech Framework、Android SpeechRecognizer，框架选型后确定对应桥接库。
+- 两端共用统一语音服务接口，页面只消费 `{ text, duration, provider }`。
+- 接口显式暴露能力：`partialResult`、`amplitude`。
+- 只有 `amplitude = true` 时才绘制真实音量波形；小程序 `WechatSI` 本期使用呼吸动画和计时，不做伪波形。
+- 若 APP 原生识别质量不足，再增加云端 STT 适配器。
+
 ## 待决策
 
 - 平台与框架：原生 / React Native / Flutter

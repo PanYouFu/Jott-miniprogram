@@ -8,7 +8,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   vertical-align: middle;
+  line-height: 0;
+  overflow: visible;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -16,5 +19,8 @@
 
 .jott-icon__img {
   display: block;
+  flex: none;
+  line-height: 0;
+  overflow: visible;
   vertical-align: middle;
 }

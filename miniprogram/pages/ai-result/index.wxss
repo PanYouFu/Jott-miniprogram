@@ -54,29 +54,6 @@
   padding: 0 48rpx 180rpx;  /* Stitch: px-lg = 24px = 48rpx */
 }
 
-/* --- 2a. 波形 --- */
-.waveform {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2rpx;
-  height: 64rpx;
-  padding: var(--space-lg) 0;
-  margin-bottom: var(--space-lg);
-}
-.waveform-bar {
-  width: 6rpx;
-  border-radius: 3rpx;
-  animation: wave 1.2s ease-in-out infinite;
-}
-.waveform-bar:nth-child(odd)  { background: var(--color-primary); }
-.waveform-bar:nth-child(even) { background: #f8a010; }
-
-@keyframes wave {
-  0%, 100% { height: 16rpx; }
-  50%      { height: 56rpx; }
-}
-
 /* --- 2b. 原文卡片 — Stitch: bg-surface-container-lowest rounded-xl p-lg shadow-sm --- */
 .raw-card {
   background: var(--color-card);
@@ -86,12 +63,92 @@
   box-shadow: var(--shadow-soft);
   border: 1rpx solid rgba(212, 196, 181, 0.2);
 }
+.raw-source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+.raw-source-text {
+  color: var(--color-text-secondary);
+  font-size: 22rpx;
+  font-weight: 500;
+}
 .raw-card-text {
   font-size: 28rpx;
   line-height: 1.8;
   color: var(--color-text);
   opacity: 0.8;
   font-style: italic;
+}
+
+.voice-parse-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 72rpx 0 56rpx;
+}
+
+.voice-parse-orb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #9b6e35, #f59e0b);
+  box-shadow: 0 0 44rpx 12rpx rgba(245, 158, 11, 0.2);
+}
+
+.voice-parse-ring {
+  position: absolute;
+  inset: -18rpx;
+  border: 2rpx solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-full);
+  animation: parse-breathe 2s ease-out infinite;
+}
+
+.voice-parse-title {
+  margin-top: 34rpx;
+  color: var(--color-text);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.voice-parse-sub {
+  margin-top: 10rpx;
+  color: var(--color-text-secondary);
+  font-size: 22rpx;
+}
+
+.voice-parse-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 176rpx;
+  min-height: 88rpx;
+  margin-top: 28rpx;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 24rpx;
+}
+
+.voice-parse-retry-pressed {
+  opacity: 0.85;
+}
+
+@keyframes parse-breathe {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
 }
 
 /* --- 2c. 识别结果头部 --- */

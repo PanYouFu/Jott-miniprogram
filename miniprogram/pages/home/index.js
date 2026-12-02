@@ -6,10 +6,9 @@
  * ============================================================================
  * 首页是 Jott 唯一的"枢纽"页面，提供所有入口：
  *   1. 「记一下」大按钮 — 点按打字、长按说话
- *   2. 场景块 — 出门/上班/购物，点击进入场景清单
+ *   2. 场景胶囊 — 出门/上班/购物，点击进入场景清单
  *   3. 「全部」入口 — 进入全部待办时间线
- *   4. 待办胶囊 — 底部淡色横条，展示最近 2-3 条
- *   5. 设置入口 — 右上角齿轮图标
+ *   4. 设置入口 — 右上角齿轮图标
  *
  * 设计原则：没有底部 Tab、没有待办计数徽章、没有分组筛选。
  *
@@ -19,7 +18,6 @@
  * onShow() 每次页面显示时执行：
  *   1. 从 globalData 读取 presetScenes
  *   2. 调 getSceneStatus() 获取每个场景的待办数量
- *   3. 调 getRecentTasks() 获取最近待办（待办胶囊用）
  *   → setData 更新视图
  *
  * 通过 taskCrud 云函数获取真实数据。onShow 时自动刷新。
@@ -32,7 +30,12 @@
  */
 
 const app = getApp();
-const { formatRemindTime } = require('../../utils/time');
+const {
+  createVoiceSession,
+  ensureRecordPermission,
+  formatDuration,
+  showVoiceError,
+} = require('../../utils/voice');
 const {
   TEMPLATE_ID,
   defaultSettings,
@@ -55,20 +58,16 @@ Page({
     // 呼吸动画是否启用（检测 reduced-motion 偏好后决定）
     breathingEnabled: true,
 
-    // 场景块列表
+    // 场景胶囊列表
     // 每个场景的状态由 getSceneStatus() 计算：
     //   pendingCount > 0 → 显示 "N项待确认"（琥珀色）
     //   pendingCount = 0 且有历史 → 显示 "✅"（绿色）
     //   从未创建 → 显示 "空"（浅灰）
     scenes: [
-      { id: 'goout', name: '出门', icon: '🚪', status: '', statusType: '' },
-      { id: 'work',  name: '上班', icon: '💼', status: '', statusType: '' },
-      { id: 'shop',  name: '购物', icon: '🛒', status: '', statusType: '' },
+      { id: 'goout', name: '出门', icon: '🚪', status: '', statusType: '', pendingCount: 0 },
+      { id: 'work',  name: '上班', icon: '💼', status: '', statusType: '', pendingCount: 0 },
+      { id: 'shop',  name: '购物', icon: '🛒', status: '', statusType: '', pendingCount: 0 },
     ],
-
-    // 待办胶囊（最近 2-3 条）
-    recentTasks: [],
-    recentMoreCount: 0, // 超出胶囊展示上限(2条)的剩余条数，>0 时显示 "+N项"
 
     // "全部"入口显示的待办总数
     // 如果 >0，页面上的"全部"标签可以高亮
@@ -76,6 +75,11 @@ Page({
 
     // F7 首次进入的提醒提示卡
     reminderCardVisible: false,
+
+    // F3 语音层
+    voiceVisible: false,
+    voiceState: 'idle',
+    voiceDurationText: '00:00',
   },
 
   // =========================================================================
@@ -87,6 +91,14 @@ Page({
     const h = new Date().getHours();
     const greeting = h < 12 ? '上午好' : h < 18 ? '下午好' : '晚上好';
     this.setData({ statusBarHeight: sysInfo.statusBarHeight, greeting });
+    this._voiceCancelPx = 96 * sysInfo.windowWidth / 750;
+    this._voiceTapSuppressUntil = 0;
+    this._voiceFinalToken = 0;
+    this._voiceTouchHeld = false;
+    this._voiceStarting = false;
+    this._voiceUsed = false;
+    this._unloaded = false;
+    this._initVoice();
 
     // 检测用户是否开启了"减弱动态效果"（prefers-reduced-motion）
     // 微信小程序通过 wx.getSystemInfoSync() 获取不到此偏好，
@@ -96,7 +108,7 @@ Page({
 
   /**
    * onShow 每次页面显示时触发（从其他页面返回也会触发）
-   * 确保场景状态和待办胶囊总是最新的
+   * 确保场景胶囊和总数总是最新的
    */
   onShow() {
     // 首页可见 = 不在任何场景流程里，清掉可能残留的场景上下文
@@ -106,16 +118,83 @@ Page({
     this._doneRetryCount = 0;
 
     this.loadSceneStatus();
-    this.loadRecentTasks();
     this.loadReminderCard();
+    if (this._voiceUsed && this._voiceSession) {
+      this._voiceSession.release();
+    }
   },
 
   onHide() {
+    this._voiceTouchHeld = false;
     clearTimeout(this._doneRetryTimer);
+    if (this._voiceSession && this._voiceSession.isGestureActive()) {
+      this._voiceSession.cancel('hide');
+    }
   },
 
   onUnload() {
+    this._unloaded = true;
+    this._voiceFinalToken += 1;
     clearTimeout(this._doneRetryTimer);
+    if (this._voiceSession) this._voiceSession.destroy();
+  },
+
+  _initVoice() {
+    this._voiceSession = createVoiceSession({
+      onState: (state) => this._handleVoiceState(state),
+      onFinal: (result) => this._handleVoiceFinal(result),
+      onError: (error) => this._handleVoiceError(error),
+      onCancel: () => this._closeVoiceLayer(),
+    });
+    this._voiceSession.preload();
+  },
+
+  _handleVoiceState(state) {
+    const visible = state.state === 'requesting'
+      || state.state === 'listening'
+      || state.state === 'cancelArmed'
+      || state.state === 'processing';
+
+    this.setData({
+      voiceVisible: visible,
+      voiceState: state.state,
+      voiceDurationText: formatDuration(state.durationMs),
+    });
+  },
+
+  _handleVoiceFinal(result) {
+    const token = ++this._voiceFinalToken;
+    if (token !== this._voiceFinalToken || this._unloaded) return;
+
+    this._closeVoiceLayer();
+    this._voiceSession.release();
+    app.globalData.currentScene = null;
+    wx.navigateTo({
+      url: '/pages/ai-result/index',
+      success: (navRes) => {
+        navRes.eventChannel.emit('transferData', {
+          items: [],
+          source: 'voice',
+          rawText: result.text,
+          parseOnLoad: true,
+        });
+      },
+    });
+  },
+
+  _handleVoiceError(error) {
+    if (this._voiceSession) this._voiceSession.reset();
+    this._closeVoiceLayer();
+    showVoiceError(error);
+  },
+
+  _closeVoiceLayer() {
+    this.setData({
+      voiceVisible: false,
+      voiceState: 'idle',
+      voiceDurationText: '00:00',
+    });
+    if (this._voiceSession) this._voiceSession.reset();
   },
 
   // =========================================================================
@@ -126,7 +205,7 @@ Page({
    * 加载场景状态
    *
    * 调用 taskCrud.getSceneStatus 获取每个场景的待办数量和历史状态，
-   * 映射为首页场景块的展示数据。
+   * 映射为首页场景胶囊的展示数据。
    */
   loadSceneStatus() {
     const sceneIds = this.data.scenes.map(s => s.id);
@@ -149,7 +228,7 @@ Page({
 
         // 没有进行中清单 = 空；完成即关闭，不再看历史记录
         if (!status || !status.hasActiveList) {
-          return { ...scene, status: '空', statusType: 'empty' };
+          return { ...scene, status: '空', statusType: 'empty', pendingCount: 0 };
         }
 
         if (status.pendingCount > 0) {
@@ -157,16 +236,20 @@ Page({
             ...scene,
             status: `${status.pendingCount}项待确认`,
             statusType: 'pending',
+            pendingCount: status.pendingCount,
           };
         }
 
-        return { ...scene, status: '✅', statusType: 'done' };
+        return { ...scene, status: '✅', statusType: 'done', pendingCount: 0 };
       });
 
-      const totalPending = (result.scenes || []).reduce(
+      const scenePending = (result.scenes || []).reduce(
         (sum, s) => sum + (s.pendingCount || 0),
         0
       );
+      const totalPending = Number.isFinite(result.totalPending)
+        ? result.totalPending
+        : scenePending;
 
       this.setData({ scenes, totalPending });
       this._scheduleDoneRecheck(scenes);
@@ -192,39 +275,6 @@ Page({
     this._doneRetryCount += 1;
     clearTimeout(this._doneRetryTimer);
     this._doneRetryTimer = setTimeout(() => this.loadSceneStatus(), 800);
-  },
-
-  /**
-   * 加载最近待办（待办胶囊用）
-   *
-   * 调用 taskCrud.getRecentTasks 获取最近 N 条待办，
-   * 首页胶囊最多展示 2 条，超出部分显示为 "+N项"。
-   */
-  loadRecentTasks() {
-    wx.cloud.callFunction({
-      name: 'taskCrud',
-      data: { action: 'getRecentTasks', limit: 3 },
-    }).then((res) => {
-      const result = res.result;
-      if (!result || !result.success) { return; }
-
-      const tasks = (result.tasks || []).map((t) => ({
-        content: t.content,
-        remindTime: formatRemindTime(t.remind_at),
-        sceneId: t.scene_id || null,
-      }));
-
-      // 首页胶囊最多展示 2 条，超出部分计为 "+N项"
-      const displayTasks = tasks.slice(0, 2);
-      const moreCount = tasks.length - 2;
-
-      this.setData({
-        recentTasks: displayTasks,
-        recentMoreCount: moreCount > 0 ? moreCount : 0,
-      });
-    }).catch((err) => {
-      console.error('[Jott] loadRecentTasks 失败:', err);
-    });
   },
 
   /**
@@ -338,6 +388,8 @@ Page({
    * 点按「记一下」→ 跳转文字输入页
    */
   onTapJot() {
+    if (Date.now() < this._voiceTapSuppressUntil) return;
+    if (this._voiceSession && this._voiceSession.isGestureActive()) return;
     app.globalData.currentScene = null;
     wx.navigateTo({ url: '/pages/text-input/index' });
   },
@@ -345,35 +397,53 @@ Page({
   /**
    * 长按「记一下」→ 唤起语音录制
    *
-   * 微信小程序语音识别流程：
-   *   1. 长按开始录音 → 显示波形动画
-   *   2. 松手停止 → 调微信语音识别 API
-   *   3. 识别完成 → 带文本跳转到 ai-result 页面
-   *
-   * 当前阶段先搭好框架，语音识别 API 接入放在后续迭代。
+   * 长按后先检查麦克风授权，再立即进入聆听态。
+   * 实时转写只用于内部兜底，不在语音层持续展示。
    */
   onLongPressJot() {
-    // TODO: 接入微信语音识别（wx.startRecord 或 wx.getRecorderManager）
-    // 临时方案：直接跳 ai-result 页面，显示"请先在文字输入页打字"
-    wx.showToast({
-      title: '语音功能即将上线，请先打字录入',
-      icon: 'none',
-      duration: 2000,
-    });
+    this._voiceTapSuppressUntil = Date.now() + 800;
+    this._requestVoiceStart();
+  },
 
-    // 正式接入后替换为：
-    // const recorder = wx.getRecorderManager();
-    // recorder.start({ format: 'mp3' });
-    // recorder.onStop((res) => {
-    //   // 调微信语音识别 API 或云函数
-    //   wx.navigateTo({
-    //     url: `/pages/ai-result/index?source=voice&text=${encodeURIComponent(recognizedText)}`
-    //   });
-    // });
+  async _requestVoiceStart() {
+    if (this._voiceStarting || !this._voiceSession) return;
+    if (this._voiceSession.getState() !== 'idle') return;
+
+    this._voiceStarting = true;
+    this._voiceTapSuppressUntil = Date.now() + 1200;
+    try {
+      const allowed = await ensureRecordPermission();
+      if (!allowed || this._unloaded || !this._voiceTouchHeld) return;
+      this._voiceUsed = true;
+      this._voiceSession.start();
+    } finally {
+      this._voiceStarting = false;
+    }
+  },
+
+  onVoiceTouchStart(e) {
+    this._voiceTouchHeld = true;
+    if (this._voiceSession) {
+      this._voiceSession.touchStart(e, { cancelPx: this._voiceCancelPx });
+    }
+  },
+
+  onVoiceTouchMove(e) {
+    if (this._voiceSession) this._voiceSession.touchMove(e);
+  },
+
+  onVoiceTouchEnd() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchEnd();
+  },
+
+  onVoiceTouchCancel() {
+    this._voiceTouchHeld = false;
+    if (this._voiceSession) this._voiceSession.touchCancel();
   },
 
   /**
-   * 点击场景块
+   * 点击场景胶囊
    * 根据场景状态决定跳转目标：
    *   - 从未创建（空） → scene-empty（引导创建）
    *   - 有活跃或已完成 → scene-checklist（展示清单）
@@ -398,13 +468,6 @@ Page({
    * 点击「全部」入口 → 全部待办时间线
    */
   onTapAll() {
-    wx.navigateTo({ url: '/pages/all-tasks/index' });
-  },
-
-  /**
-   * 点击待办胶囊 → 全部待办时间线
-   */
-  onTapRecentTask() {
     wx.navigateTo({ url: '/pages/all-tasks/index' });
   },
 

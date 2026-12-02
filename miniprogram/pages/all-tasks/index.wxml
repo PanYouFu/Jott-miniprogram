@@ -26,7 +26,7 @@
   <view
     wx:if="{{!loading && !loadError && mode === 'list' && visibleGroups.length > 0}}"
     class="list-sub"
-  >左滑完成 · 轻点查看</view>
+  >左滑完成 · 轻点查看 · 长按编辑</view>
 
   <!-- 加载 / 失败 -->
   <view wx:if="{{loading}}" class="state-screen">

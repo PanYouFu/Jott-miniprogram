@@ -11,26 +11,38 @@
 
   <scroll-view class="body-scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
 
-    <view wx:if="{{showWaveform}}" class="waveform">
-      <view class="waveform-bar" style="animation-delay: 0s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.12s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.24s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.08s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.20s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.04s;"></view>
-      <view class="waveform-bar" style="animation-delay: 0.16s;"></view>
-    </view>
-
     <view wx:if="{{rawText}}" class="raw-card">
+      <view wx:if="{{source === 'voice'}}" class="raw-source">
+        <jott-icon name="mic" size="28" color="#9B6E35" />
+        <text class="raw-source-text">原始语音输入</text>
+      </view>
       <text class="raw-card-text">"{{rawText}}"</text>
     </view>
 
-    <view class="results-header">
+    <view wx:if="{{parsing}}" class="voice-parse-state">
+      <view class="voice-parse-orb">
+        <view class="voice-parse-ring"></view>
+        <jott-icon name="sparkles" size="44" color="#ffffff" />
+      </view>
+      <text class="voice-parse-title">识别完成 · AI 正在整理...</text>
+      <text class="voice-parse-sub">正在提取事项和时间</text>
+    </view>
+
+    <view wx:elif="{{parseError}}" class="voice-parse-state">
+      <text class="voice-parse-title">AI 暂时没整理出来</text>
+      <text class="voice-parse-sub">原始语音已经保留，可以重试</text>
+      <view class="voice-parse-retry" bindtap="onRetryVoiceParse" hover-class="voice-parse-retry-pressed">
+        重新整理
+      </view>
+    </view>
+
+    <block wx:else>
+      <view class="results-header">
       <text class="results-header-title">识别结果 ({{totalCount}})</text>
       <view class="results-header-more" bindtap="onOpenSheet" hover-class="header-btn-pressed">
         <jott-icon name="ellipsis-vertical" size="40" color="#504539" />
       </view>
-    </view>
+      </view>
 
     <view wx:for="{{items}}" wx:key="*this" class="item-card-wrapper">
       <view class="item-card-outer">
@@ -98,8 +110,9 @@
       </view>
     </view>
 
-    <view wx:if="{{items.length > 0}}" class="swipe-hint"><text class="swipe-hint-text">左滑卡片以移除</text></view>
-    <view class="scroll-bottom-spacer"></view>
+      <view wx:if="{{items.length > 0}}" class="swipe-hint"><text class="swipe-hint-text">左滑卡片以移除</text></view>
+      <view class="scroll-bottom-spacer"></view>
+    </block>
   </scroll-view>
 
   <!-- 底部菜单 -->
@@ -121,7 +134,7 @@
   </view>
 
   <!-- 底部操作栏 -->
-  <view class="footer">
+  <view wx:if="{{!parsing && !parseError}}" class="footer">
     <view class="footer-btn footer-btn-filled footer-btn-full" bindtap="onConfirmAll" hover-class="footer-btn-pressed">
       <jott-icon name="circle-check-big" size="36" color="#ffffff" />
       <text class="footer-btn-text-filled">确认添加</text>

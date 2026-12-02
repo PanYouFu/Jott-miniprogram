@@ -99,6 +99,9 @@ App({
       // scene-empty → ai-result 的解析结果（redirectTo 链路不依赖 eventChannel）
       pendingParse: null,
 
+      // 语音识别成功但 AI 解析失败时，交给文字输入页预填
+      pendingText: null,
+
       // 预设场景
       // 每个场景同时只存在一个活跃清单（这是约束也是 feature）
       // 场景状态由 scene-checklist 页面根据数据库查询结果判断：

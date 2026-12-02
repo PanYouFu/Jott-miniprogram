@@ -29,6 +29,7 @@
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-retrospective.md` | F2 复盘(关键决策与教训) | 完成 |
+| F3 | `features/f3-voice/design.md` | 语音输入：WechatSI、呼吸反馈、上滑取消与统一语音服务 | P4 完成，真机待验收 |
 | F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 已完成（P5 验收通过） |
 | F5 | `features/f5-all-tasks/design.md` | 全部待办：时间线分组、列表/气泡双模式、完成撤销与清单关闭 | 已完成（P5 验收通过） |
 | F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 已完成（P5 验收通过） |
@@ -40,6 +41,7 @@
 | 想改 | 先读 |
 |---|---|
 | 首页 / text-input / ai-result 链路 | `features/home/`、`features/f2-text-input/`、`1-design/Jott-design-doc.md` |
+| 语音输入(F3) | `features/f3-voice/` |
 | scene-empty / scene-checklist(F4) | `features/f4-scene-checklist/` |
 | all-tasks / 日期分组(F5) | `features/f5-all-tasks/` |
 | 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `features/f7-reminders/` |

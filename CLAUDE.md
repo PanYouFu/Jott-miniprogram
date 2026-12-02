@@ -13,6 +13,7 @@
 | 想改 | 先读 |
 |---|---|
 | 首页 / text-input / ai-result 链路(F1/F2) | `docs/features/home/`、`docs/features/f2-text-input/` |
+| 语音输入(F3) | `docs/features/f3-voice/` |
 | scene-empty / scene-checklist(F4,已实现) | `docs/features/f4-scene-checklist/` |
 | all-tasks 全部待办(F5) | `docs/features/f5-all-tasks/` |
 | task-detail 待办详情(F6) | `docs/features/f6-task-detail/` |

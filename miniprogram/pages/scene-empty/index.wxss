@@ -138,6 +138,8 @@
 .pill-btn {
   width: 64rpx;
   height: 64rpx;
+  padding: 12rpx;
+  box-sizing: content-box;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -148,6 +150,17 @@
 
 .pill-btn-pressed {
   background: rgba(155, 110, 53, 0.12);
+}
+
+.pill-icon {
+  width: 40rpx;
+  height: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  overflow: visible;
 }
 
 .pill-input {

@@ -79,9 +79,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  min-height: 88rpx;
   padding: var(--space-xs) var(--space-md);
   background: var(--color-surface);
   border-radius: var(--radius-full);
+  box-sizing: border-box;
 }
 .action-btn-pressed {
   background: var(--color-surface-low);
@@ -94,6 +96,17 @@
 }
 .action-btn-text.primary {
   color: var(--color-primary);
+}
+
+.action-icon {
+  width: 40rpx;
+  height: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  overflow: visible;
 }
 
 /* AI 提示 */

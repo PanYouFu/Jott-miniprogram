@@ -663,7 +663,11 @@ async function getProfileStats(openid, db) {
  * @param {Array<string>} sceneIds
  * @param {string} openid
  * @param {object} db
- * @returns {object} { success, scenes: [{ sceneId, hasActiveList, pendingCount, totalCount }] }
+ * @returns {object} {
+ *   success,
+ *   scenes: [{ sceneId, hasActiveList, pendingCount, totalCount }],
+ *   totalPending
+ * }
  */
 async function getSceneStatus(sceneIds, openid, db) {
   if (!sceneIds || !Array.isArray(sceneIds) || sceneIds.length === 0) {
@@ -696,5 +700,18 @@ async function getSceneStatus(sceneIds, openid, db) {
     });
   }
 
-  return { success: true, scenes };
+  // 首页「全部」必须和全部待办页使用同一口径：包含无场景归属的零散待办。
+  const pendingTotalRes = await db.collection('tasks')
+    .where({
+      status: 'pending',
+      list_closed_at: null,
+      _openid: openid
+    })
+    .count();
+
+  return {
+    success: true,
+    scenes,
+    totalPending: pendingTotalRes.total
+  };
 }
