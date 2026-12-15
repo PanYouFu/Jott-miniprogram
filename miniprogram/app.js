@@ -54,6 +54,8 @@
  * 注意：云函数超时限制 3 秒，LLM 调用如超时需改为异步模式
  */
 
+const { ensureUser } = require('./utils/user-account');
+
 App({
   /**
    * 应用启动
@@ -81,6 +83,7 @@ App({
     this.globalData = {
       // 用户身份
       userInfo: null,   // 微信用户信息（头像、昵称），目前仅展示用
+      currentUser: null, // Jott 统一用户资料，由后台 ensureUser 异步预取
 
       // AI 阶段控制
       // 1 = 模板辅助（0-10次使用）：语音转文字 + 语义拆分 + 预设模板
@@ -112,6 +115,15 @@ App({
         { id: 'shop',   name: '购物', icon: '🛒' },
       ],
     };
+
+    // 只做预热，不阻塞首页或输入。失败时页面继续使用默认资料，
+    // 真正读写业务数据时仍由云函数独立完成鉴权和建用户。
+    this.userReady = ensureUser().then((result) => {
+      if (result.success) {
+        this.globalData.currentUser = result.user;
+      }
+      return result;
+    });
   },
 
   /**

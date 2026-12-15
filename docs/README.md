@@ -19,7 +19,7 @@
 | 层 | 文档 | 一句话 | 状态 |
 |---|---|---|---|
 | L0 | `0-prd/Jott-product-requirements.md` | PRD:定位 / 核心概念 / 11 屏 / 分阶段功能 | 进行中(部分交付) |
-| L0 | `0-prd/Jott-user-identity-and-profile.md` | 主功能：跨端账号、身份、资料、手机号、合并与注销 | 设计已确认，待立项 |
+| L0 | `0-prd/Jott-user-identity-and-profile.md` | 主功能：跨端账号、身份、资料、手机号、合并与注销 | 设计已确认；身份与鉴权基础已实现 |
 | L0 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` | 主功能：AI 输入输出约束、额度、缓存与成本熔断 | 设计已确认，待立项 |
 | L1 | `1-design/Jott-design-doc.md` | 总设计:产品定位、场景生命周期、交互总览 | 设计完成 |
 | L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
@@ -37,6 +37,7 @@
 | F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 已完成（P5 验收通过） |
 | F7 | `features/f7-reminders/design.md` | 订阅摘要提醒：我的页/提醒弹窗/首页引导卡/定时摘要 | 已完成（P5 验收通过） |
 | F8 | `features/f8-history/design.md` | 历史记录：7 天冷却、自然月分组、只读轻列表与分页 | 已完成（P5 验收通过） |
+| — | `features/user-identity-profile/implementation-plan.md` | 用户与资料：分片实施顺序、数据/鉴权契约、各片验收与上线门禁 | 切片 1 已实现，待部署与真机确认 |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 
@@ -49,6 +50,7 @@
 | 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `features/f7-reminders/` |
 | history 历史记录(F8) | `features/f8-history/` |
 | 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `0-prd/Jott-user-identity-and-profile.md` |
+| 用户与资料的排期、切片边界和上线顺序 | `features/user-identity-profile/implementation-plan.md` |
 | AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` |
 | 调试 / 断点 / 云函数本地调试 | `1-design/Jott-debugging-guide.md` |
 | 视觉还原 / 找设计稿 | `1-design/Jott-stitch-mapping.md` → `UI/`(gitignore,磁盘在) |

@@ -21,7 +21,7 @@
 | history 历史记录(F8) | `docs/features/f8-history/` |
 | 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `docs/0-prd/Jott-user-identity-and-profile.md` |
 | AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `docs/0-prd/Jott-ai-parse-limits-and-cost-protection.md` |
-| 新功能 | 走 `/frontend-workflow` 产出 brief → blueprint → 实施 |
+| 新功能 | 先按边界选工作流：纯前端走 `frontend-workflow`；纯后端走 `backend-workflow`；同时改变客户端、共享契约/数据或发布顺序走 `fullstack-workflow`。三者共用 `workflow-core` 与 `.claude/workflow/<feature>/`，并都可通过 Codex / Claude Code 调用；不能因主要代码在服务端就把跨端任务降成纯后端 |
 
 ## 推进方式（用户 2026-11-12 定）
 
@@ -40,4 +40,4 @@
 ## 技术栈 / 门禁
 
 - 原生小程序，无 npm 级 lint/build。`manifest.json` 已配真实门禁：`typecheck`（全量 `node --check`）+ `unit`（`scripts/check-f4.js && check-f5.js`）；`lint` 留空。验证仍以真机走查 + 代码审查为主。小程序本体难用 Playwright，`UI/` 的 HTML 原型可走查交互。
-- harness 锚点 `FW_REPO=本目录`(见 `~/.zshrc`,可 `--repo` 覆盖);机制脚本在 `~/.claude/skills/frontend-workflow/harness/`。
+- harness 锚点 `FW_REPO=本目录`(见 `~/.zshrc`,可 `--repo` 覆盖);共享机制在 `~/.agents/skills/workflow-core/`，三个 profile 的脚本分别在其同名目录的 `harness/`，Claude Code 通过 `~/.claude/skills/` 软链使用同一份文件。

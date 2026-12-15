@@ -1,6 +1,6 @@
 {
-  "schema": 1,
-  "_comment": "Per-repo facts consumed by the frontend-workflow harness (boot/state/gates). Repo facts live here; commit it so clones share them. commands 留空 = 该 repo 无自动门禁(gates.sh 会标 no command configured 而非 fail)。",
+  "schema": 2,
+  "_comment": "Per-repo facts consumed by workflow-core and frontend/backend/fullstack profiles. Frontend legacy gates may skip an empty optional command; backend/fullstack listed gates are strict and must run.",
   "repo": {
     "name": "Jott-miniprogram",
     "framework": "WeChat 小程序(原生)",
@@ -17,7 +17,8 @@
   "commands": {
     "typecheck": "find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check",
     "lint": "",
-    "unit": "node scripts/check-f3.js && node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js && node scripts/check-f7.js && node scripts/check-f8.js && node scripts/check-time.js",
+    "unit": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-f3.js && node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js && node scripts/check-f7.js && node scripts/check-f8.js && node scripts/check-time.js",
+    "contract": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check",
     "test": "",
     "build": "",
     "dev": ""
@@ -30,7 +31,16 @@
       "typecheck",
       "lint",
       "unit"
+    ],
+    "f4": [
+      "typecheck",
+      "unit"
+    ],
+    "f5": [
+      "typecheck",
+      "unit",
+      "contract"
     ]
   },
-  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=check-f3 + check-f4 + check-f5 + check-f6 + check-f7 + check-f8 + check-time。lint 留空。其余验证靠微信开发者工具真机走查 + 代码审查。F3 设计文档:docs/features/f3-voice/design.md。UI/(Stitch 草稿)gitignore、磁盘保留。"
+  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=check-user-auth + cloud-auth 副本一致性 + check-f3 + check-f4 + check-f5 + check-f6 + check-f7 + check-f8 + check-time;contract=check-user-auth + sync check。p4/p5 保留给历史 frontend features;f4/f5 供 fullstack strict gate 使用。未部署环境不配置 f6，发布需另行授权并补充真实 smoke 命令。"
 }
