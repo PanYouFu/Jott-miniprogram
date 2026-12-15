@@ -1,6 +1,6 @@
 # Jott — 交互与数据模型设计
 
-> 日期：2026-07-22 | 状态：待打磨
+> 日期：2026-12-10 | 状态：持续维护，用户与资料目标模型已补充
 
 ---
 
@@ -182,11 +182,12 @@
 | 项目  | 说明                                       |
 | --- | ---------------------------------------- |
 | 头部  | "我的"                                     |
-| 身份区 | 微信头像 + 昵称 + 温和统计（"已记录 127 件事 · 使用 34 天"） |
+| 身份区 | 统一 Jott 头像 + 昵称 + 温和统计（"已记录 127 件事 · 使用 34 天"） |
+| 资料  | 未填写时显示“Jott 用户”和默认头像，点击进入资料编辑 |
 | 设置行 | iOS 风格，分组白底 + 间距                         |
 | 项   | 🔔 提醒方式、🤖 AI 建议（开关）、🏷️ 场景管理、📋 常用模板    |
 | 底部区 | 💬 反馈建议、📝 关于随记 v1.0                     |
-| 退出  | "退出登录" 居中，暗红色文字                          |
+| 账号  | 手机号绑定、账号注销；小程序不提供应用内退出登录             |
 
 ---
 
@@ -217,8 +218,11 @@
 ### ER 关系
 
 ```
-UserConfig (1) ──── (全局配置，独立)
+User (1) ──── (N) UserIdentity
+User (1) ──── (1) UserConfig
 
+User (1) ──────── (N) Task
+  │                     │
 Scene (1) ──────── (N) Task
   │                     │
   │ 场景=状态容器        │ 每条清单项属于一个场景
@@ -230,6 +234,34 @@ Scene (1) ──────── (N) Task
       BehaviorLog (N)
       记录 Task 的每次操作行为
 ```
+
+### User（用户）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| uid | string | 永久稳定用户主键 |
+| nickname | string | 默认“Jott 用户”，可编辑 |
+| avatar_cloud_path | string/null | CloudBase 云存储路径 |
+| status | enum | active / pending_deletion / disabled |
+| profile_completed_at | timestamp/null | 首次完善资料时间 |
+| created_at | timestamp | 创建时间 |
+| updated_at | timestamp | 更新时间 |
+
+### UserIdentity（登录身份）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| uid | string | 关联 User |
+| provider | enum | wechat_mp / wechat_app / phone / apple |
+| subject | string | 渠道内稳定身份 |
+| app_id | string/null | 微信渠道 AppID |
+| union_id | string/null | 微信开放平台 UnionID |
+| phone_hash | string/null | 手机号唯一性 HMAC |
+| phone_ciphertext | string/null | 手机号可解密密文 |
+| phone_masked | string/null | 脱敏展示 |
+| verified_at | timestamp/null | 验证时间 |
+| status | enum | active / unbound / blocked |
+| created_at | timestamp | 创建时间 |
 
 ### Scene（场景）
 
@@ -249,6 +281,7 @@ Scene (1) ──────── (N) Task
 | 字段         | 类型        | 说明                           |
 | ---------- | --------- | ---------------------------- |
 | id         | string    | 主键                           |
+| uid        | string    | 所属用户                         |
 | content    | string    | 事项内容                         |
 | scene_id   | string    | 所属场景（NULL = 零散待办，来自"记一下"）    |
 | status     | enum      | pending / done               |
@@ -262,6 +295,7 @@ Scene (1) ──────── (N) Task
 | 字段        | 类型        | 说明                                   |
 | --------- | --------- | ------------------------------------ |
 | id        | string    | 主键                                   |
+| uid       | string    | 所属用户                                 |
 | task_id   | string    | 关联 Task                              |
 | scene_id  | string    | 关联 Scene（冗余，方便按场景分析）                 |
 | action    | enum      | add / done / skip / delete           |
@@ -274,10 +308,45 @@ Scene (1) ──────── (N) Task
 - 删除 AI 建议 → AI 猜错了
 - 手动反复添加某类事项 → AI 该学了
 
+### AIUsageDaily（AI 日用量）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| scope | enum | user / global |
+| date | string | UTC+8 自然日 |
+| uid | string/null | 用户计数时有值 |
+| minute_key | string | UTC+8 分钟窗口 |
+| minute_requests | int | 所有解析请求 |
+| daily_llm_requests | int | 真正发往 LLM 的请求 |
+| daily_input_chars | int | 真正发往 LLM 的输入字符 |
+| last_request_at | timestamp | 最近请求时间 |
+
+### AIQuotaWhitelist（AI 额度白名单）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| uid | string | 主键 |
+| reason | string | 加入原因 |
+| created_by | string | 操作人 |
+| expires_at | timestamp/null | 可选过期时间 |
+| revoked_at | timestamp/null | 撤销时间 |
+
+### AIParseCache（AI 解析缓存）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| cache_key_hash | string | uid + 文本 HMAC + prompt 版本 + 日期 |
+| uid | string | 用户隔离 |
+| prompt_version | string | Prompt 版本 |
+| items | json | 成功解析结果 |
+| truncated | bool | 是否被裁剪 |
+| expires_at | timestamp | 创建后 5 分钟 |
+
 ### UserConfig（用户配置）
 
 | 字段                 | 类型     | 说明                                   |
 | ------------------ | ------ | ------------------------------------ |
+| uid                | string | 所属用户                                 |
 | ai_stage           | int    | 1/2/3，云函数根据 Scene.usage_count 汇总自动计算 |
 | ai_suggest_enabled | bool   | AI 建议开关                              |
 | remind_mode        | enum   | subscribe / calendar                 |
@@ -297,3 +366,14 @@ Scene (1) ──────── (N) Task
 6. **最近删除 10 天** — 软删除机制，云函数定时清理超期数据
 7. **AI 建议 inline** — 不弹窗，不打断。被拒 3 次自动停止同类推荐
 8. **"记一下"只在首页** — 其他页面不提供快速入口，保持职责清晰
+9. **身份与资料分离** — `uid` 稳定不变，手机号、openid 等只是可增删的登录身份
+10. **资料跨端统一** — 小程序和 APP 共用昵称头像，不建立两套资料
+11. **账号冲突不自动合并** — 手机号或 UnionID 命中其他账号时，先验证原账号，再由用户明确确认
+12. **注销有冷静期** — 申请后 7 天内可撤销，到期后清理身份与业务数据
+13. **AI 成本双层保护** — 普通用户受分钟/日/字符限制，全站受非白名单预算熔断
+14. **缓存不做语义匹配** — 只复用同一用户、空白规范化后完全相同的文本
+15. **白名单全豁免** — 按 uid 管理，跳过全部成本保护但保留调用日志
+
+详细流程见 [用户与资料主文档](../0-prd/Jott-user-identity-and-profile.md)。
+AI 输入输出与额度规则见
+[AI 解析约束与成本保护](../0-prd/Jott-ai-parse-limits-and-cost-protection.md)。

@@ -14,6 +14,8 @@
 | 阶段 | 内容 | 状态 |
 |------|------|:---:|
 | 阶段一 | 微信小程序 MVP（9页面 + AI 基础能力） | 🔨 开发中 |
+| 跨端基础 | 用户与资料：账号、手机号、合并与注销 | 📋 设计已确认 |
+| AI 稳定性 | 输入输出约束、额度、缓存与成本熔断 | 📋 设计已确认 |
 | 阶段二 | AI 习惯学习 + 智能建议 + RAG | 📋 待启动 |
 | 阶段三 | Flutter APP + 系统日历 + 锁屏组件 | 📋 待启动 |
 
@@ -24,6 +26,8 @@ Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家�
 ├── CLAUDE.md                     # 项目约定 + 目录地图（新会话先读）
 ├── docs/                         # 常青主设计文档（提交）
 │   ├── Jott-product-requirements.md
+│   ├── Jott-user-identity-and-profile.md
+│   ├── Jott-ai-parse-limits-and-cost-protection.md
 │   ├── Jott-design-doc.md
 │   ├── Jott-interaction-data-model.md
 │   ├── Jott-ai-concepts-pseudocode.md
@@ -46,7 +50,6 @@ Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家�
 │   │   └── settings/             # 我的（设置 + 统计 + 场景管理）
 │   └── components/               # 可复用组件
 ├── cloudfunctions/
-│   ├── quickstartFunctions/      # 模板云函数（getOpenId）
 │   ├── parseUserInput/           # AI 文本拆解（DeepSeek 代理，F2 已交付）
 │   └── taskCrud/                 # 待办 CRUD（batchAdd/getByScene/completeTask 等）
 └── project.config.json           # 微信开发者工具项目配置

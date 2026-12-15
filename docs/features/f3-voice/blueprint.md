@@ -388,6 +388,9 @@ Properties：
 - 监控 `WechatSI` 调用量，关注 `250 条/分钟、3 万条/天` 配额。
 - 接近 1 万 DAU 且人均约 3 次时提前申请扩容。
 - `PLUGIN_UNAVAILABLE`、`RATE_LIMITED` 不自动重试，避免放大限流。
+- 这里的 `RATE_LIMITED` 是 WechatSI 语音配额；AI 解析的用户额度、全站熔断另按
+  [AI 解析约束与成本保护](../../0-prd/Jott-ai-parse-limits-and-cost-protection.md)
+  处理，两者不混用错误码。
 - 不上传或持久化音频。
 
 ---

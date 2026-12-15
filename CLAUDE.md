@@ -19,6 +19,8 @@
 | task-detail 待办详情(F6) | `docs/features/f6-task-detail/` |
 | 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `docs/features/f7-reminders/` |
 | history 历史记录(F8) | `docs/features/f8-history/` |
+| 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `docs/0-prd/Jott-user-identity-and-profile.md` |
+| AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `docs/0-prd/Jott-ai-parse-limits-and-cost-protection.md` |
 | 新功能 | 走 `/frontend-workflow` 产出 brief → blueprint → 实施 |
 
 ## 推进方式（用户 2026-11-12 定）

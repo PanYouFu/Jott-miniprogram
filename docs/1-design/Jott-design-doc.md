@@ -1,6 +1,6 @@
 # Jott（记一下）— AI 场景清单助手 设计文档
 
-> 日期：2026-07-22 | 状态：设计阶段完成
+> 日期：2026-12-10 | 状态：持续维护，阶段一已实施
 
 ---
 
@@ -139,10 +139,15 @@ Jott 不是任务管理工具，是**记忆外挂**。没有列表、没有勾�
 
 ### 3.7 我的（设置）
 
-- 微信头像 + 昵称 + 温和统计（"已记录 127 件事 · 使用 34 天"）
+- 统一 Jott 头像 + 昵称 + 温和统计（"已记录 127 件事 · 使用 34 天"）
+- 资料卡可编辑；未填写时显示“Jott 用户”和默认头像
 - iOS 风格设置行：
   - 提醒方式、AI 建议开关、场景管理、常用模板
-  - 反馈、关于、退出登录
+  - 反馈、关于、手机号绑定、账号注销
+- 小程序不提供应用内退出登录
+
+完整账号、资料、手机号与注销流程见
+[用户与资料主文档](../0-prd/Jott-user-identity-and-profile.md)。
 
 ### 3.8 手势语义
 
@@ -188,6 +193,26 @@ Jott 不是任务管理工具，是**记忆外挂**。没有列表、没有勾�
 
 ## 5. 数据模型
 
+### User（用户）
+
+```
+uid, nickname, avatar_cloud_path, status, profile_completed_at, created_at, updated_at
+```
+
+- `uid` 是跨小程序与 APP 的永久用户主键。
+- 头像是 CloudBase 云存储路径，不保存临时文件地址。
+
+### UserIdentity（登录身份）
+
+```
+uid, provider(wechat_mp/wechat_app/phone/apple), subject, app_id, union_id,
+phone_hash, phone_ciphertext, phone_masked, verified_at, status, created_at
+```
+
+- 登录渠道身份与展示资料分离。
+- 手机号不保存明文，仅保存 HMAC 哈希、可解密密文和脱敏值。
+- 微信小程序和 APP 身份通过 UnionID 关联，但已有不同 uid 不自动合并。
+
 ### Scene（场景）
 
 ```
@@ -200,7 +225,7 @@ id, name, icon, is_preset, is_favorite, template_items, usage_count, created_at
 ### Task（清单项）
 
 ```
-id, content, scene_id, status(pending/done), remind_at, created_by(user/ai_suggest), deleted_at, created_at
+id, uid, content, scene_id, status(pending/done), remind_at, created_by(user/ai_suggest), deleted_at, created_at
 ```
 
 - `created_by` 区分来源，AI 建议项在 UI 上有视觉标记
@@ -209,7 +234,7 @@ id, content, scene_id, status(pending/done), remind_at, created_by(user/ai_sugge
 ### BehaviorLog（行为记录）
 
 ```
-id, task_id, scene_id, action(add/done/skip/delete), source(manual/ai_suggest), context{time, dayOfWeek, location?}, timestamp
+id, uid, task_id, scene_id, action(add/done/skip/delete), source(manual/ai_suggest), context{time, dayOfWeek, location?}, timestamp
 ```
 
 - 只记录行为，不记录内容原文
@@ -218,18 +243,36 @@ id, task_id, scene_id, action(add/done/skip/delete), source(manual/ai_suggest), 
 ### UserConfig（用户配置）
 
 ```
-ai_stage, ai_suggest_enabled, remind_mode, preset_scenes, custom_scenes, voice_language
+uid, ai_stage, ai_suggest_enabled, remind_mode, preset_scenes, custom_scenes, voice_language
 ```
 
 - `ai_stage` 由云函数根据 usage_count 自动计算
 
+### AI 用量与成本
+
+```
+ai_usage_daily: scope, date, uid, minute_key, minute_requests,
+                daily_llm_requests, daily_input_chars, timestamps
+ai_quota_whitelist: uid, reason, created_by, created_at, expires_at, revoked_at
+ai_parse_cache: cache_key_hash, uid, prompt_version, items,
+                truncated, expires_at, created_at
+```
+
+- 计数事务更新，避免并发绕过额度。
+- 白名单跳过全部成本保护，但仍记录 token usage。
+- 缓存和输入校验失败不消耗每日或全站 AI 预算。
+
 ### 关系
 
 ```
+User (1) ──→ (N) UserIdentity
+User (1) ──→ (N) Task
+User (1) ──→ (N) UserConfig
 Scene (1) ──→ (N) Task
 Task  (1) ──→ (N) BehaviorLog
-UserConfig (独立，全局偏好)
 ```
+
+目标模型中 Task、BehaviorLog、UserConfig 以 `uid` 隔离；实施用户与资料主功能时统一迁移。
 
 ---
 
@@ -242,6 +285,7 @@ UserConfig (独立，全局偏好)
 - **AI 服务**：微信语音识别 API + 云端大模型 API
 - **推送**：微信订阅消息
 - **扩展性**：CloudBase JS SDK / HTTP API 可对接后续 APP
+- **身份层**：统一 `uid` + 多渠道 `UserIdentity`；业务云函数统一经 `withAuthenticatedUser → resolveUid()` 入口鉴权
 
 ### 6.2 架构分层
 
@@ -267,6 +311,14 @@ UserConfig (独立，全局偏好)
 - **同步**（语音转文字、语义拆分）：端侧或近端，<500ms
 - **异步**（习惯挖掘）：云函数定时任务，非实时
 - **按需**（清单生成）：用户进入场景时触发云端推理
+- **输入约束**：单次最多 1000 字符；超限不调用 LLM
+- **输出约束**：最多 15 条、单条 120 字符、`max_tokens=3000`
+- **超时**：DeepSeek 8 秒，云函数 10 秒，不自动重试
+- **成本保护**：普通用户分钟/日/字符额度 + 非白名单全站预算熔断
+- **缓存**：相同文本 5 分钟客户端/服务端复用，不做语义缓存
+
+详细口径见
+[AI 解析约束与成本保护](../0-prd/Jott-ai-parse-limits-and-cost-protection.md)。
 
 ---
 
@@ -365,6 +417,8 @@ UserConfig (独立，全局偏好)
 - [ ] 位置提醒（到超市自动弹出）
 - [ ] 多设备同步
 - [ ] APP 版本
+- [ ] 用户与资料主功能（统一账号、手机号绑定、合并与注销）
+- [ ] AI 解析约束与成本保护主功能（额度、缓存、全站熔断）
 
 ---
 
@@ -383,3 +437,5 @@ UserConfig (独立，全局偏好)
 | 全部待办展示  | 纯列表 / 气泡分组       | 双模式，气泡分组独立分页       |
 | 场景约束    | 多清单 / 单活跃清单      | 每场景同时只有一个活跃清单      |
 | 产品名称    | —                | Jott（记一下）          |
+| 用户体系    | 渠道 openid / 稳定 uid | 稳定 uid + 多渠道身份绑定 |
+| AI 成本保护 | 仅 Key 保护 / 用户额度 + 全站熔断 | 普通用户限额，`uid` 白名单全豁免 |

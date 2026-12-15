@@ -504,7 +504,7 @@ update { list_closed_at: new Date() }
 - 从 `switch` 中移除 `completeTask`，删除函数（**F4 实施时执行，不提前动**）
 - 它同时写 `status` 和 `deleted_at` 的语义与 F4 冲突，保留会留下两套完成逻辑
 - 前端目前没有任何调用（已确认），删除安全
-- `quickstartFunctions` 里的 `deleteRecord` 是模板示例、删的是 `sales` 集合，与本项无关，不动
+- `quickstartFunctions` 已作为模板遗留调试接口整体移除，不再包含 `sales` CRUD 或二维码能力
 
 ---
 

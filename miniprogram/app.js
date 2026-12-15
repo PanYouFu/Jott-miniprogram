@@ -80,9 +80,7 @@ App({
     // 小程序没有 Vuex/Redux，用 app.globalData + 页面 onShow 刷新实现数据共享
     this.globalData = {
       // 用户身份
-      // openid 由 wx.login + 云函数获取，用于数据库行级权限和数据隔离
       userInfo: null,   // 微信用户信息（头像、昵称），目前仅展示用
-      openid: null,     // 微信 openid，CloudBase 数据库 _openid 字段自动填充
 
       // AI 阶段控制
       // 1 = 模板辅助（0-10次使用）：语音转文字 + 语义拆分 + 预设模板
@@ -114,36 +112,6 @@ App({
         { id: 'shop',   name: '购物', icon: '🛒' },
       ],
     };
-
-    // 异步获取 openid（不阻塞启动）
-    this.fetchOpenid();
-  },
-
-  /**
-   * 获取用户 openid
-   *
-   * 当前使用模板自带的 quickstartFunctions 云函数
-   * TODO: 后续创建 Jott 专用云函数后替换
-   *
-   * openid 用途：
-   * - CloudBase 数据库自动以 _openid 做行级权限隔离
-   * - 每个用户只能读写自己的数据
-   * - BehaviorLog 按用户分析习惯
-   */
-  async fetchOpenid() {
-    try {
-      const res = await wx.cloud.callFunction({
-        name: 'quickstartFunctions', // TODO: 迁移到 Jott 专用云函数
-        data: { type: 'getOpenId' },
-      });
-      if (res.result) {
-        this.globalData.openid = res.result.openid;
-        console.log('[Jott] openid 获取成功');
-      }
-    } catch (e) {
-      // 云函数未部署时静默失败，不影响页面渲染
-      console.warn('[Jott] openid 获取失败，请确认云函数已部署', e.message);
-    }
   },
 
   /**

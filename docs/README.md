@@ -19,11 +19,13 @@
 | 层 | 文档 | 一句话 | 状态 |
 |---|---|---|---|
 | L0 | `0-prd/Jott-product-requirements.md` | PRD:定位 / 核心概念 / 11 屏 / 分阶段功能 | 进行中(部分交付) |
+| L0 | `0-prd/Jott-user-identity-and-profile.md` | 主功能：跨端账号、身份、资料、手机号、合并与注销 | 设计已确认，待立项 |
+| L0 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` | 主功能：AI 输入输出约束、额度、缓存与成本熔断 | 设计已确认，待立项 |
 | L1 | `1-design/Jott-design-doc.md` | 总设计:产品定位、场景生命周期、交互总览 | 设计完成 |
 | L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
 | L3 | `1-design/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射与读取优先级 | 工具索引 |
 | — | `1-design/Jott-backlog.md` | 非当期待办池（走查/反馈里「先记下」的事项） | 持续维护 |
-| L1 | `1-design/Jott-app-companion-plan.md` | 下一大阶段：小程序 + 伴随 APP 的方向与范围 | 方向已定，待立项 |
+| L1 | `1-design/Jott-app-companion-plan.md` | 下一大阶段：小程序 + 伴随 APP 的方向与范围 | 方向与账号体系已定，待立项 |
 | L1 | `1-design/Jott-debugging-guide.md` | 小程序调试：模拟器断点 / 云函数本地调试 / 真机 / 订阅授权 | 常青 |
 | — | `2-research/Jott-ai-concepts-pseudocode.md` | AI 预研:prompt / function-calling / RAG / agent | 参考 |
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
@@ -46,6 +48,8 @@
 | all-tasks / 日期分组(F5) | `features/f5-all-tasks/` |
 | 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `features/f7-reminders/` |
 | history 历史记录(F8) | `features/f8-history/` |
+| 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `0-prd/Jott-user-identity-and-profile.md` |
+| AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` |
 | 调试 / 断点 / 云函数本地调试 | `1-design/Jott-debugging-guide.md` |
 | 视觉还原 / 找设计稿 | `1-design/Jott-stitch-mapping.md` → `UI/`(gitignore,磁盘在) |
 | 全局样式 / 设计 Token | `miniprogram/app.wxss`(CSS 变量) |

@@ -1,6 +1,6 @@
 # Jott — 下一大阶段：伴随 APP（B 方案）
 
-> 日期：2026-11-26 | 状态：方向已定，待立项 | 层级：L1 设计方向
+> 日期：2026-12-10 | 状态：方向与账号体系已定，待立项 | 层级：L1 设计方向
 
 ## 决策
 
@@ -39,22 +39,25 @@ APP 的推送是**更强的提醒通道**，与小程序 F7 是并行/先后关�
 - **APP 是下一大阶段的主线**：提供本地通知、每日 AI 摘要、完成/删除即取消，解决小程序推送的根本限制
 - 两者共用同一套任务数据；F7 的云端字段/摘要模型可被 APP 复用
 
-## 账号体系（待 APP 阶段决策）
+## 账号体系（已定）
 
-- **现在**：小程序内用 `_openid` 做身份，数据隔离靠 `_openid`，够用；F7 不建 `users` 集合，资料卡继续用占位头像 +「Jott 用户」。
-- **APP 阶段需要统一身份时**：
-  - 优先 **微信 UnionID**：小程序与 APP 绑定同一微信开放平台账号，UnionID 作为 `uid`；
-  - 非微信端（手机号/邮箱登录）再绑定 `openid`/`unionid`。
-- **最小迁移**：
-  - 新增 `users`：`uid / unionid / openids / nickname / avatar / created_at`；
-  - `tasks` 加 `uid`，老数据 `uid = _openid` 回填；
-  - 查询从 `_openid` 逐步切到 `uid`，保留 `_openid` 做安全规则。
-- **触发条件**：APP 与小程序共用任务、多设备同步、账号找回/合并。没有这些需求前不建用户体系。
+“用户与资料”是跨小程序和 APP 的 L0 主功能，后续单独立项实施。详细设计见
+[用户与资料主文档](../0-prd/Jott-user-identity-and-profile.md)。
+
+- 内部使用永久稳定的 `uid`，`openid`、手机号、Apple `sub` 都只是 `user_identities` 中的登录渠道。
+- 小程序使用微信云开发隐式登录；首次需要用户身份时自动创建默认用户。
+- 小程序与 APP 共用同一套昵称、头像和手机号身份。
+- APP 必须支持手机号验证码、微信登录和 Apple 登录。
+- APP 手机号验证码使用腾讯云短信；小程序手机号使用微信手机号快速验证组件。
+- 微信小程序与 APP 身份通过开放平台 `UnionID` 关联。
+- 账号冲突不自动合并，用户验证原账号后明确确认合并。
+- 提供 7 天冷静期注销。
+- 当前只有开发/体验数据，不需要真实用户迁移。
 
 ## 云端复用（APP 阶段）
 
 - **数据/云函数可以复用**：APP 不走 `wx.cloud`，走 CloudBase HTTP API（`https://{env-id}.api.tcloudbasegateway.com`）或 `@cloudbase/js-sdk` v3；数据库、云函数、存储都能访问。
-- **身份要加适配层**：`_openid` 只在小程序上下文存在。APP 侧用 `uid`（UnionID 或手机号/邮箱绑定后的 ID），云函数里把 `resolveUid(context)` 做成同时支持微信 `OPENID` 和 CloudBase 自定义登录。
+- **身份要加适配层**：`_openid` 只在小程序上下文存在。APP 通过 CloudBase 自定义登录取得内部 `uid`；`uid` 不等于 UnionID 或手机号，云函数里统一通过 `resolveUid(context)` 解析可信身份。
 - **发送通道要抽象**：F7 的窗口筛选、AI 摘要、设置模型可复用；发送层拆成 `sendReminder(user, summary)`：
   - 小程序适配器 → `subscribeMessage.send`（需要 openid）；
   - APP 适配器 → APNs / FCM / 本地通知。
@@ -73,7 +76,7 @@ APP 的推送是**更强的提醒通道**，与小程序 F7 是并行/先后关�
 ## 待决策
 
 - 平台与框架：原生 / React Native / Flutter
-- 账号体系与云端数据访问：CloudBase HTTP API / 独立后端（身份方案见上）
+- 云端业务访问：CloudBase HTTP API / 独立后端
 - 摘要生成时机：本地预生成 / 服务端 AI 推送
 
 ## 相关

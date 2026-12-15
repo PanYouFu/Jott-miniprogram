@@ -19,11 +19,11 @@ const db = cloud.database();
 const TEMPLATE_ID = 'LPRr2vYacRme6jsQCSItnSSX2D5plRX5zWygsmVNlO8';
 const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const DEEPSEEK_MODEL = 'deepseek-v4-flash';
-// 与 parseUserInput 保持一致；优先环境变量
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || 'sk-41f81644028043ef87fdd3744e033b2d';
+const DEEPSEEK_API_KEY = String(process.env.DEEPSEEK_API_KEY || '').trim();
 const MINIPROGRAM_STATE = 'developer'; // 上线前改 formal
 const TIMER_CONCURRENCY = 10;
 const MAX_TIMER_USERS = 1000;
+let missingKeyLogged = false;
 
 exports.main = async (event = {}) => {
   if (event.Type === 'Timer' || event.TriggerName === 'remindTick') {
@@ -332,6 +332,14 @@ async function updateLog(id, patch) {
 }
 
 async function aiSummary(tasks, slotKey) {
+  if (!DEEPSEEK_API_KEY) {
+    if (!missingKeyLogged) {
+      console.warn('[remind] DEEPSEEK_API_KEY 未配置，使用规则摘要');
+      missingKeyLogged = true;
+    }
+    return null;
+  }
+
   try {
     const response = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
       method: 'POST',

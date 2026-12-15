@@ -90,7 +90,7 @@ pages/text-input/index
   })
     │
     ├── 成功 → navigateTo /pages/ai-result/index?results=...
-    └── 失败 → Toast "解析失败，请重试"（3秒超时降级）
+    └── 失败 → Toast "解析失败，请重试"（8 秒上游超时，保留原文）
 ```
 
 ### 4.4 关键样式（来自 _22/code.html）
@@ -257,6 +257,21 @@ function getIcon(taskContent) {
   2. 解析 JSON 返回
   3. 失败时返回空数组 + success: false
 ```
+
+当前实现需按
+[AI 解析约束与成本保护](../../0-prd/Jott-ai-parse-limits-and-cost-protection.md)
+补齐以下服务端约束：
+
+- 输入最多 1000 个 Unicode 字符，超限不调用 LLM。
+- 输出最多 15 条，单条最多 120 个 Unicode 字符。
+- 时间限制在当前前 30 天到未来 2 年。
+- 场景和图标使用服务端白名单，非法值降级为空。
+- JSON 结构错误整体失败；字段错误局部修正；裁剪时返回 warning。
+- DeepSeek 超时 8 秒，云函数超时 10 秒，不自动重试。
+- `max_tokens = 3000`。
+- 业务入口统一经 `resolveUid()`，并执行用户和全站额度检查。
+- 相同用户、空白规范化后的相同文本 5 分钟内复用服务端结果，不做语义缓存。
+- 限制错误需区分分钟频控、每日额度、全站繁忙、输入超长和结果裁剪。
 
 ### 6.2 taskCrud.batchAdd
 

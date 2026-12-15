@@ -10,7 +10,7 @@ const { buildSystemPrompt } = require('./prompt');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || 'sk-41f81644028043ef87fdd3744e033b2d';
+const DEEPSEEK_API_KEY = String(process.env.DEEPSEEK_API_KEY || '').trim();
 const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 
 exports.main = async (event) => {
@@ -18,6 +18,15 @@ exports.main = async (event) => {
 
   if (!text || !text.trim()) {
     return { success: false, error: '输入文本为空', items: [] };
+  }
+
+  if (!DEEPSEEK_API_KEY) {
+    return {
+      success: false,
+      error: 'AI 服务未配置，请联系管理员',
+      items: [],
+      rawText: text,
+    };
   }
 
   try {
