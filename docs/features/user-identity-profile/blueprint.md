@@ -1,6 +1,6 @@
 # user-identity-profile — 全栈实现蓝图（F3）
 
-> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit` 已实现并验证
+> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit` 已实现并验证；`business-uid-cutover` F1–F3 已确认并准备实现
 > 输入：[brief.md](brief.md)、[contract.md](contract.md)、[backend-design.md](backend-design.md)、[frontend-design.md](frontend-design.md)、[实施计划](implementation-plan.md)
 
 ## 文件、模块与责任人
@@ -38,7 +38,7 @@
 
 - `profile-edit`：已完成最小直传实现；扩展 `userAccount` 资料 action、本人 `PRIVATE` 头像目录、“我的”资料卡，详见切片文档。
 - `phone-binding`：扩展 `userAccount` 手机号 action、密钥配置、冲突态和隐私说明。
-- `business-uid-cutover`：把 `shared/cloud-auth` 同步到 `taskCrud/remind/parseUserInput`（或新增实际需要鉴权的云函数），业务集合改按 `uid`。
+- `business-uid-cutover`：把 `shared/cloud-auth` 同步到 `taskCrud`、`remind`，业务集合改按 `uid`；`parseUserInput` 不持有业务数据，不纳入本片。
 - `account-merge`：手机号冲突验证、合并状态机、多集合迁移与审计。
 - `account-deletion`：申请/撤销、7 天冷静期、到期清理任务与去标识化。
 
@@ -91,7 +91,7 @@ identity-auth-foundation
 | `identity-auth-foundation` | 无 | contract=verified；backend/frontend=in_progress；verify/release=pending | 本切片：共享鉴权、`ensureUser`、启动预取、规则声明与门禁 |
 | `profile-edit` | identity | contract/backend/frontend/verify verified；release pending | 最小昵称/头像 API、`PRIVATE` 本人目录、资料 UI；无新增 OpenAPI 权限 |
 | `phone-binding` | identity、profile-edit | 全 pending | 微信手机号换取、加密/哈希、唯一性、冲突入口 |
-| `business-uid-cutover` | identity | 全 pending | 旧体验数据策略确认、业务鉴权接入、`_openid → uid` 归属切换 |
+| `business-uid-cutover` | identity | contract verified；backend/frontend/verify/release pending | 保留开发/体验数据并回填 uid、taskCrud/remind 统一鉴权、提醒 recipient 解析 |
 | `account-merge` | phone-binding、business-uid-cutover | 全 pending | 原账号验证、合并状态机、任务去重与回滚 |
 | `account-deletion` | business-uid-cutover、phone-binding | 全 pending | 注销申请/撤销、7 天清理、去标识化 |
 

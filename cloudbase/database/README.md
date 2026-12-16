@@ -27,6 +27,13 @@
 - `account_deletion_requests(status, execute_after)`：供到期清理扫描。
 - `auth_challenges(uid, purpose, expires_at)`：供高风险操作查询和清理。
 
+## 业务数据归属（business-uid-cutover）
+
+- `tasks`、`behavior_logs`、`reminder_settings`、`reminder_logs` 的归属统一使用 `uid`。
+- 当前无真实用户；现有开发/体验数据保留，并通过一次受控回填将 `_openid` 映射到 `uid`。
+- 迁移后的旧 `_openid` 可暂时保留作回滚痕迹，但新业务代码不得用它查询/写入归属；最终清理另立后续切片。
+- 不默认新增索引；如新查询需要索引，先停下确认。
+
 ## 部署检查
 
 1. 在控制台确认集合规则显示为“所有用户不可读写”。
