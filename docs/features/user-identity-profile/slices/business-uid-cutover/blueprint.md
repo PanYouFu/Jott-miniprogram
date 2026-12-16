@@ -1,6 +1,6 @@
 # business-uid-cutover — 实施蓝图（F3）
 
-> 状态：F3 草稿，待用户确认
+> 状态：F3 已确认；F4 已实现，数据已迁移，`taskCrud`/`remind` 已部署；F5 与真机提醒复测通过，`verify=verified`
 > 所属 feature：`user-identity-profile`
 
 ## Scope budget
@@ -160,9 +160,9 @@ applyMigration({ source, actions, write })
 ```text
 1. 备份四类业务数据；记录只读计数基线
 2. 执行迁移 dry-run，核对计划与冲突
-3. --apply 回填 tasks / behavior_logs / reminder_logs 的 uid
+3. `--phase data --apply` 回填 tasks / behavior_logs / reminder_logs 的 uid
 4. 部署新版 taskCrud、remind（保留现有权限/触发器）
-5. --apply 迁移 reminder_settings 到 _id=uid，并禁用 legacy 文档
+5. `--phase settings --apply` 迁移 reminder_settings 到 _id=uid，并禁用 legacy 文档
 6. 运行验证：数量、uid 完整性、隔离、历史统计、提醒发送
 7. 旧 _openid 字段清理留待后续独立切片
 ```

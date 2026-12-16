@@ -53,7 +53,7 @@ reminder_logs       { _id, uid, ...既有字段, _openid? 仅遗留 }
   - 不把 subject 写回设置、任务或日志 ID。
 - `processUser` 使用 `uid` 查询 `tasks`、生成 `logId(date, slot, uid)`、记录 `reminder_logs.uid`。
 - 订阅消息 `touser` 使用上一步解析出的 subject；发送失败只记录安全错误类别/错误码，不记录完整个人身份和任务正文。
-- 现有 `MAX_TIMER_USERS=1000`、并发 10、窗口筛选和 AI 摘要回退逻辑保持现状，不借本片扩容或重写提醒算法。
+- 现有 `MAX_TIMER_USERS=1000`、并发 10 与 AI 摘要回退逻辑保持不变；F7 提醒内容口径已另行落地（[F7 变更说明](../../../../f7-reminders/reminder-content-revision.md)），当前改为每次取全部未完成待办，并支持 `skipped/failed` 改时间重试。
 
 ## 数据迁移工具
 

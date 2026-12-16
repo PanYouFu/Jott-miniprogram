@@ -58,7 +58,7 @@ APP 的推送是**更强的提醒通道**，与小程序 F7 是并行/先后关�
 
 - **数据/云函数可以复用**：APP 不走 `wx.cloud`，走 CloudBase HTTP API（`https://{env-id}.api.tcloudbasegateway.com`）或 `@cloudbase/js-sdk` v3；数据库、云函数、存储都能访问。
 - **身份要加适配层**：`_openid` 只在小程序上下文存在。APP 通过 CloudBase 自定义登录取得内部 `uid`；`uid` 不等于 UnionID 或手机号，云函数里统一通过 `resolveUid(context)` 解析可信身份。
-- **发送通道要抽象**：F7 的窗口筛选、AI 摘要、设置模型可复用；发送层拆成 `sendReminder(user, summary)`：
+- **发送通道要抽象**：F7 的提醒任务选择、AI 摘要、设置模型可复用（任务范围已按 2026-12-16 口径改为当前全部未完成待办，已落地）；发送层拆成 `sendReminder(user, summary)`：
   - 小程序适配器 → `subscribeMessage.send`（需要 openid）；
   - APP 适配器 → APNs / FCM / 本地通知。
 - **环境配置**：如果走微信「多端应用」，需要把云环境共享给移动应用 AppID，并按官方要求初始化；独立 APP 则用 HTTP API + AccessToken，注意 CORS/安全来源。

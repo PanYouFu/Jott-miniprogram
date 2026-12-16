@@ -4,7 +4,7 @@
  * 与 miniprogram/utils/reminder.js 同口径，但云函数和小程序是不同包，
  * 不能直接 require 小程序代码，这里保留一份纯函数实现。
  *
- * 数据：reminder_settings，_id = openid，一人一条。
+ * 数据：reminder_settings，_id = uid，一人一条。
  */
 
 const SLOT_ORDER = ['morning', 'noon', 'evening'];
@@ -125,13 +125,13 @@ function validatePayload(payload) {
   return { ok: true, error: '' };
 }
 
-async function loadSettings(db, openid) {
+async function loadSettings(db, uid) {
   let res;
   try {
     // 用 where(_id) 而不是 doc().get()：文档不存在时返回空数组，
     // 不会把“没有设置”和“集合/权限错误”混成一个 catch。
     res = await db.collection('reminder_settings')
-      .where({ _id: openid })
+      .where({ _id: uid })
       .limit(1)
       .get();
   } catch (err) {
@@ -156,16 +156,15 @@ function isCollectionMissing(err) {
     /collection not exists|DATABASE_COLLECTION_NOT_EXIST/i.test(msg);
 }
 
-async function saveSettings(db, openid, payload) {
+async function saveSettings(db, uid, payload, now = new Date()) {
   const check = validatePayload(payload);
   if (!check.ok) {
     return { success: false, error: check.error };
   }
 
-  const existing = await loadSettings(db, openid);
-  const now = new Date();
+  const existing = await loadSettings(db, uid);
   const data = {
-    _openid: openid,
+    uid: uid,
     enabled: payload.enabled === true,
     times: normalizeTimes(payload.times),
     timezone: TIMEZONE,
@@ -174,7 +173,7 @@ async function saveSettings(db, openid, payload) {
     updated_at: now,
   };
 
-  await db.collection('reminder_settings').doc(openid).set({ data });
+  await db.collection('reminder_settings').doc(uid).set({ data });
   return { success: true, settings: normalizeSettings({ ...data, exists: true }) };
 }
 

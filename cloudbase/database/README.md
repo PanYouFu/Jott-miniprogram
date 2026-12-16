@@ -34,6 +34,14 @@
 - 迁移后的旧 `_openid` 可暂时保留作回滚痕迹，但新业务代码不得用它查询/写入归属；最终清理另立后续切片。
 - 不默认新增索引；如新查询需要索引，先停下确认。
 
+### 当前环境执行记录（2026-12-16）
+
+- 已在写入前备份 `tasks`、`behavior_logs`、`reminder_settings`、`reminder_logs`。
+- 数据阶段：`tasks 66`、`behavior_logs 244`、`reminder_logs 55` 全部补齐 `uid`，冲突 0。
+- 提醒阶段：创建 1 条 `_id=uid` 的 `reminder_settings`，并禁用 legacy openid 设置；当前总设置 2 条、仅 1 条 enabled。
+- 再次 dry-run：`toUpdate=0`、`toCreate=0`、`toDisable=0`、`conflicts=0`。
+- 真机任务/历史/统计/提醒验证待用户确认。
+
 ## 部署检查
 
 1. 在控制台确认集合规则显示为“所有用户不可读写”。

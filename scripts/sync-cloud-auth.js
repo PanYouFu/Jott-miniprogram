@@ -6,7 +6,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = path.join(ROOT, 'shared', 'cloud-auth');
-const TARGETS = ['userAccount'];
+const TARGETS = ['userAccount', 'taskCrud', 'remind'];
 const FILES = ['auth.js', 'errors.js', 'identity.js', 'index.js', 'profile.js'];
 const CHECK_ONLY = process.argv.includes('--check');
 

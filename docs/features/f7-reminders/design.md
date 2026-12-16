@@ -1,6 +1,7 @@
 # F7 订阅摘要提醒 — 设计（P2）
 
-> 日期：2026-11-26 | 状态：P5 验收完成 / done（2026-11-30） | 依赖：`brief.md`（P1 通过）
+> 日期：2026-11-26 | 状态：初版 P5 已验收（2026-11-30）；**2026-12-16 提醒内容新口径已实现、部署并真机验证** | 依赖：`brief.md`（P1 通过）
+> 新口径：[reminder-content-revision.md](reminder-content-revision.md)；其中内容范围与改时间重试规则取代下文旧摘要窗口
 > 模板：`LPRr2vYacRme6jsQCSItnSSX2D5plRX5zWygsmVNlO8`
 > Figma：`qCh3fH7wiIz9CV3EXXAISL`
 > - 随记首页 - 开启提醒引导版（node `51-320`）
@@ -12,7 +13,7 @@
 ## 1. 设计原则
 
 - **轻**：不新增 Tab；首页只加一张一次性提示卡；「我的」页只让提醒设置可操作。
-- **少打扰**：一天最多 3 条；空档不发；配额不足静默跳过；授权只主动问一次。
+- **少打扰**：一天最多 3 条；没有未完成任务不发；配额不足静默跳过；授权只主动问一次。
 - **失败不阻塞**：AI 失败走规则兜底；发送失败只记日志；保存失败给一次轻提示。
 - **平台限制照实做**：一次性订阅，一次授权一条；不假设长期订阅。
 
@@ -256,8 +257,8 @@ Figma 规格（390px 宽画板）：
 
 ```js
 {
-  _id: openid,                 // 一人一条，天然防重
-  _openid: openid,
+  _id: uid,                    // 一人一条，天然防重
+  uid,
   enabled: true,
   times: [
     { key: 'morning', time: '08:30', enabled: true },
@@ -272,7 +273,7 @@ Figma 规格（390px 宽画板）：
 ```
 
 - `getSettings` 不存在时返回 `{ exists: false, enabled: false, times: defaults, prompted_at: null }`，不写库。
-- `saveSettings` 用 `_id = openid` 做 upsert：有则 `update`，无则 `add`。
+- `saveSettings` 用 `_id = uid` 做 upsert：有则 `update`，无则 `add`。
 - 时间校验：`/^([01]\d|2[0-3]):[0-5]\d$/`；三个 key 必须齐全；严格递增；非法返回错误。
 - 档位开关布尔值；总开关关闭时档位值保留。
 
@@ -280,8 +281,8 @@ Figma 规格（390px 宽画板）：
 
 ```js
 {
-  _id: `${date}_${slot}_${openid}`,   // 幂等键；slot 是 key，不是时间
-  _openid: openid,
+  _id: `${date}_${slot}_${uid}`,      // 幂等键；slot 是 key，不是时间
+  uid,
   date: '2026-11-26',                 // UTC+8 日期
   slot: 'morning' | 'noon' | 'evening' | 'test',
   slot_time: '08:30',
@@ -296,30 +297,31 @@ Figma 规格（390px 宽画板）：
 }
 ```
 
-- 发送前先 `add` 一条 `pending` 占位；`_id` 重复 → 本档已处理，直接跳过。
-- 发送成功 → `sent`；空档/档位关闭 → `skipped`；发送失败 → `failed`。
-- 测试发送用 `_id = test_${Date.now()}_${openid}`，不占正式档位。
+- 发送前先 `claimLog`：无日志则创建 `pending`；已有 `pending/sent` 或同 `slot_time` 的 `skipped/failed` → 跳过；已有 `skipped/failed` 但 `slot_time` 已变 → 重置为新的 `pending` 后继续。
+- 发送成功 → `sent`；当前没有任何未完成任务 → `skipped`；发送失败 → `failed`。
+- 测试发送用 `_id = test_${Date.now()}_${uid}`，不占正式档位。
 
 ### 6.3 任务查询
 
-不新增复合索引。按用户取全部进行中 pending，再在内存里按窗口筛选：
+不新增复合索引。按用户取全部进行中 pending；新口径下不再按 `remind_at` 时间窗口过滤，而是在内存里按紧急度排序：
 
 ```js
 db.collection('tasks')
-  .where({ _openid: openid, status: 'pending', list_closed_at: null })
+  .where({ uid, status: 'pending', list_closed_at: null })
   .limit(100)
   .get()
 ```
 
-- 个人工具量级足够；超过 100 条时只取最近 100 条，文档记录该上限。
+- 沿用现有单次 `limit(100)`；超过 100 条时不保证一次摘要覆盖全部，本片不分页、不扩容。
 - 已关闭清单、已完成、已删除任务天然被过滤。
+- 过期未完成、未来才到期、无提醒时间的任务都进入当前档位候选。
 
 ### 6.4 `taskCrud.getProfileStats`（新增只读 action）
 
 ```js
 // 返回 { success, totalCount, firstCreatedAt }
-const total = await tasks.where({ _openid }).count();
-const first = await tasks.where({ _openid }).orderBy('created_at', 'asc').limit(1).get();
+const total = await tasks.where({ uid }).count();
+const first = await tasks.where({ uid }).orderBy('created_at', 'asc').limit(1).get();
 ```
 
 - F7 当前只用于占位资料卡统计；后续用户与资料主功能实施后按 `uid` 统计并接入真实资料。
@@ -338,7 +340,7 @@ const first = await tasks.where({ _openid }).orderBy('created_at', 'asc').limit(
 | `event.action === 'saveSettings'` | 保存设置 |
 | `event.action === 'sendTest'` | 立即发一条测试 |
 
-所有 action 分支从 `cloud.getWXContext().OPENID` 取用户；不接受客户端传 openid。
+所有交互式 action 通过统一鉴权从可信微信上下文解析 `uid`；订阅消息发送所需 openid 只从当前身份的服务端记录取得，不接受客户端传 openid。
 
 ### 7.2 定时器
 
@@ -356,7 +358,7 @@ const first = await tasks.where({ _openid }).orderBy('created_at', 'asc').limit(
 - 每 5 分钟一次。
 - 时区：云函数运行在 UTC；统一用 `nowUtc8 = new Date(Date.now() + 8 * 3600 * 1000)`，后续只用 `getUTC*` 读取。
 - 档位匹配：当前时间落在 `[slot, slot + 5min]` 内即视为到点。用户设置任意分钟时，最多晚 5 分钟。
-- 迟到不影响摘要窗口：窗口仍按用户设置的 `slot` 计算。
+- 迟到只影响触发时刻；任务范围始终是发送当下的全部未完成待办，不因迟到改变任务范围。
 - 档位 `enabled === false` → 不发，不写日志（或写 `skipped`，见 7.3）。
 
 ### 7.3 发送流程
@@ -367,24 +369,24 @@ for each user:
   for each slot:
     if slot.enabled === false: continue
     if nowUtc8 不在 [slot.time, slot.time+5min]: continue
-    claim = add reminder_logs {_id: date_slot_openid, status:'pending'}
-    if claim 冲突: continue
-    tasks = 查询用户 pending 任务（<=100）
-    picked = pickWindowTasks(tasks, slot, date)
+    claim = claimLog({_id: date_slot_uid, uid, date, slot, slot_time})
+    if claim 未获得或无需重试: continue
+    tasks = 查询当前 uid 的 pending 任务（<=100）
+    picked = selectReminderTasks(tasks)
     if picked.length === 0:
       update log status='skipped', reason='empty'
       continue
     summary = await aiSummary(picked, slot) || ruleSummary(picked, slot)
     try:
       await cloud.openapi.subscribeMessage.send({
-        touser: openid,
+        touser: recipient,
         templateId: TEMPLATE_ID,
         page: 'pages/all-tasks/index',
-        miniprogramState: MINIPROGRAM_STATE,
+        miniprogramState: miniprogramState,
         lang: 'zh_CN',
         data: {
           thing2: { value: summary },
-          date4:  { value: formatDate4(slotDate) }
+          date4:  { value: formatDate4(slotDate, slotTime) }
         }
       })
       update log status='sent'
@@ -395,9 +397,9 @@ for each user:
 
 ### 7.4 AI 摘要
 
-- 复用 `parseUserInput` 的 DeepSeek 配置：`DEEPSEEK_API_KEY` 环境变量优先，仓库内常量兜底；模型 `deepseek-v4-flash`。
-- 5 秒超时；失败/超长/空结果 → 规则兜底。
-- 输入只给该窗口内任务的 `content` 与 `remind_at`，不传 openid、不传历史。
+- 复用现有 DeepSeek 配置：由云函数环境变量 `DEEPSEEK_API_KEY` 提供；未配置时直接走规则兜底。模型 `deepseek-v4-flash`。
+- AI 请求上限为 3 秒；云函数总超时也固定为 3 秒。失败/超长/空结果 → 函数仍有剩余时间时走规则兜底；若 AI 请求恰好占满平台总时限，可能由平台直接终止。
+- 输入给当前全部未完成任务的 `content` 与 `remind_at`，不传 openid、不传历史。
 - Prompt 要求：只输出一句中文，≤20 字，不带引号，不说“提醒你”。
 
 ### 7.5 规则兜底
@@ -418,22 +420,26 @@ for each user:
 
 ---
 
-## 8. 摘要窗口
+## 8. 提醒内容范围（2026-12-16 新口径，已实现、部署并真机验证）
 
-以 UTC+8、用户设置的各档 `slot.time` 为界：
+每次到达已开启档位时，都取当前 `uid` 的全部进行中 `pending` 任务，不再按
+`remind_at` 与下一档之间的窗口筛选。
 
-| 档位 | 默认时间 | 有时间任务 | 无时间 / 过期 |
-|---|---|---|---|
-| 早报 | 08:30 | `remind_at ∈ [08:30, 13:30)` | 全部并入 |
-| 午报 | 13:30 | `remind_at ∈ [13:30, 20:30)` | 不并入 |
-| 晚报 | 20:30 | `remind_at ∈ [20:30, 次日 08:30)` | 不并入 |
-
-- 无时间/过期任务只在早报出现；午/晚报不重复。
-- 任务按 `remind_at` 升序；无时间任务按 `created_at` 升序。
+- `remind_at` 只用于排序与展示：
+  1. 已过期未完成按 `remind_at` 升序；
+  2. 未到期且有时间按 `remind_at` 升序；
+  3. 无 `remind_at` 按 `created_at` 升序。
+- 无时间任务、过期任务、未来任务都可出现在任意开启档位。
+- 同一未完成任务当天可在多个开启档位被提醒；完成、删除或清单关闭后不再出现。
+- 只有当前没有任何未完成任务时才 `skipped`。
 - 摘要最多呈现 5 条；AI 负责压缩，兜底最多列 3 条。
-- 档位关闭：该档窗口内的任务不提醒、不并入下一档。
-- 窗口边界随用户改时间而变；改时间当天已发过的档位不会重发（`_id` 用 key）。
-- **已知边界**：摘要只覆盖发送时已存在的任务；某档发送后新增、且在下一档之前的任务不会补发。理由：这是轻记忆提示，不是逐条闹钟。
+- 档位关闭：该档不发送；任务仍在其他开启档位参与。
+- 改时间重试：
+  - 当天该档位没有任何日志 → 正常 claim；
+  - 已有 `skipped/failed` 且 `slot_time` 与当前设置不同 → 重置为新的 `pending` 并重新处理；
+  - 已有 `pending` 或同 `slot_time` 的 `skipped/failed` → 不重复处理；
+  - 已有 `sent` → 当天同档不再发送，改时间也不重发。
+- 旧“按下一档窗口筛选任务”的函数已从当前代码移除；新行为由 `check-f7.js` 与 `check-business-uid.js` 覆盖。
 
 ---
 
@@ -459,16 +465,17 @@ for each user:
 |---|---|
 | 用户拒绝订阅 | 不重试、不反复弹；「我的」页可再开 |
 | 配额耗尽 | `send` 失败 → 记 `failed`，静默 |
-| 空窗口 | 记 `skipped`，不发 |
-| 档位关闭 | 不发送、不写日志；该档任务不并入下一档 |
+| 当前无任何未完成任务 | 记 `skipped`，不发 |
+| 档位关闭 | 该档不发送、不写日志；任务仍在其他开启档位参与 |
 | 三档全关且总开关开 | 保存时拦截，至少开启一档 |
 | 时间不递增 | 保存时拦截，toast 提示 |
-| 定时器晚到 ≤5 分钟 | 正常发送，窗口按原 slot 算 |
-| 同一档重复 tick | `reminder_logs._id` 冲突 → 跳过 |
+| 定时器晚到 ≤5 分钟 | 正常发送；任务范围仍为当前全部未完成任务 |
+| 同一档同一时间重复 tick | 已有 `pending` 或同 `slot_time` 的日志 → 跳过 |
+| 改时间后当天已 skipped/failed | `slot_time` 变化时允许重置 pending 并重试 |
+| 当天已 sent 后改时间 | 不重复发送 |
 | 发送后任务被完成/删除 | 不撤回消息；下次摘要不再包含 |
 | AI 超时/返回空 | 规则兜底，仍发送 |
 | 设置读取失败 | 首页不展示提示卡；「我的」页用默认值并 toast |
-| 跨天晚报 | 次日 08:30 前的任务归入当晚晚报 |
 | 时区 | 固定 UTC+8；不随设备时区变化 |
 
 ---
@@ -519,19 +526,19 @@ for each user:
 
 **文件**：
 
-- 改 `cloudfunctions/remind/index.js`（Timer 分支、发送、日志）
-- 新增 `cloudfunctions/remind/logic.js`（窗口筛选、排序、兜底、幂等键、date4）
+- `cloudfunctions/remind/index.js`（入口薄封装）与 `runtime.js`（Timer、发送、日志）
+- `cloudfunctions/remind/logic.js`（全部未完成待办选择、排序、兜底、幂等键、date4）
 - 新增 `cloudfunctions/remind/prompt.js`（AI 摘要 prompt）
-- 扩展 `scripts/check-f7.js`
+- 扩展 `scripts/check-f7.js`、`scripts/check-business-uid.js`
 - `config.json` 加 timer trigger（控制台上传触发器）
 
 **验收**：
 
 1. 三档到点收到摘要；关闭的档位不发。
-2. 早报包含无时间/过期任务，午/晚报不重复。
-3. 空档不发，`reminder_logs` 记 `skipped`。
+2. 每次提醒包含当前全部未完成任务（过期、未来、无时间均包含），不再按下一档窗口筛选。
+3. 当前无未完成任务时不发，`reminder_logs` 记 `skipped`。
 4. AI 失败时收到规则兜底文案。
-5. 配额不足静默；同一档当天只发一次。
+5. 配额不足静默；同一档当天成功发送后不重复发送；skipped/failed 后改时间允许重试。
 6. 点消息进入全部待办。
 
 ---
@@ -566,8 +573,8 @@ DB 调用/月       ≈ 8,640 × ceil(U/100) + 270 × U
 
 如果大量用户都保留默认 08:30，早报会在**同一个 tick** 集中处理所有早间用户：
 
-- 1,000 个早间用户 → 一个 tick 内 1,000 次 AI + 发送；串行会超过云函数超时。
-- 处理方式：用户间限制并发（如 10–20 个一批），并给函数留足超时；U 超过约 500–1,000 时，按档位拆函数或走队列。
+- 1,000 个早间用户 → 一个 tick 内 1,000 次 AI + 发送，无法靠固定 3 秒免费云函数完成。
+- 当前个人规模使用并发 10；若实际启用用户增长到单次 3 秒无法处理，必须另行确认队列/分片方案，不能把调高函数超时当作方案。
 - 再往上加 `next_run_at` 字段，每次只查“下次发送 <= 现在”的用户，避免每 5 分钟扫全表。
 
 **F7 的预期规模是个人工具（U < 100），串行或小并发足够；上表用于以后放量时判断。**
@@ -580,7 +587,7 @@ DB 调用/月       ≈ 8,640 × ceil(U/100) + 270 × U
 | `date4` 接受的日期格式 | 切片 1A 测试发送 |
 | 一次性订阅配额消耗速度（3 条/天） | 切片 1A 记录；不足则接受静默跳过 |
 | 云函数定时器时区/延迟 | 切片 2 真机观察 |
-| DeepSeek 在云函数内的超时 | 5 秒超时 + 兜底 |
+| DeepSeek 在云函数内的超时 | AI 请求上限 3 秒；云函数总超时固定 3 秒，触及时可能由平台终止 |
 | 100 条 pending 上限 | 个人量级可接受，文档记录 |
 | 「我的」页资料卡当前无真实用户资料 | 当前用占位头像 + `Jott 用户`；后续由用户与资料主功能替换 |
 

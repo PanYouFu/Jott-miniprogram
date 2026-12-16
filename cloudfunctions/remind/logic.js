@@ -26,24 +26,6 @@ function slotIndex(slotKey) {
   return SLOT_ORDER.indexOf(slotKey);
 }
 
-/** 把 UTC+8 的日期 + HH:mm 表示成“墙上时间”的 UTC 毫秒数 */
-function buildSlotWall(dateStr, hhmm) {
-  const dateParts = String(dateStr || '').split('-').map(Number);
-  const minutes = parseHHmm(hhmm);
-  if (dateParts.length !== 3 || dateParts.some((n) => !Number.isFinite(n)) || minutes == null) {
-    return null;
-  }
-  const [y, m, d] = dateParts;
-  return Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
-}
-
-/** 任务 remind_at 转成 UTC+8 墙上时间毫秒；无时间返回 null */
-function taskWall(task) {
-  if (!task || !task.remind_at) return null;
-  const ms = new Date(task.remind_at).getTime();
-  return isNaN(ms) ? null : ms + UTC8_MS;
-}
-
 /** 当前时间是否在某个档位的 5 分钟窗口内（跨午夜安全） */
 function shouldSendSlot(times, slotKey, nowMinutes) {
   const idx = slotIndex(slotKey);
@@ -73,58 +55,17 @@ function resolveSlotDate(dateStr, slotTime, nowMinutes) {
 }
 
 /**
- * 取某档窗口内要提醒的任务。
- * - 早报：过期 + [start,end) + 无时间
- * - 午/晚报：只取 [start,end) 内有时间的
- * - 晚报 end 跨到次日
+ * 新口径：每次档位提醒当前全部未完成待办。
+ * remind_at 只用于排序与展示：有时间按时间升序（过期自然在前），无时间排最后。
  */
-function pickWindowTasks(tasks, times, slotKey, dateStr) {
-  const idx = slotIndex(slotKey);
-  if (idx < 0 || !Array.isArray(times) || times.length !== SLOT_ORDER.length) {
-    return [];
-  }
-
-  const start = times[idx] && times[idx].time;
-  const end = times[(idx + 1) % SLOT_ORDER.length] && times[(idx + 1) % SLOT_ORDER.length].time;
-  const startWall = buildSlotWall(dateStr, start);
-  let endWall = buildSlotWall(dateStr, end);
-  if (startWall == null || endWall == null) return [];
-
-  // 晚报跨天；时间非递增时也按次日兜底
-  if (idx === SLOT_ORDER.length - 1 || endWall <= startWall) {
-    endWall += DAY_MS;
-  }
-
-  const timed = [];
-  const noTime = [];
-
-  (tasks || []).forEach((task) => {
-    const wall = taskWall(task);
-    if (wall == null) {
-      if (slotKey === 'morning') noTime.push(task);
-      return;
-    }
-
-    if (slotKey === 'morning' && wall < startWall) {
-      timed.push(task); // 过期未完成，早报兜一次
-      return;
-    }
-
-    if (wall >= startWall && wall < endWall) {
-      timed.push(task);
-    }
-  });
-
-  const picked = slotKey === 'morning' ? timed.concat(noTime) : timed;
-
-  picked.sort((a, b) => {
-    const ta = a.remind_at ? new Date(a.remind_at).getTime() : Infinity;
-    const tb = b.remind_at ? new Date(b.remind_at).getTime() : Infinity;
+function selectReminderTasks(tasks) {
+  return (Array.isArray(tasks) ? tasks : []).slice().sort((a, b) => {
+    const ta = a && a.remind_at ? new Date(a.remind_at).getTime() : Infinity;
+    const tb = b && b.remind_at ? new Date(b.remind_at).getTime() : Infinity;
     if (ta !== tb) return ta - tb;
-    return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+    return new Date((a && a.created_at) || 0).getTime()
+      - new Date((b && b.created_at) || 0).getTime();
   });
-
-  return picked;
 }
 
 /** 任务时间显示：10点 / 14:30 */
@@ -196,18 +137,17 @@ function formatDate4(dateStr, hhmm) {
   return `${y}年${m}月${d}日 ${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-function logId(dateStr, slotKey, openid) {
-  return `${dateStr}_${slotKey}_${openid}`;
+function logId(dateStr, slotKey, uid) {
+  return `${dateStr}_${slotKey}_${uid}`;
 }
 
 module.exports = {
   SLOT_ORDER,
   SLOT_LABEL,
   parseHHmm,
-  buildSlotWall,
   shouldSendSlot,
   resolveSlotDate,
-  pickWindowTasks,
+  selectReminderTasks,
   formatTaskClock,
   truncateSummary,
   ruleSummary,

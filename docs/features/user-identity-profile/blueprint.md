@@ -1,6 +1,6 @@
 # user-identity-profile — 全栈实现蓝图（F3）
 
-> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit` 已实现并验证；`business-uid-cutover` F1–F3 已确认并准备实现
+> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit`、`business-uid-cutover` 已实现并验证；其余切片按顺序推进
 > 输入：[brief.md](brief.md)、[contract.md](contract.md)、[backend-design.md](backend-design.md)、[frontend-design.md](frontend-design.md)、[实施计划](implementation-plan.md)
 
 ## 文件、模块与责任人
@@ -88,10 +88,10 @@ identity-auth-foundation
 
 | Slice | 依赖 | 当前状态 | 交付边界 |
 |---|---|---|---|
-| `identity-auth-foundation` | 无 | contract=verified；backend/frontend=in_progress；verify/release=pending | 本切片：共享鉴权、`ensureUser`、启动预取、规则声明与门禁 |
+| `identity-auth-foundation` | 无 | contract/backend/frontend/verify=verified；release=pending | 本切片：共享鉴权、`ensureUser`、启动预取、规则声明与门禁 |
 | `profile-edit` | identity | contract/backend/frontend/verify verified；release pending | 最小昵称/头像 API、`PRIVATE` 本人目录、资料 UI；无新增 OpenAPI 权限 |
 | `phone-binding` | identity、profile-edit | 全 pending | 微信手机号换取、加密/哈希、唯一性、冲突入口 |
-| `business-uid-cutover` | identity | contract verified；backend/frontend/verify/release pending | 保留开发/体验数据并回填 uid、taskCrud/remind 统一鉴权、提醒 recipient 解析 |
+| `business-uid-cutover` | identity | contract/backend/frontend/verify=verified；release=pending | 保留开发/体验数据并回填 uid、taskCrud/remind 统一鉴权、提醒 recipient 解析 |
 | `account-merge` | phone-binding、business-uid-cutover | 全 pending | 原账号验证、合并状态机、任务去重与回滚 |
 | `account-deletion` | business-uid-cutover、phone-binding | 全 pending | 注销申请/撤销、7 天清理、去标识化 |
 
@@ -202,6 +202,8 @@ F4 将 `.claude/workflow/manifest.json` 更新为兼容 schema 2：
 - 后续任何数据迁移/注销清理必须使用各自切片的状态机、备份和授权，不在本片实现。
 
 ## F3 审批清单
+
+> 以下为 F3 审批时的历史记录，审批已完成；当前进度以上方切片表与 workflow state 为准。
 
 请重点确认：
 

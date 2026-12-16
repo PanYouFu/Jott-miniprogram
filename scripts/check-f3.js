@@ -529,7 +529,7 @@ async function main() {
     assert.ok(js.includes('this.setData({ scenes, totalPending })'));
 
     const cloud = fs.readFileSync(
-      path.join(ROOT, 'cloudfunctions/taskCrud/index.js'),
+      path.join(ROOT, 'cloudfunctions/taskCrud/runtime.js'),
       'utf8'
     );
     assert.ok(cloud.includes('totalPending: pendingTotalRes.total'));

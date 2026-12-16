@@ -1,6 +1,6 @@
 # business-uid-cutover — 前后端契约（F2 v1）
 
-> 状态：F2 草稿，待用户确认
+> 状态：F2 已确认（2026-12-16）
 > 依赖：`identity-auth-foundation` 的 `uid`、统一鉴权、身份映射与失败响应
 
 ## 兼容目标

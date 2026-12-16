@@ -329,34 +329,31 @@ ok('resolveSlotDate 跨午夜归属前一天', () => {
   assert.strictEqual(logic.resolveSlotDate('2026-11-27', '00:05', 5), '2026-11-27');
 });
 
-ok('pickWindowTasks 早报收过期/窗口内/无时间，午晚不收无时间', () => {
-  const dateStr = '2026-11-26';
-  const task = (id, content, remind) => ({
+ok('selectReminderTasks 取全部未完成待办并按时间/无时间排序', () => {
+  const task = (id, content, remind, created) => ({
     _id: id,
     content,
     remind_at: remind,
-    created_at: '2026-11-25T00:00:00.000Z',
+    created_at: created || '2026-11-25T00:00:00.000Z',
   });
 
   const tasks = [
-    task('overdue', '过期事项', '2026-11-25T23:00:00.000Z'), // 07:00
-    task('m10', '十点会', '2026-11-26T02:00:00.000Z'), // 10:00
-    task('b1330', '十三点半', '2026-11-26T05:30:00.000Z'), // 13:30
-    task('n14', '下午事', '2026-11-26T06:00:00.000Z'), // 14:00
-    task('b2030', '二十点半', '2026-11-26T12:30:00.000Z'), // 20:30
-    task('e21', '晚上事', '2026-11-26T13:00:00.000Z'), // 21:00
-    task('next8', '次日八点', '2026-11-27T00:00:00.000Z'), // 次日 08:00
-    task('none', '无时间事', null),
+    task('future', '未来任务', '2026-12-19T01:30:00.000Z'),
+    task('none-new', '较新无时间', null, '2026-11-26T00:00:00.000Z'),
+    task('morning', '早间任务', '2026-11-26T02:00:00.000Z'),
+    task('overdue', '过期任务', '2026-11-25T23:00:00.000Z'),
+    task('none-old', '较早无时间', null, '2026-11-24T00:00:00.000Z'),
   ];
 
-  const morning = logic.pickWindowTasks(tasks, times(), 'morning', dateStr).map((t) => t._id);
-  assert.deepStrictEqual(morning, ['overdue', 'm10', 'none']);
-
-  const noon = logic.pickWindowTasks(tasks, times(), 'noon', dateStr).map((t) => t._id);
-  assert.deepStrictEqual(noon, ['b1330', 'n14']);
-
-  const evening = logic.pickWindowTasks(tasks, times(), 'evening', dateStr).map((t) => t._id);
-  assert.deepStrictEqual(evening, ['b2030', 'e21', 'next8']);
+  const selected = logic.selectReminderTasks(tasks).map((t) => t._id);
+  assert.deepStrictEqual(selected, [
+    'overdue',
+    'morning',
+    'future',
+    'none-old',
+    'none-new'
+  ]);
+  assert.strictEqual(logic.pickWindowTasks, undefined, '旧窗口筛选应被替换');
 });
 
 ok('ruleSummary 兜底文案符合示例', () => {
@@ -374,7 +371,8 @@ ok('ruleSummary 兜底文案符合示例', () => {
 
 ok('formatDate4 / logId / prompt', () => {
   assert.strictEqual(logic.formatDate4('2026-11-26', '08:30'), '2026年11月26日 08:30');
-  assert.strictEqual(logic.logId('2026-11-26', 'morning', 'o1'), '2026-11-26_morning_o1');
+  const uid = `u${'a'.repeat(31)}`;
+  assert.strictEqual(logic.logId('2026-11-26', 'morning', uid), `2026-11-26_morning_${uid}`);
   assert.ok(logic.parseHHmm('08:30') === 510);
 
   const text = prompt.buildSummaryPrompt(
@@ -489,7 +487,7 @@ async function okAsync(name, fn) {
   }
 
   await okAsync('设置不存在时返回默认值，不误报错', async () => {
-    const loaded = await settings.loadSettings(fakeDb({ data: [] }), 'openid');
+    const loaded = await settings.loadSettings(fakeDb({ data: [] }), `u${'a'.repeat(31)}`);
     assert.strictEqual(loaded.exists, false);
     assert.strictEqual(loaded.enabled, false);
     assert.strictEqual(loaded.times[0].time, '08:30');
@@ -500,7 +498,7 @@ async function okAsync(name, fn) {
     err.errCode = -502005;
     let caught = null;
     try {
-      await settings.loadSettings(fakeDb(err), 'openid');
+      await settings.loadSettings(fakeDb(err), `u${'b'.repeat(31)}`);
     } catch (e) {
       caught = e;
     }

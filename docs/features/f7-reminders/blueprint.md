@@ -1,6 +1,7 @@
 # F7 订阅摘要提醒 — 实现蓝图（P3）
 
-> 日期：2026-11-26 | 状态：P5 验收完成 / done（2026-11-30） | 依赖：`brief.md`（P1）、`design.md`（P2）
+> 日期：2026-11-26 | 状态：初版 P5 已验收（2026-11-30）；**2026-12-16 提醒内容新口径已实现、部署并真机验证** | 依赖：`brief.md`（P1）、`design.md`（P2）
+> 新口径：[reminder-content-revision.md](reminder-content-revision.md)；原窗口筛选实现仅作历史记录
 > Figma：`qCh3fH7wiIz9CV3EXXAISL`，当前节点 `61:643` / `61:641` / `61:642`
 
 ---
@@ -13,7 +14,7 @@
 |---|---|---|
 | **1A** | 「我的」页 + 提醒设置弹窗 + `remind` 设置/授权/测试发送 | 能从我的页开启、改三档、保存、收到测试消息 |
 | **1B** | 首页首次提示卡 + 资料卡统计 | 首次进入出现卡片；开启/以后再说正确 |
-| **2** | 定时器 + 窗口筛选 + AI 摘要 + 日志 | 到点收到摘要；关闭档位不发 |
+| **2** | 定时器 + 全部未完成待办选择 + AI 摘要 + 日志 | 到点收到摘要；关闭档位不发；改时间后的 skipped/failed 可重试 |
 
 共享层（`utils/reminder.js`、`remind/settings.js`）在 1A 一次做完，1B/2 复用。
 
@@ -27,7 +28,7 @@
 |---|---|---|
 | `cloudfunctions/remind/index.js` | 1A / 2 | 入口分发：settings、sendTest、Timer |
 | `cloudfunctions/remind/settings.js` | 1A | 默认值、校验、读写 `reminder_settings` |
-| `cloudfunctions/remind/logic.js` | 2 | 窗口筛选、排序、兜底、幂等键、date4 |
+| `cloudfunctions/remind/logic.js` | 2 | 全部未完成待办选择、排序、兜底、幂等键、date4 |
 | `cloudfunctions/remind/prompt.js` | 2 | AI 摘要 prompt |
 | `cloudfunctions/remind/config.json` | 1A / 2 | 1A 配 openapi；2 加 timer trigger |
 | `cloudfunctions/remind/package.json` | 1A | `wx-server-sdk`；2 加 `node-fetch` |
@@ -391,27 +392,27 @@ const DEFAULTS = [...];
 function defaultTimes() { ... }
 function normalizeTimes(times) { ... }        // 补 key / 回默认 / 排序
 function validatePayload(payload) { ... }     // enabled, times, HH:mm, 严格递增, 至少一档
-async function loadSettings(db, openid) { ... }
-async function saveSettings(db, openid, payload) { ... }
+async function loadSettings(db, uid) { ... }
+async function saveSettings(db, uid, payload) { ... }
 ```
 
 - `loadSettings`：
-  - `db.collection('reminder_settings').doc(openid).get()`；
+  - `db.collection('reminder_settings').doc(uid).get()`；
   - 不存在 → `{ exists:false, enabled:false, times:defaultTimes(), prompted_at:null }`；
   - 存在 → `normalizeTimes` 后返回。
 - `saveSettings`：
   - `validatePayload` 失败返回 `{success:false,error}`；
   - 读旧记录，保留 `created_at`；
-  - `doc(openid).set({ data: { _openid: openid, enabled, times, timezone:'Asia/Shanghai', prompted_at, created_at, updated_at } })`；
+  - `doc(uid).set({ data: { uid, enabled, times, timezone:'Asia/Shanghai', prompted_at, created_at, updated_at } })`；
   - `prompted:true` → `prompted_at = new Date()`；否则保留旧值。
-- `_id = openid`，一人一条。
+- `_id = uid`，一人一条。
 
 ### 6.3 `sendTest`
 
 - `loadSettings`；`enabled !== true` → `{success:false,error:'请先开启提醒'}`。
 - 查最近 pending 任务（limit 20），有任务用规则摘要；无任务用固定 `上午3件：钥匙、手机、耳机`。
 - `date4` = 当前 UTC+8 + 5 分钟，格式化。
-- 发送；写 `reminder_logs`，`slot:'test'`，`_id: test_${Date.now()}_${openid}`。
+- 发送；写 `reminder_logs`，`slot:'test'`，`_id: test_${Date.now()}_${uid}`。
 - 返回 `{success, error_code, error_msg}`；不静默，页面 toast。
 
 ### 6.4 Timer（切片 2）
@@ -426,79 +427,59 @@ async function saveSettings(db, openid, payload) { ... }
 - 每用户：
   - `normalizeTimes` 后按 `morning/noon/evening`；`slot.enabled` 为 false → skip；
   - `slotMin = parseHHmm(slot.time)`；`nowMin` 在 `[slotMin, slotMin+5]`（跨午夜用 `(nowMin - slotMin + 1440) % 1440 <= 5`）；
-  - `claim = add reminder_logs {_id: `${dateStr}_${key}_${openid}`, status:'pending'}`；冲突 → skip；
-  - 查任务：`where({_openid, status:'pending', list_closed_at:null}).limit(100)`；
-  - `pickWindowTasks(tasks, times, key, dateStr)`；
+  - `claimLog` 按 `{date}_{slot}_{uid}` 读取/创建；`pending/sent` 或同 `slot_time` 的 `skipped/failed` → skip；`skipped/failed` 且 `slot_time` 改变 → 重置 pending；
+  - 查任务：`where({ uid, status:'pending', list_closed_at:null }).limit(100)`；
+  - 新口径选择当前全部未完成任务，`remind_at` 仅用于排序；
   - 空 → `update log status:'skipped'`；
   - `summary = await aiSummary(...) || ruleSummary(...)`；
   - `sendSubscribeMessage`；
   - `update log status:'sent'`；失败 `failed` + error。
-- 并发：`mapLimit(settings, 5, handler)`，避免单 tick 超时。
-- 函数超时：控制台设为 60s；U 超过 500–1,000 时再拆队列。
+- 并发：当前实现使用 `mapLimit(..., timerConcurrency=10, ...)`；并发只减少等待，不代表能在 3 秒内处理任意用户量。
+- 函数超时：免费套餐固定 3 秒，不调整；若实际启用用户增长到单次无法完成，必须停下确认队列/分片方案。
 
 ### 6.5 `logic.js`
 
 | 函数 | 说明 |
 |---|---|
 | `parseHHmm(str)` | `08:30` → 510 |
-| `buildSlotWall(dateStr, hhmm)` | 返回代表 UTC+8 墙上时间的 `Date.UTC` 毫秒 |
-| `pickWindowTasks(tasks, times, slotKey, dateStr)` | 见第 7 节 |
+| `shouldSendSlot(times, slotKey, nowMinutes)` | 当前时间是否命中已开启档位的 5 分钟窗口 |
+| `resolveSlotDate(dateStr, slotTime, nowMinutes)` | 跨午夜时把档位归到前一天 |
+| `selectReminderTasks(tasks)` | 当前全部 pending，按 `remind_at` 升序、无时间排最后，再按创建时间排序 |
 | `ruleSummary(tasks, slotKey)` | 兜底文案 |
 | `truncateSummary(text, max=20)` | 按码点截断 + `…` |
-| `logId(dateStr, slotKey, openid)` | 幂等键 |
+| `logId(dateStr, slotKey, uid)` | 幂等键 |
 | `formatDate4(dateStr, hhmm)` | `2026年11月26日 08:30` |
-| `nextSlotWindow(...)` | 计算 start/end（内部用） |
 
 ### 6.6 `prompt.js` / AI
 
 - `buildSummaryPrompt(tasks, slotKey)`。
-- 复用 `DEEPSEEK_API_KEY` / `deepseek-v4-flash`；`node-fetch`；5s 超时。
+- 复用 `DEEPSEEK_API_KEY` / `deepseek-v4-flash`；`node-fetch`；AI 请求上限 3 秒，云函数总超时同为免费套餐固定的 3 秒。
 - 输出清洗：去引号、换行、前后空格；`truncateSummary`。
 - 失败返回 `null`，由 `ruleSummary` 兜底。
 
 ---
 
-## 7. 窗口筛选伪代码
+## 7. 提醒任务选择与幂等（新口径，已实现、部署并真机验证）
+
+旧实现的 `pickWindowTasks` 已移除。当前每次取全部未完成任务；`remind_at` 只用于排序与展示。
 
 ```js
-function pickWindowTasks(tasks, times, slotKey, dateStr) {
-  const idx = { morning:0, noon:1, evening:2 }[slotKey];
-  const start = times[idx].time;
-  const end = idx < 2 ? times[idx + 1].time : times[0].time;
-  const startWall = buildSlotWall(dateStr, start);
-  const endWall = idx < 2
-    ? buildSlotWall(dateStr, end)
-    : buildSlotWall(dateStr, end) + 24 * 3600 * 1000; // 次日
-
-  const timed = [];
-  const noTime = [];
-  for (const t of tasks) {
-    if (!t.remind_at) { noTime.push(t); continue; }
-    const wall = new Date(t.remind_at).getTime() + 8 * 3600 * 1000;
-    if (slotKey === 'morning') {
-      if (wall < startWall) { timed.push(t); continue; } // 过期
-    }
-    if (wall >= startWall && wall < endWall) timed.push(t);
-  }
-
-  const picked = slotKey === 'morning'
-    ? [...timed, ...noTime]
-    : timed;
-
-  picked.sort((a, b) => {
-    const ta = a.remind_at ? new Date(a.remind_at).getTime() : Infinity;
-    const tb = b.remind_at ? new Date(b.remind_at).getTime() : Infinity;
+function selectReminderTasks(tasks) {
+  return tasks.slice().sort((a, b) => {
+    const ta = a && a.remind_at ? new Date(a.remind_at).getTime() : Infinity;
+    const tb = b && b.remind_at ? new Date(b.remind_at).getTime() : Infinity;
     if (ta !== tb) return ta - tb;
-    return new Date(a.created_at) - new Date(b.created_at);
+    return new Date((a && a.created_at) || 0).getTime()
+      - new Date((b && b.created_at) || 0).getTime();
   });
-  return picked;
 }
 ```
 
-- 早报：过期 + 窗口内有时间 + 无时间。
-- 午/晚报：只窗口内有时间。
-- 档位关闭：调用方直接 skip，不进入本函数。
-- 改时间：窗口按 `times` 实时计算；日志 `_id` 用 key，不因改时间重发。
+- 任意开启档位都使用同一份当前未完成任务，不再分早/午/晚窗口。
+- 档位关闭：该档不处理；任务仍在其他开启档位参与。
+- 改时间：当天档位已有 `sent` 不重发；已有 `skipped/failed` 且 `slot_time` 改变时允许重置为 `pending` 重试；同时间不重复。
+- AI/规则摘要最多呈现 5 条/3 条及 20 字截断规则保持不变。
+- 旧窗口实现已不在当前代码；本地回归覆盖全部 pending、改时间重试、失败后重试、`sent` 不重发与同时间不重复。
 
 ---
 
@@ -549,14 +530,14 @@ function pickWindowTasks(tasks, times, slotKey, dateStr) {
 
 ```js
 case 'getProfileStats':
-  return await getProfileStats(openid, db);
+  return await getProfileStats(uid, db);
 ```
 
 ```js
-async function getProfileStats(openid, db) {
-  const total = await db.collection('tasks').where({ _openid: openid }).count();
+async function getProfileStats(uid, db) {
+  const total = await db.collection('tasks').where({ uid }).count();
   const first = await db.collection('tasks')
-    .where({ _openid: openid })
+    .where({ uid })
     .orderBy('created_at', 'asc')
     .limit(1)
     .get();
@@ -592,11 +573,12 @@ async function getProfileStats(openid, db) {
 
 ### 2
 
-- `pickWindowTasks`：早报收过期/无时间；午/晚报不收；窗口边界 `[start,end)`；晚报跨天。
+- `selectReminderTasks`：全部 pending 入候选；过期、未到期、无时间排序正确；不再按档位窗口过滤。
 - `truncateSummary`：20 码点、含 emoji/中文。
 - `ruleSummary`：有时间/无时间/超长。
 - `formatDate4`：`2026年11月26日 08:30`。
-- `logId`：稳定、含 date/slot/openid。
+- `logId`：稳定、含 date/slot/uid。
+- `claimLog`：sent 不重发；skipped/failed 且 slot_time 改变可重置重试；同时间不重复。
 - 关闭档位：handler 不调用发送（可抽 `shouldSend` 纯函数测试）。
 
 `manifest.json`：
@@ -621,14 +603,14 @@ async function getProfileStats(openid, db) {
    }
    ```
    切片 1A 可先只放 `permissions`；切片 2 再加 `triggers` 并**在控制台上传触发器**。
-4. 控制台把 `remind` 超时调到 60s。
-5. `MINIPROGRAM_STATE` 开发期 `'developer'`；上线前改 `'formal'`。
+4. 免费套餐云函数超时固定 3 秒，不改；`runtime.js` 内 AI 请求上限同为 3 秒。
+5. `runtime.js` 的 `miniprogramState` 默认 `'developer'`；上线前改为 `'formal'`。
 6. 模板 ID 常量在 `utils/reminder.js` 与 `remind/settings.js` 各一份；上线前核对。
 7. 真机测试需要「开发版」小程序；测试消息的 `page` 指向 `pages/all-tasks/index`。
 
 ### 上线前必查
 
-- [ ] `remind/index.js` 的 `MINIPROGRAM_STATE` 从 `'developer'` 改为 `'formal'`
+- [ ] `remind/runtime.js` 的 `miniprogramState` 从 `'developer'` 改为 `'formal'`
 - [ ] 云开发控制台确认 `remind` 的定时触发器已上传/启用（`0 */5 * * * * *`）
 - [ ] 模板 ID、`thing2` / `date4` 字段、`page` 再核对一次
 
@@ -658,11 +640,11 @@ async function getProfileStats(openid, db) {
 ### 2
 
 1. 三档到点收到摘要；关闭的档位不发。
-2. 早报含无时间/过期；午/晚报不重复。
-3. 空档 `skipped`；同档当天只发一次。
+2. 每次提醒包含当前全部未完成任务（过期、未来、无时间均包含）。
+3. 当前无未完成任务时 `skipped`；同一档当天 sent 后不重复。
 4. AI 失败收到规则兜底；≤20 字。
 5. 配额不足静默；点击消息进全部待办。
-6. 改时间后窗口随新时间；当天已发档不重发。
+6. 改时间后，当天已 skipped/failed 的档位可重试；当天已 sent 的档位不重发。
 
 ---
 
@@ -672,9 +654,9 @@ async function getProfileStats(openid, db) {
 |---|---|
 | 一次性订阅配额不足 | 发送失败记 `failed`，静默；不反复弹授权 |
 | `date4` 格式不被模板接受 | 切片 1A 测试发送时立即调整 |
-| AI 超时 | 5s 超时 + 规则兜底 |
+| AI 超时 | AI 请求上限 3s；云函数总超时同为固定 3s，触及时可能由平台直接终止 |
 | 定时器未上传 | 部署清单明确「控制台上传触发器」 |
-| 默认时间集中导致 tick 超时 | 并发 10；U > 500–1,000 再拆队列 |
+| 默认时间集中导致 tick 超过 3 秒 | 当前并发 10 只适用于个人规模；实际增长后另行确认队列/分片，不能靠调高超时 |
 | 「我的」页新增视觉与旧设计规范冲突 | 分隔线用极淡 1rpx；走查可改留白 |
 | 测试入口误上线 | `showTest` 按 `envVersion !== 'release'` 或上线前移除 |
 

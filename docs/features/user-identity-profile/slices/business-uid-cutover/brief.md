@@ -1,6 +1,6 @@
 # business-uid-cutover — 业务数据归属切换到 uid 需求简报（F1）
 
-> 日期：2026-12-15 | 所属 feature：`user-identity-profile` | 状态：F1 草稿，待用户确认
+> 日期：2026-12-15 | 所属 feature：`user-identity-profile` | 状态：F1 已确认（2026-12-15）
 
 ## Context check
 
@@ -25,7 +25,7 @@
   - 当前工作树有未提交的 `profile-edit` 改动；进入实现前需要先处理基线，避免两个切片混在同一个 diff。
 - **Conflicting or stale documents**
   - PRD 仍写着“不为当前开发/体验数据设计完整的 `_openid → uid` 历史迁移工具”；与用户当前确认的“保留并映射到 `uid`”冲突。本切片确认后同步修订 PRD。
-  - 实施计划切片 4 仍把旧数据策略标为待确认；本简报记录已确认选择，后续进入 F2/F3 时更新。
+  - 实施计划切片 4 的旧数据策略已同步为“保留并映射到 `uid`”，与用户确认一致。
 - **Unresolved facts**
   - `reminder_settings` 从 `_id=openid` 改为按 `uid` 管理时，旧文档保留/停用/迁移的具体顺序与备份方式在 F2/F3 设计，不在 F1 直接实现。
   - 当前是否需要新增数据库索引，等 F2 根据真实查询模式和云数据库现状确认；不默认新增。
