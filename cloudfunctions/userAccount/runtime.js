@@ -1,6 +1,7 @@
 'use strict';
 
 const { createAuthenticator, toPublicUser } = require('./vendor/cloud-auth');
+const { createProfileUpdater, profileFailure } = require('./profile');
 
 const ENSURE_USER_ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
 
@@ -19,14 +20,24 @@ function createUserAccount(options) {
     createUid: config.createUid,
     logger: config.logger
   });
+  const profileUpdater = createProfileUpdater({
+    db,
+    now: config.now,
+    logger: config.logger,
+    deleteFile: config.deleteFile
+      || (typeof cloud.deleteFile === 'function' ? cloud.deleteFile.bind(cloud) : undefined)
+  });
+
+  function getTrustedContext() {
+    try {
+      return cloud.getWXContext();
+    } catch (error) {
+      return null;
+    }
+  }
 
   async function ensureUser() {
-    let trustedContext;
-    try {
-      trustedContext = cloud.getWXContext();
-    } catch (error) {
-      trustedContext = null;
-    }
+    const trustedContext = getTrustedContext();
 
     return authenticator.withAuthenticatedUser({
       trustedContext,
@@ -35,6 +46,28 @@ function createUserAccount(options) {
         success: true,
         user: toPublicUser(user)
       })
+    });
+  }
+
+  async function updateProfile(event) {
+    const trustedContext = getTrustedContext();
+    return authenticator.withAuthenticatedUser({
+      trustedContext,
+      handler: async (authContext) => {
+        try {
+          const result = await profileUpdater.update({
+            ...authContext,
+            envId: trustedContext && trustedContext.ENV
+          }, event);
+          if (!result.success) return result;
+          return {
+            success: true,
+            user: toPublicUser(result.user)
+          };
+        } catch (error) {
+          return profileFailure('PROFILE_UPDATE_FAILED');
+        }
+      }
     });
   }
 
@@ -49,20 +82,24 @@ function createUserAccount(options) {
       };
     }
 
-    if (input.action !== 'ensureUser') {
-      return {
-        success: false,
-        code: 'INVALID_ACTION',
-        error: `未知的 action: ${input.action}`,
-        retryable: false
-      };
+    switch (input.action) {
+      case 'ensureUser':
+        return ensureUser();
+      case 'updateProfile':
+        return updateProfile(input);
+      default:
+        return {
+          success: false,
+          code: 'INVALID_ACTION',
+          error: `未知的 action: ${input.action}`,
+          retryable: false
+        };
     }
-
-    return ensureUser();
   }
 
   return {
     ensureUser,
+    updateProfile,
     main
   };
 }

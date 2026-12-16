@@ -1,0 +1,71 @@
+<view wx:if="{{visible}}" class="sheet-root">
+  <view class="sheet-backdrop" bindtap="onBackdrop"></view>
+
+  <view class="sheet" catchtap="onStop">
+    <view class="handle"></view>
+
+    <view class="sheet-header">
+      <text class="sheet-title">编辑资料</text>
+      <view class="sheet-close" bindtap="onClose">
+        <jott-icon name="x" size="40" color="#504539" />
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="sheet-body">
+      <view wx:if="{{editingDisabled}}" class="disabled-note">
+        账号正在注销处理中，暂不能修改资料
+      </view>
+
+      <view class="avatar-field">
+        <button
+          class="avatar-picker"
+          open-type="chooseAvatar"
+          bindchooseavatar="onChooseAvatar"
+          disabled="{{saving || editingDisabled}}"
+          aria-label="更换头像"
+        >
+          <image
+            wx:if="{{avatarPreview}}"
+            class="avatar-image"
+            src="{{avatarPreview}}"
+            mode="aspectFill"
+            binderror="onAvatarError"
+          />
+          <view wx:else class="avatar-fallback">{{initial}}</view>
+          <view class="avatar-edit">
+            <jott-icon name="pencil" size="26" color="#ffffff" />
+          </view>
+        </button>
+        <text class="avatar-hint">点击更换头像</text>
+      </view>
+
+      <view class="field">
+        <text class="field-label">昵称</text>
+        <view class="input-wrap {{errorText ? 'has-error' : ''}}">
+          <input
+            class="nickname-input"
+            type="nickname"
+            value="{{draftNickname}}"
+            maxlength="-1"
+            placeholder="输入昵称"
+            placeholder-class="input-placeholder"
+            disabled="{{saving || editingDisabled}}"
+            bindinput="onNicknameInput"
+            adjust-position
+            aria-label="昵称"
+          />
+        </view>
+        <text wx:if="{{errorText}}" class="error-text">{{errorText}}</text>
+      </view>
+    </scroll-view>
+
+    <view class="sheet-footer">
+      <button
+        class="save-btn"
+        loading="{{saving}}"
+        disabled="{{saving || editingDisabled || !hasChanges}}"
+        bindtap="onSave"
+      >保存</button>
+    </view>
+  </view>
+</view>

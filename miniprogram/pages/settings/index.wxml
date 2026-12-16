@@ -17,11 +17,27 @@
     class="content"
     style="height: calc(100vh - {{statusBarHeight + navHeight}}px);"
   >
-    <view class="profile-card">
-      <view class="avatar">{{profile.initial}}</view>
+    <view
+      class="profile-card"
+      bindtap="onTapProfile"
+      hover-class="profile-card-pressed"
+      aria-role="button"
+      aria-label="编辑个人资料"
+    >
+      <image
+        wx:if="{{profile.avatarCloudPath}}"
+        class="avatar avatar-image"
+        src="{{profile.avatarCloudPath}}"
+        mode="aspectFill"
+        binderror="onProfileAvatarError"
+      />
+      <view wx:else class="avatar">{{profile.initial}}</view>
       <view class="profile-copy">
         <text class="profile-name">{{profile.name}}</text>
         <text class="profile-stats">{{profile.line}}</text>
+      </view>
+      <view class="profile-edit-cue">
+        <jott-icon name="pencil" size="30" color="#827568" />
       </view>
     </view>
 
@@ -101,7 +117,6 @@
       </view>
     </view>
 
-    <view class="logout" bindtap="onLogout" hover-class="row-pressed">退出登录</view>
   </scroll-view>
 
   <reminder-sheet
@@ -112,5 +127,16 @@
     bind:close="onSheetClose"
     bind:save="onSheetSave"
     bind:test="onSheetTest"
+  />
+
+  <profile-edit-sheet
+    visible="{{profileSheetVisible}}"
+    user="{{editingUser}}"
+    saving="{{profileSaving}}"
+    error-message="{{profileError}}"
+    avatar-reset-token="{{profileAvatarResetToken}}"
+    bind:close="onProfileSheetClose"
+    bind:save="onProfileSheetSave"
+    bind:clearerror="onProfileErrorClear"
   />
 </view>

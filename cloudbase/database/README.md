@@ -32,3 +32,14 @@
 1. 在控制台确认集合规则显示为“所有用户不可读写”。
 2. 用普通小程序端数据库调用分别尝试读取和写入服务器集合，两项都必须被拒绝。
 3. 用云函数侧调用 `ensureUser` 验证管理权限可正常读写，并核对只创建一条用户和一条身份。
+
+## 当前环境执行记录
+
+2026-12-15 已在授权环境完成：
+
+- 确认 `users` 已存在，并创建 `user_identities`、`auth_challenges`、`account_deletion_requests`。
+- `users`、`user_identities`、`auth_challenges`、`account_deletion_requests` 均为自定义规则 `read: false / write: false`，并已回读确认。
+- 为 `user_identities.uid` 创建普通升序索引 `uid_1`。
+- 未修改 `tasks`、`behavior_logs`、`reminder_settings`、`reminder_logs` 的既有数据。
+
+第 2 项客户端拒绝读写与第 3 项真实会话下的 `ensureUser` 幂等，仍需按上节在微信开发者工具中完成运行态验收。

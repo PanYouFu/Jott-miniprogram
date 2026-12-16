@@ -17,8 +17,8 @@
   "commands": {
     "typecheck": "find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check",
     "lint": "",
-    "unit": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-f3.js && node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js && node scripts/check-f7.js && node scripts/check-f8.js && node scripts/check-time.js",
-    "contract": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check",
+    "unit": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-user-profile.js && node scripts/check-user-profile-ui.js && node scripts/sync-user-profile-rules.js --check && node scripts/check-f3.js && node scripts/check-f4.js && node scripts/check-f5.js && node scripts/check-f6.js && node scripts/check-f7.js && node scripts/check-f8.js && node scripts/check-time.js",
+    "contract": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-user-profile.js && node scripts/sync-user-profile-rules.js --check",
     "test": "",
     "build": "",
     "dev": ""
@@ -42,5 +42,5 @@
       "contract"
     ]
   },
-  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=check-user-auth + cloud-auth 副本一致性 + check-f3 + check-f4 + check-f5 + check-f6 + check-f7 + check-f8 + check-time;contract=check-user-auth + sync check。p4/p5 保留给历史 frontend features;f4/f5 供 fullstack strict gate 使用。未部署环境不配置 f6，发布需另行授权并补充真实 smoke 命令。"
+  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=check-user-auth + cloud-auth 同步 + check-user-profile + check-user-profile-ui + user-profile 规则同步 + check-f3..f8 + check-time;contract=check-user-auth + cloud-auth 同步 + check-user-profile + user-profile 规则同步。p4/p5 保留给历史 frontend features;f4/f5 供 fullstack strict gate 使用。未部署环境不配置 f6，发布需另行授权并补充真实 smoke 命令。"
 }

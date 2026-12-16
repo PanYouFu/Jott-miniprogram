@@ -1,8 +1,8 @@
 /**
  * Jott — 「我的」页（F7 1A）
  *
- * 按 Figma 实现整页 UI；只有「提醒设置」有真实逻辑，
- * 其余行只做视觉/toast。资料卡用占位头像 + 真实任务统计。
+ * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置和历史记录
+ * 已有真实逻辑，其余行只做视觉/toast。
  */
 const {
   TEMPLATE_ID,
@@ -13,6 +13,15 @@ const {
   cacheSettings,
   readCachedSettings,
 } = require('../../utils/reminder');
+const { ensureUser } = require('../../utils/user-account');
+const {
+  DISCARD_AVATAR_CODES,
+  buildProfileView,
+  createProfileEditor,
+  profileErrorText,
+} = require('../../utils/profile-edit');
+
+const profileEditor = createProfileEditor();
 
 Page({
   data: {
@@ -22,10 +31,22 @@ Page({
     loading: true,
     settings: defaultSettings(),
     timesSummary: '',
-    profile: { name: 'Jott 用户', line: '刚刚开始', initial: 'J' },
+    profile: {
+      uid: '',
+      avatarCloudPath: '',
+      name: 'Jott 用户',
+      line: '刚刚开始',
+      initial: 'J',
+      status: 'active',
+    },
     sheetVisible: false,
     saving: false,
     showTest: true,
+    profileSheetVisible: false,
+    profileSaving: false,
+    editingUser: null,
+    profileError: '',
+    profileAvatarResetToken: 0,
   },
 
   onLoad() {
@@ -61,7 +82,17 @@ Page({
 
   onShow() {
     this.loadSettings();
-    this.loadProfile();
+    this.refreshCurrentUser();
+    this.loadProfileStats();
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    this._userLoadToken = (this._userLoadToken || 0) + 1;
+    this._profileStatsToken = (this._profileStatsToken || 0) + 1;
+    const pending = this._pendingAvatarUpload;
+    this._pendingAvatarUpload = null;
+    if (pending) profileEditor.discardPending(pending);
   },
 
   _applySettings(settings, cache = true) {
@@ -101,24 +132,164 @@ Page({
     });
   },
 
-  loadProfile() {
-    wx.cloud.callFunction({
+  _applyUser(user, line) {
+    const view = buildProfileView(user, line || this.data.profile.line);
+    this.setData({ profile: view });
+    return view;
+  },
+
+  refreshCurrentUser() {
+    const app = getApp();
+    const cached = app && app.globalData && app.globalData.currentUser;
+    if (cached) this._applyUser(cached, this.data.profile.line);
+
+    const token = (this._userLoadToken || 0) + 1;
+    this._userLoadToken = token;
+    return ensureUser().then((result) => {
+      if (this._unloaded || token !== this._userLoadToken) return result;
+      if (result && result.success && result.user) {
+        app.globalData.currentUser = result.user;
+        this._applyUser(result.user, this.data.profile.line);
+      } else if (!cached) {
+        this._applyUser(null, this.data.profile.line);
+      }
+      return result;
+    });
+  },
+
+  loadProfileStats() {
+    const token = (this._profileStatsToken || 0) + 1;
+    this._profileStatsToken = token;
+    return wx.cloud.callFunction({
       name: 'taskCrud',
       data: { action: 'getProfileStats' },
     }).then((res) => {
+      if (this._unloaded || token !== this._profileStatsToken) return;
       const result = res && res.result;
       if (!result || !result.success) return;
       const formatted = formatProfileDays(result.totalCount, result.firstCreatedAt);
-      this.setData({
-        profile: {
-          name: 'Jott 用户',
-          line: formatted.line,
-          initial: 'J',
-        },
+      const profile = Object.assign({}, this.data.profile, {
+        line: formatted.line,
       });
+      this.setData({ profile });
     }).catch((err) => {
-      console.error('[settings] loadProfile 失败', err);
+      console.error('[settings] loadProfileStats 失败', err);
     });
+  },
+
+  loadProfile() {
+    return this.loadProfileStats();
+  },
+
+  onTapProfile() {
+    if (this.data.profileSaving) return Promise.resolve(null);
+    const app = getApp();
+    const cached = app && app.globalData && app.globalData.currentUser;
+    if (cached && cached.uid) {
+      this._openProfileEditor(cached);
+      return Promise.resolve({ success: true, user: cached });
+    }
+
+    return ensureUser().then((result) => {
+      if (result && result.success && result.user) {
+        app.globalData.currentUser = result.user;
+        this._applyUser(result.user, this.data.profile.line);
+        this._openProfileEditor(result.user);
+      } else {
+        wx.showToast({
+          title: (result && result.error) || profileErrorText('AUTH_UNAVAILABLE'),
+          icon: 'none',
+        });
+      }
+      return result;
+    });
+  },
+
+  _openProfileEditor(user) {
+    if (!user || !user.uid) return false;
+    if (user.status === 'disabled') {
+      wx.showToast({ title: profileErrorText('AUTH_ACCOUNT_DISABLED'), icon: 'none' });
+      return false;
+    }
+    this.setData({
+      editingUser: user,
+      profileSheetVisible: true,
+    });
+    return true;
+  },
+
+  onProfileSheetClose() {
+    if (this.data.profileSaving) return;
+    const pending = this._pendingAvatarUpload;
+    this._pendingAvatarUpload = null;
+    if (pending) profileEditor.discardPending(pending);
+    this.setData({
+      profileSheetVisible: false,
+      editingUser: null,
+      profileError: '',
+    });
+  },
+
+  onProfileErrorClear() {
+    if (this.data.profileError) this.setData({ profileError: '' });
+  },
+
+  async onProfileSheetSave(e) {
+    if (this.data.profileSaving) {
+      return { success: false, code: 'PROFILE_SAVING' };
+    }
+    const app = getApp();
+    const currentUser = this.data.editingUser
+      || (app && app.globalData && app.globalData.currentUser);
+    if (!currentUser || !currentUser.uid) {
+      return { success: false, code: 'AUTH_UNAVAILABLE' };
+    }
+
+    const detail = e && e.detail ? e.detail : {};
+    this.setData({ profileSaving: true, profileError: '' });
+    const result = await profileEditor.save({
+      currentUser,
+      nickname: detail.nickname,
+      avatarTempPath: detail.avatarTempPath || '',
+      pendingUpload: this._pendingAvatarUpload || null,
+    });
+
+    if (this._unloaded) return result;
+
+    if (result.success) {
+      this._pendingAvatarUpload = null;
+      app.globalData.currentUser = result.user;
+      this._applyUser(result.user, this.data.profile.line);
+      this.setData({
+        profileSaving: false,
+        profileSheetVisible: false,
+        editingUser: null,
+        profileError: '',
+      });
+      wx.showToast({ title: '资料已保存', icon: 'success' });
+    } else {
+      this._pendingAvatarUpload = result.pendingUpload || null;
+      const patch = {
+        profileSaving: false,
+        profileError: result.error || profileErrorText(result.code),
+      };
+      if (DISCARD_AVATAR_CODES.has(result.code)) {
+        patch.profileAvatarResetToken = (this.data.profileAvatarResetToken || 0) + 1;
+      }
+      this.setData(patch);
+      wx.showToast({
+        title: patch.profileError,
+        icon: 'none',
+      });
+    }
+    return result;
+  },
+
+  onProfileAvatarError() {
+    const profile = Object.assign({}, this.data.profile, {
+      avatarCloudPath: '',
+    });
+    this.setData({ profile });
   },
 
   onBack() {
@@ -136,10 +307,6 @@ Page({
 
   onComingSoon() {
     wx.showToast({ title: '即将上线', icon: 'none' });
-  },
-
-  onLogout() {
-    wx.showToast({ title: '小程序无需退出登录', icon: 'none' });
   },
 
   onOpenReminder() {
