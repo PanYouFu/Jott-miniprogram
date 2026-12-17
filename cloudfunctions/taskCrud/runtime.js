@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const { parseRemindAt } = require('./time');
 const history = require('./history');
 const { createAuthenticator } = require('./vendor/cloud-auth');
@@ -11,6 +12,7 @@ const { createAuthenticator } = require('./vendor/cloud-auth');
  *   - batchAdd       批量添加待办事项（自动解析所属清单）
  *   - getByScene     按场景获取进行中清单的全部任务
  *   - toggleTask     完成 / 恢复单个待办（纯状态翻转）
+ *   - recordTaskSkip / recordAiReview 第一层无原文行为记录
  *   - closeList      关闭一轮清单（全部完成后）
  *   - getRecentTasks 获取最近 N 条待办
  *   - getSceneStatus 批量查询场景状态（有无进行中清单 + 待办数）
@@ -48,15 +50,19 @@ function createTaskCrud(options) {
   async function dispatch(event, uid) {
     switch (event.action) {
       case 'batchAdd':
-        return batchAdd(event.tasks, uid, db, now);
+        return batchAdd(event.tasks, uid, db, now, logger);
       case 'getByScene':
         return getByScene(event.sceneId, uid, db);
       case 'toggleTask':
-        return toggleTask(event.taskId, event.status, uid, db, now);
+        return toggleTask(event.taskId, event.status, uid, db, now, logger);
       case 'updateTask':
-        return updateTask(event, uid, db, now);
+        return updateTask(event, uid, db, now, logger);
       case 'deleteTask':
-        return deleteTask(event, uid, db, now);
+        return deleteTask(event, uid, db, now, logger);
+      case 'recordTaskSkip':
+        return recordTaskSkip(event, uid, db, now, logger);
+      case 'recordAiReview':
+        return recordAiReview(event, uid, db, now, logger);
       case 'closeList':
         return closeList(event.listId, uid, db, now);
       case 'getRecentTasks':
@@ -95,6 +101,188 @@ function createTaskCrud(options) {
   }
 
   return { main };
+}
+
+function makeBehaviorContext(at) {
+  return {
+    time: at.toISOString(),
+    dayOfWeek: at.getDay()
+  };
+}
+
+function sourceForTask(task) {
+  return task && task.created_by === 'ai_suggest' ? 'ai_suggest' : 'manual';
+}
+
+async function safeWriteBehaviorLog(db, logger, data) {
+  try {
+    await db.collection('behavior_logs').add({ data });
+    return true;
+  } catch (error) {
+    try {
+      logger.warn('[taskCrud] behavior log write failed');
+    } catch (logError) {
+      // 忽略日志失败
+    }
+    return false;
+  }
+}
+
+async function findOwnedTask(taskId, uid, db, activeOnly = true) {
+  const query = { _id: taskId, uid: uid };
+  if (activeOnly) query.list_closed_at = null;
+  const res = await db.collection('tasks')
+    .where(query)
+    .limit(1)
+    .get();
+  return res && Array.isArray(res.data) && res.data.length ? res.data[0] : null;
+}
+
+function timeValue(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function validateAiReview(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const reviewId = typeof raw.reviewId === 'string' ? raw.reviewId.trim() : '';
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(reviewId)) return null;
+  if (raw.source !== 'text' && raw.source !== 'voice') return null;
+  const sceneId = raw.sceneId === null || raw.sceneId === undefined
+    ? null
+    : (SCENES.includes(raw.sceneId) ? raw.sceneId : undefined);
+  if (sceneId === undefined) return null;
+
+  const names = ['shown', 'accepted', 'rejected', 'edited', 'manualAdded'];
+  const counts = {};
+  for (const name of names) {
+    if (!Number.isInteger(raw[name]) || raw[name] < 0) return null;
+    counts[name] = raw[name];
+  }
+  if (counts.shown > 15 || counts.accepted > 15 || counts.rejected > 15) return null;
+  if (counts.edited > counts.accepted || counts.manualAdded > 30) return null;
+  if (!Array.isArray(raw.items) || raw.items.length !== counts.shown) return null;
+  if (counts.accepted + counts.rejected !== counts.shown) return null;
+
+  const seenIndexes = new Set();
+  let acceptedCount = 0;
+  let rejectedCount = 0;
+  let editedCount = 0;
+  const items = [];
+  for (const item of raw.items) {
+    if (!item || typeof item !== 'object') return null;
+    if (
+      !Number.isInteger(item.suggestionIndex)
+      || item.suggestionIndex < 0
+      || item.suggestionIndex > 14
+      || seenIndexes.has(item.suggestionIndex)
+    ) {
+      return null;
+    }
+    seenIndexes.add(item.suggestionIndex);
+    if (!['accepted', 'accepted_edited', 'rejected'].includes(item.outcome)) return null;
+    const itemScene = item.sceneId === null || item.sceneId === undefined
+      ? null
+      : (SCENES.includes(item.sceneId) ? item.sceneId : undefined);
+    if (itemScene === undefined) return null;
+    const iconName = item.iconName === null || item.iconName === undefined
+      ? null
+      : (typeof item.iconName === 'string' && /^[a-z0-9-]{1,40}$/.test(item.iconName)
+        ? item.iconName
+        : undefined);
+    if (iconName === undefined || typeof item.hasTime !== 'boolean') return null;
+    if (item.outcome === 'rejected') {
+      rejectedCount += 1;
+    } else {
+      acceptedCount += 1;
+      if (item.outcome === 'accepted_edited') editedCount += 1;
+    }
+    items.push({
+      suggestion_index: item.suggestionIndex,
+      outcome: item.outcome,
+      scene_id: itemScene,
+      icon_name: iconName,
+      has_time: item.hasTime
+    });
+  }
+  if (
+    acceptedCount !== counts.accepted
+    || rejectedCount !== counts.rejected
+    || editedCount !== counts.edited
+  ) {
+    return null;
+  }
+
+  return {
+    reviewId,
+    source: raw.source,
+    sceneId,
+    counts,
+    items
+  };
+}
+
+async function recordTaskSkip(event, uid, db, now, logger) {
+  const taskId = event && event.taskId;
+  if (!taskId) return { success: false, error: '缺少必填参数: taskId' };
+  const task = await findOwnedTask(taskId, uid, db, false);
+  if (!task) return { success: false, error: '任务不存在或无权操作' };
+
+  const at = now();
+  const written = await safeWriteBehaviorLog(db, logger, {
+    task_id: taskId,
+    scene_id: SCENES.includes(task.scene_id) ? task.scene_id : null,
+    action: 'skip',
+    source: sourceForTask(task),
+    context: makeBehaviorContext(at),
+    created_at: at,
+    uid
+  });
+  if (!written) return { success: false, error: '行为记录失败', retryable: true };
+  return { success: true };
+}
+
+async function recordAiReview(event, uid, db, now, logger) {
+  const review = validateAiReview(event && event.review);
+  if (!review) return { success: false, error: '行为记录参数无效' };
+
+  const at = now();
+  const digest = crypto.createHash('sha256')
+    .update(`jott-ai-review\u0000${uid}\u0000${review.reviewId}`)
+    .digest('hex')
+    .slice(0, 32);
+  const id = `ar_${digest}`;
+  try {
+    await db.collection('behavior_logs').doc(id).set({
+      data: {
+        kind: 'ai_review',
+        review_id: review.reviewId,
+        task_id: null,
+        scene_id: review.sceneId,
+        action: 'ai_review',
+        source: 'ai_suggest',
+        review_source: review.source,
+        counts: {
+          shown: review.counts.shown,
+          accepted: review.counts.accepted,
+          rejected: review.counts.rejected,
+          edited: review.counts.edited,
+          manual_added: review.counts.manualAdded
+        },
+        items: review.items,
+        context: makeBehaviorContext(at),
+        created_at: at,
+        uid
+      }
+    });
+    return { success: true };
+  } catch (error) {
+    try {
+      logger.warn('[taskCrud] ai review write failed');
+    } catch (logError) {}
+    return { success: false, error: '行为记录失败', retryable: true };
+  }
 }
 
 /**
@@ -136,7 +324,7 @@ async function findActiveListId(sceneId, uid, db) {
  * @param {object} db
  * @returns {object} { success, insertedIds, count }
  */
-async function batchAdd(tasks, uid, db, now) {
+async function batchAdd(tasks, uid, db, now, logger) {
   if (!tasks || !Array.isArray(tasks) || tasks.length === 0) {
     return { success: true, insertedIds: [], count: 0 };
   }
@@ -183,20 +371,15 @@ async function batchAdd(tasks, uid, db, now) {
 
     insertedIds.push(res._id);
 
-    // 记录行为日志（只记行为，不存内容原文）
-    await db.collection('behavior_logs').add({
-      data: {
-        task_id: res._id,
-        scene_id: sceneId,
-        action: 'add',
-        source: task.created_by === 'ai_suggest' ? 'ai_suggest' : 'manual',
-        context: {
-          time: at.toISOString(),
-          dayOfWeek: at.getDay()
-        },
-        created_at: at,
-        uid: uid
-      }
+    // 记录行为日志（只记行为，不存内容原文；失败不阻断任务入库）
+    await safeWriteBehaviorLog(db, logger || console, {
+      task_id: res._id,
+      scene_id: sceneId,
+      action: 'add',
+      source: task.created_by === 'ai_suggest' ? 'ai_suggest' : 'manual',
+      context: makeBehaviorContext(at),
+      created_at: at,
+      uid: uid
     });
   }
 
@@ -279,13 +462,18 @@ async function getByScene(sceneId, uid, db) {
  * @param {object} db
  * @returns {object} { success, status } | { success:false, error }
  */
-async function toggleTask(taskId, status, uid, db, now) {
+async function toggleTask(taskId, status, uid, db, now, logger) {
   if (!taskId) {
     return { success: false, error: '缺少必填参数: taskId' };
   }
 
   if (status !== 'pending' && status !== 'done') {
     return { success: false, error: 'status 只能是 pending 或 done' };
+  }
+
+  const existing = await findOwnedTask(taskId, uid, db, true);
+  if (!existing) {
+    return { success: false, error: '任务不存在、已关闭或无权操作' };
   }
 
   const at = now();
@@ -307,18 +495,13 @@ async function toggleTask(taskId, status, uid, db, now) {
   }
 
   // 记录行为：完成 / 恢复都是 AI 阶段二的重要信号
-  await db.collection('behavior_logs').add({
-    data: {
-      task_id: taskId,
-      action: status === 'done' ? 'done' : 'restore',
-      source: 'manual',
-      context: {
-        time: at.toISOString(),
-        dayOfWeek: at.getDay()
-      },
-      created_at: at,
-      uid: uid
-    }
+  await safeWriteBehaviorLog(db, logger || console, {
+    task_id: taskId,
+    action: status === 'done' ? 'done' : 'restore',
+    source: sourceForTask(existing),
+    context: makeBehaviorContext(at),
+    created_at: at,
+    uid: uid
   });
 
   return { success: true, status };
@@ -332,7 +515,7 @@ async function toggleTask(taskId, status, uid, db, now) {
  * @param {object} db
  * @returns {object} { success } | { success:false, error }
  */
-async function updateTask(event, uid, db, now) {
+async function updateTask(event, uid, db, now, logger) {
   const { taskId, content, remindAt } = event;
 
   if (!taskId) {
@@ -355,6 +538,15 @@ async function updateTask(event, uid, db, now) {
     }
   }
 
+  const existing = await findOwnedTask(taskId, uid, db, true);
+  if (!existing) {
+    return { success: false, error: '任务不存在、已关闭或无权操作' };
+  }
+
+  const changedFields = [];
+  if (existing.content !== text) changedFields.push('content');
+  if (timeValue(existing.remind_at) !== timeValue(remind)) changedFields.push('remind_at');
+
   const res = await db.collection('tasks')
     .where({
       _id: taskId,
@@ -372,20 +564,18 @@ async function updateTask(event, uid, db, now) {
     return { success: false, error: '任务不存在、已关闭或无权操作' };
   }
 
-  const at = now();
-  await db.collection('behavior_logs').add({
-    data: {
+  if (changedFields.length > 0) {
+    const at = now();
+    await safeWriteBehaviorLog(db, logger || console, {
       task_id: taskId,
       action: 'edit',
-      source: 'manual',
-      context: {
-        time: at.toISOString(),
-        dayOfWeek: at.getDay(),
-      },
+      source: sourceForTask(existing),
+      changed_fields: changedFields,
+      context: makeBehaviorContext(at),
       created_at: at,
       uid: uid,
-    },
-  });
+    });
+  }
 
   return { success: true };
 }
@@ -400,11 +590,16 @@ async function updateTask(event, uid, db, now) {
  * @param {object} db
  * @returns {object} { success, removed } | { success:false, error }
  */
-async function deleteTask(event, uid, db, now) {
+async function deleteTask(event, uid, db, now, logger) {
   const { taskId } = event;
 
   if (!taskId) {
     return { success: false, error: '缺少必填参数: taskId' };
+  }
+
+  const existing = await findOwnedTask(taskId, uid, db, true);
+  if (!existing) {
+    return { success: false, error: '任务不存在、已关闭或无权操作' };
   }
 
   const res = await db.collection('tasks')
@@ -420,18 +615,13 @@ async function deleteTask(event, uid, db, now) {
   }
 
   const at = now();
-  await db.collection('behavior_logs').add({
-    data: {
-      task_id: taskId,
-      action: 'delete',
-      source: 'manual',
-      context: {
-        time: at.toISOString(),
-        dayOfWeek: at.getDay(),
-      },
-      created_at: at,
-      uid: uid,
-    },
+  await safeWriteBehaviorLog(db, logger || console, {
+    task_id: taskId,
+    action: 'delete',
+    source: sourceForTask(existing),
+    context: makeBehaviorContext(at),
+    created_at: at,
+    uid: uid,
   });
 
   return { success: true, removed: res.stats.removed };

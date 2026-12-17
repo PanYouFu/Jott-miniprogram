@@ -10,6 +10,12 @@
 const { resolveSceneId } = require('../../utils/scene');
 const { toDateInput, toLocalWall, toAbsoluteIso } = require('../../utils/time');
 const { parseText } = require('../../utils/parse-input');
+const {
+  buildAiReview,
+  createReviewId,
+  getLimitNotices,
+  recordAiReview,
+} = require('../../utils/ai-behavior');
 
 const app = getApp();
 
@@ -35,12 +41,13 @@ function buildLocalTime(dateStr, timeStr) {
 }
 
 /** 从 AI 返回的 item 构建 UI 状态 */
-function enrichItem(item) {
+function enrichItem(item, index) {
   // 统一成本地墙上时间，后续展示/编辑/入库都用它
   const normalizedTime = toLocalWall(item.time);
   const display = formatTime(normalizedTime);
   const hasTime = !!(normalizedTime && display && display.includes(':'));
   const parts = hasTime ? display.split(' ') : [display];
+  const originalIconName = item.icon_name || item.iconName || null;
   return {
     ...item,
     time: normalizedTime,
@@ -53,6 +60,14 @@ function enrichItem(item) {
     _editDate: normalizedTime ? normalizedTime.slice(0, 10) : '',
     _editTime: normalizedTime ? normalizedTime.slice(11, 16) : '',
     status: 'pending',
+    _isAiSuggestion: true,
+    _suggestionIndex: index,
+    _originalContent: String(item.content || '').trim(),
+    _originalTime: normalizedTime,
+    _originalHasTime: hasTime,
+    _originalIconName: originalIconName,
+    _originalSceneId: resolveSceneId(item.scene, app.globalData.presetScenes),
+    _edited: false,
     _translateX: 0,
     _transition: 'none',
     _swipeDir: '',
@@ -90,6 +105,7 @@ Page({
     totalCount: 0,
     parsing: false,
     parseError: false,
+    limitNotices: [],
     showSheet: false,
     editingIndex: -1,
     statusBarHeight: 0,
@@ -103,6 +119,7 @@ Page({
   onLoad() {
     const sysInfo = wx.getSystemInfoSync();
     this._statusBarHeight = sysInfo.statusBarHeight;
+    this._reviewId = '';
 
     // 场景上下文快照：提交时用它覆盖 AI 的场景判断
     this._currentScene = app.globalData.currentScene;
@@ -131,6 +148,8 @@ Page({
   /** 把解析结果写入页面数据（两个来源共用） */
   _applyData(data) {
     const items = (data.items || []).map(enrichItem);
+    const meta = data.meta && typeof data.meta === 'object' ? data.meta : {};
+    if (data.parseOnLoad !== true) this._reviewId = createReviewId();
     this.setData({
       source: data.source || 'text',
       rawText: data.rawText || '',
@@ -138,6 +157,7 @@ Page({
       totalCount: items.length,
       parsing: data.parseOnLoad === true,
       parseError: false,
+      limitNotices: data.parseOnLoad === true ? [] : getLimitNotices(meta),
       statusBarHeight: this._statusBarHeight,
     });
 
@@ -160,11 +180,13 @@ Page({
       }
 
       const items = parsed.items.map(enrichItem);
+      this._reviewId = createReviewId();
       this.setData({
         items,
         totalCount: items.length,
         parsing: false,
         parseError: false,
+        limitNotices: getLimitNotices(parsed.meta),
       });
     } catch (err) {
       if (token !== this._voiceParseToken) return;
@@ -174,6 +196,7 @@ Page({
         totalCount: 0,
         parsing: false,
         parseError: true,
+        limitNotices: [],
       });
       wx.showToast({
         title: err.message || 'AI 解析失败，请重试',
@@ -264,8 +287,23 @@ Page({
     this.setData({ [`items[${e.currentTarget.dataset.index}].content`]: e.detail.value });
   },
 
-  onFinishEditItem() {
-    this.setData({ editingIndex: -1 });
+  onFinishEditItem(e) {
+    const datasetIndex = e && e.currentTarget && e.currentTarget.dataset
+      ? e.currentTarget.dataset.index
+      : -1;
+    const idx = Number.isInteger(Number(datasetIndex)) && Number(datasetIndex) >= 0
+      ? Number(datasetIndex)
+      : this.data.editingIndex;
+    const item = this.data.items[idx];
+    const patch = { editingIndex: -1 };
+    if (item) {
+      const content = String(item.content || '').trim();
+      const edited = item._edited === true
+        || content !== String(item._originalContent || '');
+      patch[`items[${idx}].content`] = content;
+      patch[`items[${idx}]._edited`] = edited;
+    }
+    this.setData(patch);
   },
 
   /** 编辑日期 */
@@ -280,6 +318,7 @@ Page({
       [`items[${idx}].timeDisplay`]: display,
       [`items[${idx}]._datePart`]: label,
       [`items[${idx}]._editDate`]: dateStr,
+      [`items[${idx}]._edited`]: true,
     };
     // 已有时间时，改日期必须同步 time，否则入库还是旧日期
     if (item._hasTime && tp) {
@@ -308,6 +347,7 @@ Page({
       [`items[${idx}]._timePart`]: parts[1],
       [`items[${idx}]._editTime`]: timeStr,
       [`items[${idx}]._hasTime`]: true,
+      [`items[${idx}]._edited`]: true,
     });
   },
 
@@ -380,6 +420,9 @@ Page({
     const item = {
       content: text,
       _manual: true,
+      _isAiSuggestion: false,
+      _suggestionIndex: -1,
+      _edited: false,
       time: this.data.addTime || null,
       timeDisplay: this.data.addTimeDisplay || '',
       scene: null,
@@ -407,14 +450,21 @@ Page({
 
   async onConfirmAll() {
     const kept = this.data.items.filter(i => i.status !== 'rejected');
+    const scene = this._currentScene;
+    const review = buildAiReview({
+      reviewId: this._reviewId || createReviewId(),
+      source: this.data.source,
+      sceneId: scene ? scene.sceneId : null,
+      items: this.data.items,
+    });
     if (!kept.length) {
+      if (review.shown > 0) recordAiReview(review);
       wx.showToast({ title: '没有要添加的事项', icon: 'none' });
       return;
     }
 
     wx.showLoading({ title: '添加中...', mask: true });
     try {
-      const scene = this._currentScene;
       const presetScenes = app.globalData.presetScenes;
 
       const res = await wx.cloud.callFunction({
@@ -436,6 +486,7 @@ Page({
       wx.hideLoading();
 
       if (res.result && res.result.success) {
+        if (review.shown > 0) recordAiReview(review);
         wx.showToast({ title: `已添加 ${kept.length} 项`, icon: 'success' });
 
         // 建清单链路：redirectTo 直接用 checklist 替换当前页

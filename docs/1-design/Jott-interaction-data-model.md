@@ -186,7 +186,7 @@
 | 资料  | 未填写时显示“Jott 用户”和默认头像，点击进入资料编辑 |
 | 设置行 | iOS 风格，分组白底 + 间距                         |
 | 项   | 🔔 提醒方式、🤖 AI 建议（开关）、🏷️ 场景管理、📋 常用模板    |
-| 底部区 | 💬 反馈建议、📝 关于随记 v1.0                     |
+| 底部区 | 💬 反馈建议、📝 关于 Jott v1.0.0                  |
 | 账号  | 手机号绑定、账号注销；小程序不提供应用内退出登录             |
 
 ---
@@ -296,14 +296,16 @@ Scene (1) ──────── (N) Task
 | --------- | --------- | ------------------------------------ |
 | id        | string    | 主键                                   |
 | uid       | string    | 所属用户                                 |
-| task_id   | string    | 关联 Task                              |
-| scene_id  | string    | 关联 Scene（冗余，方便按场景分析）                 |
-| action    | enum      | add / done / skip / delete           |
+| task_id   | string/null | 关联 Task；`ai_review` 时为 null          |
+| scene_id  | string/null | 关联 Scene（冗余，方便按场景分析）              |
+| action    | enum      | add / done / restore / edit / delete / skip / ai_review |
 | source    | enum      | manual / ai_suggest（操作对象是手动还是AI创建的）  |
 | context   | json      | { time, dayOfWeek, location? } 行为上下文 |
+| changed_fields | string[] | 仅 `edit` 使用，记录字段名，不记录字段值           |
+| counts / items | object / array | 仅 `ai_review` 使用，记录匿名建议结果与分类，不含原文 |
 | timestamp | timestamp | 行为时间                                 |
 
-**设计要点：** 只记录行为，不存储内容原文。`source` 字段区分操作的是 AI 建议还是用户自建——两类行为的信号意义不同：
+**设计要点：** 只记录行为，不存储内容原文。`source` 字段必须保留任务最初来源（完成、恢复、编辑、跳过、删除也不改成 `manual`），区分操作对象是 AI 建议还是用户自建：
 
 - 删除 AI 建议 → AI 猜错了
 - 手动反复添加某类事项 → AI 该学了

@@ -4,6 +4,8 @@
  * 加图标时同步更新 ICONS 数组 + 前端 components/jott-icon/icons-data.js。
  */
 
+const PROMPT_VERSION = '2026-12-17-v2';
+
 /** 可用图标列表（AI 只能从这里选，不匹配填 null） */
 const ICONS = [
   { name: 'package',         desc: '快递/包裹/取件/物流' },
@@ -80,13 +82,13 @@ ${buildIconList()}
 
 示例：
 输入："明天下午三点取快递，顺便买牛奶"
-输出：[{"content":"取快递","time":"2026-07-21T15:00:00+08:00","timeDisplay":"明天下午3点","scene":null,"icon_name":"package","emoji":"📦"},{"content":"买牛奶","time":null,"timeDisplay":null,"scene":"购物","icon_name":"shopping-basket","emoji":"🥛"}]
+输出：{"items":[{"content":"取快递","time":"2026-07-21T15:00:00+08:00","timeDisplay":"明天下午3点","scene":null,"icon_name":"package","emoji":"📦"},{"content":"买牛奶","time":null,"timeDisplay":null,"scene":"购物","icon_name":"shopping-basket","emoji":"🥛"}]}
 
 输入："后天上午十点开会记得带电脑"
-输出：[{"content":"开会","time":"2026-07-23T10:00:00+08:00","timeDisplay":"后天上午10点","scene":"上班","icon_name":"clock","emoji":"💼"},{"content":"带电脑","time":null,"timeDisplay":null,"scene":"上班","icon_name":null,"emoji":"💻"}]
+输出：{"items":[{"content":"开会","time":"2026-07-23T10:00:00+08:00","timeDisplay":"后天上午10点","scene":"上班","icon_name":"clock","emoji":"💼"},{"content":"带电脑","time":null,"timeDisplay":null,"scene":"上班","icon_name":null,"emoji":"💻"}]}
 
-返回格式（严格 JSON 数组，不要任何额外文字）：
-[{"content":"...","time":"ISO8601或null","timeDisplay":"人类可读或null","scene":"出门/上班/购物或null","icon_name":"可用图标名或null","emoji":"🍎"}]`;
+返回格式（严格 JSON 对象，不要任何额外文字；items 必须存在）：
+{"items":[{"content":"...","time":"ISO8601或null","timeDisplay":"人类可读或null","scene":"出门/上班/购物或null","icon_name":"可用图标名或null","emoji":"🍎"}]}`;
 }
 
-module.exports = { buildSystemPrompt, ICONS };
+module.exports = { buildSystemPrompt, ICONS, PROMPT_VERSION };

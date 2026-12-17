@@ -5,7 +5,12 @@
  * 相同文本 5 分钟内走缓存，不重复消耗 API。
  */
 const app = getApp();
-const { parseText } = require('../../utils/parse-input');
+const {
+  MAX_INPUT_CHARS,
+  countUnicodeChars,
+  limitInputText,
+  parseText,
+} = require('../../utils/parse-input');
 const {
   createVoiceSession,
   ensureRecordPermission,
@@ -16,6 +21,8 @@ const {
 Page({
   data: {
     inputText: '',
+    inputLength: 0,
+    maxInputLength: MAX_INPUT_CHARS,
     statusBarHeight: 0,
     voiceVisible: false,
     voiceState: 'idle',
@@ -24,11 +31,12 @@ Page({
 
   onLoad() {
     const sysInfo = wx.getSystemInfoSync();
-    const pendingText = app.globalData.pendingText || '';
+    const pendingText = limitInputText(app.globalData.pendingText || '');
     app.globalData.pendingText = null;
     this.setData({
       statusBarHeight: sysInfo.statusBarHeight,
       inputText: pendingText,
+      inputLength: countUnicodeChars(pendingText),
     });
     this._voiceCancelPx = 96 * sysInfo.windowWidth / 750;
     this._voiceFinalToken = 0;
@@ -59,7 +67,11 @@ Page({
   },
 
   onInput(e) {
-    this.setData({ inputText: e.detail.value });
+    const inputText = limitInputText(e.detail.value);
+    this.setData({
+      inputText,
+      inputLength: countUnicodeChars(inputText),
+    });
   },
 
   /** 粘贴剪贴板内容 */
@@ -67,7 +79,11 @@ Page({
     try {
       const data = await wx.getClipboardData();
       if (data && data.data) {
-        this.setData({ inputText: this.data.inputText + data.data });
+        const inputText = limitInputText(this.data.inputText + data.data);
+        this.setData({
+          inputText,
+          inputLength: countUnicodeChars(inputText),
+        });
       }
     } catch (e) {
       wx.showToast({ title: '粘贴失败', icon: 'none' });
@@ -182,7 +198,7 @@ Page({
     try {
       const parsed = await parseText(text, { source: 'text' });
       wx.hideLoading();
-      this._navigateToResult(parsed.items, 'text', parsed.rawText);
+      this._navigateToResult(parsed.items, 'text', parsed.rawText, false, parsed.meta);
     } catch (e) {
       wx.hideLoading();
       console.error('[Jott] parseUserInput 失败:', e);
@@ -191,7 +207,7 @@ Page({
   },
 
   /** 跳转到 ai-result，通过 eventChannel 传数据 */
-  _navigateToResult(items, source, rawText, parseOnLoad = false) {
+  _navigateToResult(items, source, rawText, parseOnLoad = false, meta = null) {
     wx.navigateTo({
       url: '/pages/ai-result/index',
       success: (navRes) => {
@@ -200,6 +216,7 @@ Page({
           source,
           rawText,
           parseOnLoad,
+          meta,
         });
       },
     });

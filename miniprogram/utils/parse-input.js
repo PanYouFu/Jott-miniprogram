@@ -4,6 +4,34 @@
 
 const parseCache = new Map();
 const CACHE_TTL = 5 * 60 * 1000;
+const MAX_INPUT_CHARS = 1000;
+
+function normalizeInputText(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/^[\s\u3000]+|[\s\u3000]+$/g, '')
+    .replace(/[\s\u3000]+/g, ' ');
+}
+
+function countUnicodeChars(value) {
+  return Array.from(value === null || value === undefined ? '' : String(value)).length;
+}
+
+function limitInputText(value, max = MAX_INPUT_CHARS) {
+  return Array.from(value === null || value === undefined ? '' : String(value))
+    .slice(0, max)
+    .join('');
+}
+
+function cacheMeta(entry, cached) {
+  return {
+    cached: cached === true,
+    truncated: Boolean(entry && entry.truncated),
+    warnings: Array.isArray(entry && entry.warnings) ? entry.warnings.slice() : [],
+    cacheHit: cached === true,
+    promptVersion: entry && entry.promptVersion ? entry.promptVersion : null
+  };
+}
 
 /**
  * @param {string} text
@@ -12,17 +40,19 @@ const CACHE_TTL = 5 * 60 * 1000;
  */
 async function parseText(text, options = {}) {
   const rawText = String(text || '').trim();
-  if (!rawText) {
+  const normalized = normalizeInputText(rawText);
+  if (!normalized) {
     throw new Error('请输入内容');
   }
 
   const source = options.source || 'text';
-  const cached = parseCache.get(rawText);
+  const cached = parseCache.get(normalized);
   if (cached && Date.now() - cached.time < CACHE_TTL) {
     return {
-      items: cached.items,
+      items: cached.items.slice(),
       rawText,
       source,
+      meta: cacheMeta(cached, true)
     };
   }
 
@@ -33,18 +63,36 @@ async function parseText(text, options = {}) {
   const result = res && res.result;
 
   if (!result || !result.success) {
-    throw new Error((result && result.error) || '解析失败，请重试');
+    const error = new Error((result && result.error) || '解析失败，请重试');
+    error.code = (result && result.code) || 'AI_UNAVAILABLE';
+    error.retryable = Boolean(result && result.retryable);
+    error.rawText = rawText;
+    throw error;
   }
 
   const items = result.items || [];
+  const meta = {
+    cached: false,
+    truncated: Boolean(result.truncated),
+    warnings: Array.isArray(result.warnings) ? result.warnings.slice() : [],
+    cacheHit: Boolean(result.cacheHit),
+    promptVersion: result.promptVersion || null
+  };
   if (items.length > 0) {
-    parseCache.set(rawText, { items, time: Date.now() });
+    parseCache.set(normalized, {
+      items: items.slice(),
+      truncated: meta.truncated,
+      warnings: meta.warnings.slice(),
+      promptVersion: meta.promptVersion,
+      time: Date.now()
+    });
   }
 
   return {
     items,
-    rawText,
+    rawText: result.rawText || rawText,
     source,
+    meta
   };
 }
 
@@ -54,6 +102,10 @@ function clearParseCache() {
 
 module.exports = {
   CACHE_TTL,
+  MAX_INPUT_CHARS,
+  countUnicodeChars,
+  limitInputText,
+  normalizeInputText,
   parseText,
   clearParseCache,
 };

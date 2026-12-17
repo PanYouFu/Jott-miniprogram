@@ -90,7 +90,7 @@ pages/text-input/index
   })
     │
     ├── 成功 → navigateTo /pages/ai-result/index?results=...
-    └── 失败 → Toast "解析失败，请重试"（8 秒上游超时，保留原文）
+    └── 失败 → Toast "解析失败，请重试"（现由 ai-cost-behavior 收紧为 1.9 秒上游上限，保留原文）
 ```
 
 ### 4.4 关键样式（来自 _22/code.html）
@@ -267,7 +267,7 @@ function getIcon(taskContent) {
 - 时间限制在当前前 30 天到未来 2 年。
 - 场景和图标使用服务端白名单，非法值降级为空。
 - JSON 结构错误整体失败；字段错误局部修正；裁剪时返回 warning。
-- DeepSeek 超时 8 秒，云函数超时 10 秒，不自动重试。
+- 个人版云函数超时 3 秒，内部安全预算 2.4 秒，DeepSeek 请求上限 1.9 秒，不自动重试（由 `ai-cost-behavior` 落地）。
 - `max_tokens = 3000`。
 - 业务入口统一经 `resolveUid()`，并执行用户和全站额度检查。
 - 相同用户、空白规范化后的相同文本 5 分钟内复用服务端结果，不做语义缓存。

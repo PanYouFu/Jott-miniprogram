@@ -120,6 +120,18 @@
   color: var(--color-text-muted);
 }
 
+.input-counter {
+  align-self: flex-end;
+  margin-top: var(--space-xs);
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.input-counter-limit {
+  color: var(--color-danger);
+}
+
 /* 解析按钮 */
 .parse-footer {
   position: fixed;

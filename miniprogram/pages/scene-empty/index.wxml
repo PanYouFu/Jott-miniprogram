@@ -58,7 +58,7 @@
         placeholder="说出或粘贴你想记住的事..."
         placeholder-class="pill-placeholder"
         auto-height
-        maxlength="500"
+        maxlength="{{maxInputLength}}"
         cursor-spacing="24"
         show-confirm-bar="{{false}}"
         bindinput="onInput"
@@ -80,6 +80,10 @@
         />
       </view>
     </view>
+
+    <text class="input-counter {{inputLength >= maxInputLength ? 'input-counter-limit' : ''}}">
+      {{inputLength}}/{{maxInputLength}}
+    </text>
 
     <!-- 模板入口（F4 未实现） -->
     <view class="template-link" bindtap="onTemplate">

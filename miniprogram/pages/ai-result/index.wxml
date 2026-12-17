@@ -19,6 +19,13 @@
       <text class="raw-card-text">"{{rawText}}"</text>
     </view>
 
+    <view wx:if="{{!parsing && !parseError && limitNotices.length > 0}}" class="limit-notices">
+      <view wx:for="{{limitNotices}}" wx:key="*this" class="limit-notice">
+        <jott-icon name="sparkles" size="28" color="#9B6E35" />
+        <text class="limit-notice-text">{{item}}</text>
+      </view>
+    </view>
+
     <view wx:if="{{parsing}}" class="voice-parse-state">
       <view class="voice-parse-orb">
         <view class="voice-parse-ring"></view>

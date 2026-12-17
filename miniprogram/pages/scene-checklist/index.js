@@ -9,6 +9,7 @@ const app = getApp();
 const { timestamp, formatRemindTime, formatBadgeTime, formatBubbleTime } = require('../../utils/time');
 const { createToggleQueue } = require('../../utils/toggle-queue');
 const { enrichTask } = require('../../utils/task-group');
+const { recordTaskSkip } = require('../../utils/ai-behavior');
 
 const PREF_PREFIX = 'jott:f4:pref:';
 const CARD_HINT_KEY = 'jott:f4:cardHint';
@@ -440,8 +441,10 @@ Page({
   // 卡片跳过 / 牌堆结束
   // =========================================================================
 
-  onSkip() {
+  onSkip(e) {
     this.setData({ skippedCount: this.data.skippedCount + 1 });
+    const taskId = e && e.detail ? e.detail.taskId : '';
+    if (taskId) recordTaskSkip(taskId);
   },
 
   onDeckEnd() {

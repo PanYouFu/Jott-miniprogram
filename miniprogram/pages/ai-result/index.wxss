@@ -82,6 +82,30 @@
   font-style: italic;
 }
 
+.limit-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.limit-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: rgba(155, 110, 53, 0.08);
+  color: var(--color-text-secondary);
+}
+
+.limit-notice-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
 .voice-parse-state {
   display: flex;
   flex-direction: column;

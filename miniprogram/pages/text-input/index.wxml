@@ -26,6 +26,7 @@
       placeholder="写下或粘贴你想记住的事..."
       placeholder-class="textarea-placeholder"
       auto-height="{{true}}"
+      maxlength="{{maxInputLength}}"
       bindinput="onInput"
       adjust-position="{{true}}"
       cursor-spacing="16"
@@ -55,6 +56,9 @@
         <jott-icon name="sparkles" size="28" color="#827568" />
         <text class="ai-hint-text">AI会自动帮你拆解成清单项</text>
       </view>
+      <text class="input-counter {{inputLength >= maxInputLength ? 'input-counter-limit' : ''}}">
+        {{inputLength}}/{{maxInputLength}}
+      </text>
     </view>
   </view>
 

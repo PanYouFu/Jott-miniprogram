@@ -7,7 +7,12 @@
  * 场景上下文写入 app.globalData.currentScene，供 ai-result 使用。
  */
 const app = getApp();
-const { parseText } = require('../../utils/parse-input');
+const {
+  MAX_INPUT_CHARS,
+  countUnicodeChars,
+  limitInputText,
+  parseText,
+} = require('../../utils/parse-input');
 const {
   createVoiceSession,
   ensureRecordPermission,
@@ -32,6 +37,8 @@ Page({
     sceneName: '',
     sceneIcon: '',
     inputText: '',
+    inputLength: 0,
+    maxInputLength: MAX_INPUT_CHARS,
     parsing: false,
     focused: false,
     voiceVisible: false,
@@ -96,7 +103,11 @@ Page({
   },
 
   onInput(e) {
-    this.setData({ inputText: e.detail.value });
+    const inputText = limitInputText(e.detail.value);
+    this.setData({
+      inputText,
+      inputLength: countUnicodeChars(inputText),
+    });
   },
 
   onFocus() {
@@ -238,6 +249,7 @@ Page({
         items: parsed.items,
         source: 'text',
         rawText: parsed.rawText,
+        meta: parsed.meta,
       };
 
       wx.redirectTo({ url: '/pages/ai-result/index' });
