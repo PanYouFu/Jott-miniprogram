@@ -1,0 +1,24 @@
+<view class="page">
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
+      <jott-icon name="chevron-left" size="44" color="#504539" />
+    </view>
+    <text class="nav-title">关于 Jott</text>
+    <view class="nav-btn nav-btn-ghost"></view>
+  </view>
+
+  <view class="content">
+    <view class="brand-card">
+      <image class="brand-logo" src="/images/jott_logo.png" mode="aspectFit" />
+      <text class="brand-name">Jott（记一下）</text>
+      <text class="version-badge">{{versionLabel}}</text>
+    </view>
+
+    <view class="intro-card">
+      <text class="intro-title">关于 Jott</text>
+      <text class="intro-text" user-select="{{true}}">{{description}}</text>
+    </view>
+  </view>
+</view>

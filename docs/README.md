@@ -19,8 +19,8 @@
 | 层 | 文档 | 一句话 | 状态 |
 |---|---|---|---|
 | L0 | `0-prd/Jott-product-requirements.md` | PRD:定位 / 核心概念 / 11 屏 / 分阶段功能 | 进行中(部分交付) |
-| L0 | `0-prd/Jott-user-identity-and-profile.md` | 主功能：跨端账号、身份、资料、手机号、合并与注销 | 设计已确认；身份与鉴权基础已实现 |
-| L0 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` | 主功能：AI 输入输出约束、额度、缓存与成本熔断 | 设计已确认，待立项 |
+| L0 | `0-prd/Jott-user-identity-and-profile.md` | 主功能：跨端账号、身份、资料、手机号、合并与注销 | 设计已确认；身份、资料和业务 `uid` 切换已完成；手机号/合并/注销暂停 |
+| L0 | `0-prd/Jott-ai-parse-limits-and-cost-protection.md` | 主功能：AI 输入输出约束、额度、缓存与成本熔断 | 本地实现完成，待部署与真实环境验证 |
 | L1 | `1-design/Jott-design-doc.md` | 总设计:产品定位、场景生命周期、交互总览 | 设计完成 |
 | L2 | `1-design/Jott-interaction-data-model.md` | 页面交互详设 + 数据模型 + 手势语义表 | 待打磨 |
 | L3 | `1-design/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射与读取优先级 | 工具索引 |
@@ -31,13 +31,16 @@
 | F1 | `features/home/Jott-dev-home.md` | 首页研发文档(组件树/数据流/动画) | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-text-input-ai-result.md` | 文字输入 → AI 解析 → ai-result 研发文档 | 已完成 |
 | F2 | `features/f2-text-input/Jott-dev-f2-retrospective.md` | F2 复盘(关键决策与教训) | 完成 |
-| F3 | `features/f3-voice/design.md` | 语音输入：WechatSI、呼吸反馈、上滑取消与统一语音服务 | P4 完成，真机待验收 |
+| F3 | `features/f3-voice/design.md` | 语音输入：WechatSI、呼吸反馈、上滑取消与统一语音服务 | 已完成（P5 真机验收通过） |
 | F4 | `features/f4-scene-checklist/design.md` | 场景清单标准设计（清单生命周期/数据模型/交互/云函数） | 已完成（P5 验收通过） |
 | F5 | `features/f5-all-tasks/design.md` | 全部待办：时间线分组、列表/气泡双模式、完成撤销与清单关闭 | 已完成（P5 验收通过） |
 | F6 | `features/f6-task-detail/design.md` | 待办详情浮层：全局入口、点气泡完成、编辑/硬删除 | 已完成（P5 验收通过） |
 | F7 | `features/f7-reminders/design.md` | 订阅摘要提醒：我的页/提醒弹窗/首页引导卡/定时摘要 | 已完成（P5 验收通过） |
 | F8 | `features/f8-history/design.md` | 历史记录：7 天冷却、自然月分组、只读轻列表与分页 | 已完成（P5 验收通过） |
-| — | `features/user-identity-profile/implementation-plan.md` | 用户与资料：分片实施顺序、数据/鉴权契约、各片验收与上线门禁 | 切片 1 已实现，待部署与真机确认 |
+| — | `features/user-identity-profile/implementation-plan.md` | 用户与资料：分片实施顺序、数据/鉴权契约、各片验收与上线门禁 | 切片 1/2/4 已完成并验证；切片 3/5/6 暂停 |
+| — | `features/ai-cost-behavior/blueprint.md` | AI 解析成本保护 + 第一层无原文行为事件 | 本地实现与门禁通过，待部署与真机验证 |
+| — | `features/ai-cost-behavior/time-budget.md` | AI 解析 3 秒个人版硬上限下的嵌套时效、缓存/并发锁、错误对照与排障 | 当前实现说明 |
+| — | `features/settings-feedback-about/blueprint.md` | 设置页关于 Jott、150 字反馈建议与 user_feedback 落库 | 本地实现与门禁通过，待部署与真机验证 |
 
 ## 改动前阅读指引(代码 ↔ 文档)
 

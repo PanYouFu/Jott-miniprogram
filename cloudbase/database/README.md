@@ -27,6 +27,26 @@
 - `account_deletion_requests(status, execute_after)`：供到期清理扫描。
 - `auth_challenges(uid, purpose, expires_at)`：供高风险操作查询和清理。
 
+## AI 成本保护集合（ai-cost-behavior）
+
+以下集合仅允许云函数服务端访问，客户端规则统一为 `read: false / write: false`：
+
+| 集合 | 客户端规则文件 | 用途 |
+|---|---|---|
+| `ai_usage_daily` | `rules/ai_usage_daily.json` | 按 UTC+8 日期保存用户与全站分钟/每日计数 |
+| `ai_quota_whitelist` | `rules/ai_quota_whitelist.json` | 按 `uid` 配置的服务端白名单；后台控制台维护 |
+| `ai_parse_cache` | `rules/ai_parse_cache.json` | 按用户隔离的 5 分钟解析结果缓存与短期并发锁 |
+
+部署 `parseUserInput` 新版本前必须先在 CloudBase 创建三个集合并应用禁读写规则；否则新函数会 fail closed 返回 `AI_UNAVAILABLE`。`ai_parse_cache` 的过期文档不会命中；物理清理依赖部署环境的 TTL/运维策略，本期不新增定时清理函数。
+
+## 反馈建议集合（settings-feedback-about）
+
+| 集合 | 客户端规则文件 | 用途 |
+|---|---|---|
+| `user_feedback` | `rules/user_feedback.json` | 保存用户通过「设置 → 反馈建议」提交的 1–150 字反馈；仅云函数可写 |
+
+文档字段：`_id`（`f` + 31 位哈希）、`uid`、`content`、`app_version`、`env_version`、`platform`、`status:'new'`、`created_at`、`updated_at`。客户端规则为 `read:false / write:false`，不提供客户端查询接口；部署新版 `userAccount` 前先创建集合并应用规则。
+
 ## 业务数据归属（business-uid-cutover）
 
 - `tasks`、`behavior_logs`、`reminder_settings`、`reminder_logs` 的归属统一使用 `uid`。

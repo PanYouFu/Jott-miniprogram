@@ -1,0 +1,100 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+}
+
+.nav-btn-pressed {
+  background: var(--color-surface-low);
+}
+
+.nav-btn-ghost {
+  visibility: hidden;
+}
+
+.nav-title {
+  flex: 1;
+  color: var(--color-primary);
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-lg) 96rpx;
+}
+
+.brand-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64rpx var(--space-lg) 56rpx;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.brand-logo {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 48rpx;
+  background: var(--color-surface);
+  box-shadow: 0 20rpx 48rpx rgba(155, 110, 53, 0.24);
+}
+
+.brand-name {
+  margin-top: 32rpx;
+  color: var(--color-text);
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.version-badge {
+  margin-top: 18rpx;
+  padding: 6rpx 18rpx;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-low);
+  color: var(--color-text-secondary);
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.intro-card {
+  padding: 40rpx var(--space-lg);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.intro-title {
+  display: block;
+  color: var(--color-primary);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.intro-text {
+  display: block;
+  margin-top: var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: 30rpx;
+  line-height: 1.85;
+  white-space: pre-wrap;
+}

@@ -1,8 +1,8 @@
 /**
  * Jott — 「我的」页（F7 1A）
  *
- * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置和历史记录
- * 已有真实逻辑，其余行只做视觉/toast。
+ * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置、历史记录、
+ * 反馈建议和关于 Jott 已有真实逻辑，场景管理/常用模板仍为占位提示。
  */
 const {
   TEMPLATE_ID,
@@ -20,6 +20,7 @@ const {
   createProfileEditor,
   profileErrorText,
 } = require('../../utils/profile-edit');
+const { getAppInfo } = require('../../utils/app-info');
 
 const profileEditor = createProfileEditor();
 
@@ -47,6 +48,7 @@ Page({
     editingUser: null,
     profileError: '',
     profileAvatarResetToken: 0,
+    appVersionLabel: 'v1.0.0',
   },
 
   onLoad() {
@@ -66,6 +68,7 @@ Page({
       statusBarHeight: sys.statusBarHeight || 0,
       navRightInset,
       navHeight,
+      appVersionLabel: getAppInfo().versionLabel,
     });
 
     const cached = readCachedSettings();
@@ -315,6 +318,14 @@ Page({
 
   onOpenHistory() {
     wx.navigateTo({ url: '/pages/history/index' });
+  },
+
+  onOpenFeedback() {
+    wx.navigateTo({ url: '/pages/feedback/index' });
+  },
+
+  onOpenAbout() {
+    wx.navigateTo({ url: '/pages/about/index' });
   },
 
   onSheetClose() {

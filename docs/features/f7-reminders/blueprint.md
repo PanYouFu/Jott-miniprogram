@@ -130,6 +130,7 @@ data: {
 | `onSheetSave(e)` | 见 3.4 |
 | `onSheetTest` | `remind.sendTest`，toast 结果 |
 | `onComingSoon` | toast「即将上线」 |
+| `onOpenFeedback` / `onOpenAbout` | 后续由 `settings-feedback-about` 接入真实页面 |
 | `onLogout` | toast「小程序无需退出登录」 |
 
 ### 3.4 保存流程（页面负责云与授权）
@@ -179,8 +180,8 @@ onSheetSave({detail}):
     </view>
 
     <view class="group">
-      <view class="row" bindtap=onComingSoon>反馈建议 ></view>
-      <view class="row" bindtap=onComingSoon>关于随记 v1.0 ></view>
+      <view class="row" bindtap=onOpenFeedback>反馈建议 ></view>
+      <view class="row" bindtap=onOpenAbout>关于 Jott v1.0.0 ></view>
     </view>
 
     <view class="logout" bindtap=onLogout>退出登录</view>

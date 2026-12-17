@@ -95,7 +95,7 @@
     </view>
 
     <view class="group">
-      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+      <view class="row" bindtap="onOpenFeedback" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="list" size="36" color="#9B6E35" />
           <text class="row-label">反馈建议</text>
@@ -105,13 +105,13 @@
         </view>
       </view>
 
-      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+      <view class="row" bindtap="onOpenAbout" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="book-open" size="36" color="#9B6E35" />
-          <text class="row-label">关于随记</text>
+          <text class="row-label">关于 Jott</text>
         </view>
         <view class="row-right">
-          <text class="row-value">v1.0</text>
+          <text class="row-value">{{appVersionLabel}}</text>
           <jott-icon name="chevron-right" size="28" color="#827568" />
         </view>
       </view>

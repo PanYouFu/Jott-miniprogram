@@ -2,6 +2,7 @@
 
 const { createAuthenticator, toPublicUser } = require('./vendor/cloud-auth');
 const { createProfileUpdater, profileFailure } = require('./profile');
+const { createFeedbackSubmitter, feedbackFailure } = require('./feedback');
 
 const ENSURE_USER_ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
 
@@ -26,6 +27,11 @@ function createUserAccount(options) {
     logger: config.logger,
     deleteFile: config.deleteFile
       || (typeof cloud.deleteFile === 'function' ? cloud.deleteFile.bind(cloud) : undefined)
+  });
+  const feedbackSubmitter = createFeedbackSubmitter({
+    db,
+    now: config.now,
+    logger: config.logger
   });
 
   function getTrustedContext() {
@@ -71,6 +77,21 @@ function createUserAccount(options) {
     });
   }
 
+  async function submitFeedback(event) {
+    const trustedContext = getTrustedContext();
+    return authenticator.withAuthenticatedUser({
+      trustedContext,
+      allowedStatuses: ENSURE_USER_ALLOWED_STATUSES,
+      handler: async ({ uid }) => {
+        try {
+          return await feedbackSubmitter.submit(uid, event);
+        } catch (error) {
+          return feedbackFailure('FEEDBACK_SUBMIT_FAILED');
+        }
+      }
+    });
+  }
+
   async function main(event) {
     const input = event && typeof event === 'object' ? event : {};
     if (!input.action) {
@@ -87,6 +108,8 @@ function createUserAccount(options) {
         return ensureUser();
       case 'updateProfile':
         return updateProfile(input);
+      case 'submitFeedback':
+        return submitFeedback(input);
       default:
         return {
           success: false,
@@ -100,6 +123,7 @@ function createUserAccount(options) {
   return {
     ensureUser,
     updateProfile,
+    submitFeedback,
     main
   };
 }
