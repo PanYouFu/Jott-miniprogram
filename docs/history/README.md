@@ -6,34 +6,34 @@
 ## 一、收拢原则
 
 1. 原文件保留在磁盘与 git 历史中，**不移动、不删除**（避免断链和丢失溯源）；本文件是它们的唯一入口。
-2. 主索引（`docs/README.md`）不再展开旧文档细节，只指向 phase1 / archive / phase2。
+2. 主索引（`docs/README.md`）不再展开旧文档细节，只指向 phase1 / history / phase2 / review。
 3. 旧文档里与当前代码冲突的内容，以「去向」列声明最新口径。
 
 ## 二、文档总目录
 
 | 位置 | 内容 | 状态 | 去向 |
 |---|---|---|---|
-| `docs/history/prd/Jott-product-requirements.md` | 产品需求：定位、11 屏、阶段一/二/三 | 阶段一已交付 | 功能口径 → phase1/01；阶段二/三 → phase2/二阶段计划 |
-| `docs/history/prd/Jott-user-identity-and-profile.md` | 账号、身份、资料、手机号、合并与注销 | 身份/资料/业务 uid 已完成，手机号/合并/注销暂停 | 已完成部分 → phase1/01 第 10 节；暂停部分 → phase2 |
-| `docs/history/prd/Jott-ai-parse-limits-and-cost-protection.md` | AI 输入输出约束、额度、缓存、熔断 | 已实现；超时口径已按 20 秒修订 | phase1/01 第 11 节、phase1/04 |
-| `docs/history/design/Jott-design-doc.md` | 总设计：定位、场景生命周期、交互 | 设计完成 | phase1/01 |
-| `docs/history/design/Jott-interaction-data-model.md` | 交互详设 + 数据模型 + 手势语义 | 已实现，待打磨的部分并入 phase1/01 | phase1/01 |
+| `docs/history/prd/Jott-product-requirements.md` | 产品需求：定位、11 屏、阶段一/二/三 | 阶段一已交付 | 功能口径 → phase1/features/；阶段二/三 → phase2/二阶段计划 |
+| `docs/history/prd/Jott-user-identity-and-profile.md` | 账号、身份、资料、手机号、合并与注销 | 身份/资料/业务 uid 已完成，手机号/合并/注销暂停 | 已完成部分 → phase1/features/04；暂停部分 → phase2 |
+| `docs/history/prd/Jott-ai-parse-limits-and-cost-protection.md` | AI 输入输出约束、额度、缓存、熔断 | 已实现；超时口径已按 20 秒修订 | phase1/features/05、phase1/04-上线与运维 |
+| `docs/history/design/Jott-design-doc.md` | 总设计：定位、场景生命周期、交互 | 设计完成 | phase1/features/00 |
+| `docs/history/design/Jott-interaction-data-model.md` | 交互详设 + 数据模型 + 手势语义 | 已实现，待打磨的部分并入 phase1/features/06 | phase1/features/06 |
 | `docs/phase1/references/Jott-stitch-mapping.md` | Stitch 设计稿 ↔ 本地 `UI/` 映射 | 工具索引 | 保留原处，做视觉还原时用 |
 | `docs/phase1/references/Jott-debugging-guide.md` | 模拟器断点/云函数调试/真机/订阅授权 | 常青 | 保留原处，phase1/02 引用 |
 | `docs/history/design/Jott-backlog.md` | 非当期待办池 | 持续维护 | phase2/README 引用 |
 | `docs/history/design/Jott-app-companion-plan.md` | 小程序 + 伴随 APP 方向 | 待立项 | phase2/二阶段计划 |
-| `docs/phase2/Jott-ai-concepts-pseudocode.md` | AI 预研：prompt/function-calling/RAG/agent | 参考 | phase1/02 学习线三引用 |
-| `docs/history/features/home/` | 首页研发文档 | 已完成 | phase1/01 第 2 节 |
-| `docs/history/features/f2-text-input/` | 文字输入研发文档 + 复盘 | 已完成 | phase1/01 第 3 节；复盘是面试素材 |
-| `docs/history/features/f3-voice/` | 语音输入 | P5 真机验收通过 | phase1/01 第 4 节 |
-| `docs/history/features/f4-scene-checklist/` | 场景清单 | P5 验收通过 | phase1/01 第 5 节 |
-| `docs/history/features/f5-all-tasks/` | 全部待办 | P5 验收通过 | phase1/01 第 6 节 |
-| `docs/history/features/f6-task-detail/` | 待办详情浮层 | P5 验收通过 | phase1/01 第 7 节 |
-| `docs/history/features/f7-reminders/` | 订阅提醒（含内容口径修订） | P5 验收通过 | phase1/01 第 8 节、phase1/04 |
-| `docs/history/features/f8-history/` | 历史记录 | P5 验收通过 | phase1/01 第 9 节 |
-| `docs/history/features/user-identity-profile/` | 身份资料实施计划与切片 | 切片 1/2/4 完成，3/5/6 暂停 | phase1/01 第 10 节、phase2 |
-| `docs/history/features/ai-cost-behavior/` | 成本保护 + 无原文行为记录 | 已实现并部署 | phase1/01 第 11 节 |
-| `docs/history/features/settings-feedback-about/` | 设置/反馈/关于 | 已实现并部署 | phase1/01 第 12 节 |
+| `docs/phase2/参考-AI概念与预研.md` | AI 预研：prompt/function-calling/RAG/agent | 参考 | phase1/private/02 学习线三引用 |
+| `docs/history/features/home/` | 首页研发文档 | 已完成 | phase1/features/01 |
+| `docs/history/features/f2-text-input/` | 文字输入研发文档 + 复盘 | 已完成 | phase1/features/01；复盘是面试素材 |
+| `docs/history/features/f3-voice/` | 语音输入 | P5 真机验收通过 | phase1/features/01 |
+| `docs/history/features/f4-scene-checklist/` | 场景清单 | P5 验收通过 | phase1/features/02 |
+| `docs/history/features/f5-all-tasks/` | 全部待办 | P5 验收通过 | phase1/features/02 |
+| `docs/history/features/f6-task-detail/` | 待办详情浮层 | P5 验收通过 | phase1/features/02 |
+| `docs/history/features/f7-reminders/` | 订阅提醒（含内容口径修订） | P5 验收通过 | phase1/features/03、phase1/04-上线与运维 |
+| `docs/history/features/f8-history/` | 历史记录 | P5 验收通过 | phase1/features/03 |
+| `docs/history/features/user-identity-profile/` | 身份资料实施计划与切片 | 切片 1/2/4 完成，3/5/6 暂停 | phase1/features/04、phase2 |
+| `docs/history/features/ai-cost-behavior/` | 成本保护 + 无原文行为记录 | 已实现并部署 | phase1/features/05 |
+| `docs/history/features/settings-feedback-about/` | 设置/反馈/关于 | 已实现并部署 | phase1/features/04 |
 | `docs/review/` | 一期代码评审 + 上线清单 | 评审报告保留（含修复记录），上线清单被 phase1/04 吸收 | phase1/04、本文件 |
 | `LEDGER.md` | 微改档台账 | 持续 | 仓库根 |
 | `CLAUDE.md` / `README.md`（仓库根） | 项目约定、目录地图 | 有效，README 技术栈部分已随修复更新 | 仓库根 |
