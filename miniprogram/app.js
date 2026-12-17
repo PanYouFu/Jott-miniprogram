@@ -25,7 +25,7 @@
  *   │
  *   ├──「全部」入口 / 待办胶囊
  *   │     └── all-tasks 页面（列表/气泡分组双模式）
- *   │           └── 点击条目 → task-detail 页面（气泡详情）
+ *   │           └── 点击条目 → task-detail-sheet 浮层（气泡详情）
  *   │
  *   ├── 设置 → settings 页面
  *   └── 历史记录 → history 页面（按周归档 + 最近删除）
@@ -49,12 +49,13 @@
  * ============================================================================
  * 环境配置
  * ============================================================================
- * CloudBase 环境 ID：cloud1-d2gqzsnkc3928d617（免费开发环境）
+ * CloudBase 环境 ID：见 ./config.js（当前为免费开发环境，上线前切换正式环境）
  * 免费额度：数据库 2GB / 云函数 10万次/月 / 云存储 5GB
- * 注意：云函数超时限制 3 秒，LLM 调用如超时需改为异步模式
+ * 注意：云函数超时上限 60 秒，各函数超时见各自 config.json
  */
 
 const { ensureUser } = require('./utils/user-account');
+const { CLOUD_ENV_ID } = require('./config');
 
 App({
   /**
@@ -72,7 +73,7 @@ App({
     }
 
     wx.cloud.init({
-      env: "cloud1-d2gqzsnkc3928d617",
+      env: CLOUD_ENV_ID,
       // traceUser: true — 云函数中可通过 cloud.getWXContext() 获取 openid
       traceUser: true,
     });

@@ -9,11 +9,12 @@ const policy = require('./policy');
 const ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
 const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const DEEPSEEK_MODEL = 'deepseek-v4-flash';
-// 个人版云函数总超时固定 3 秒；2.4 秒安全预算，上游最多 1.9 秒。
-const UPSTREAM_TIMEOUT_MS = 1900;
+// 云函数超时 20 秒（config.json，平台上限 60 秒）；18 秒安全预算，上游最多 12 秒。
+// 放宽超时不改变成本策略：每日次数/字符数与全站额度仍由 policy 控制，计费大头是 token。
+const UPSTREAM_TIMEOUT_MS = 12000;
 const MAX_TOKENS = 3000;
-// 云函数硬上限 3000ms；内部留 600ms 给直写缓存、响应和平台回收。
-const FUNCTION_SAFE_BUDGET_MS = 2400;
+// 云函数硬上限 20000ms；内部留 2 秒给直写缓存、响应和平台回收。
+const FUNCTION_SAFE_BUDGET_MS = 18000;
 const MIN_UPSTREAM_BUDGET_MS = 250;
 const LOCK_WAIT_MS = 400;
 const LOCK_POLL_MS = 100;
@@ -306,7 +307,7 @@ function createParseRuntime(options) {
 
   async function releaseLock(cacheId, requestId, at) {
     try {
-      // 锁 TTL 5 秒大于云函数 3 秒硬上限，不可能在本次执行期间被接管；
+      // 锁 TTL 30 秒大于云函数 20 秒超时上限，不可能在本次执行期间被接管；
       // 直接单次更新，避免超时收尾再走事务而撞上平台硬杀。
       await db.collection('ai_parse_cache').doc(cacheId).update({
         data: {

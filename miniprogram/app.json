@@ -6,7 +6,6 @@
     "pages/scene-empty/index",
     "pages/scene-checklist/index",
     "pages/all-tasks/index",
-    "pages/task-detail/index",
     "pages/history/index",
     "pages/feedback/index",
     "pages/about/index",

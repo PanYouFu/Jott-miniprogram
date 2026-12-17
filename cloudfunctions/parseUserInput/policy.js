@@ -11,7 +11,8 @@ const MAX_EMOJI_CHARS = 8;
 const PAST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const FUTURE_WINDOW_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const LOCK_TTL_MS = 5 * 1000;
+// 必须大于云函数超时上限（20 秒），保证本次执行期间锁不会被并发请求接管。
+const LOCK_TTL_MS = 30 * 1000;
 const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 const ALLOWED_SCENES = Object.freeze({

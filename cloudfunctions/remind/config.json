@@ -4,6 +4,7 @@
       "subscribeMessage.send"
     ]
   },
+  "timeout": 60,
   "triggers": [
     {
       "name": "remindTick",

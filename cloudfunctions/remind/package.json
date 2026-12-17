@@ -4,7 +4,7 @@
   "description": "Jott F7 订阅提醒 — 设置、测试发送、定时摘要",
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "latest",
+    "wx-server-sdk": "4.0.2",
     "node-fetch": "^2.7.0"
   }
 }

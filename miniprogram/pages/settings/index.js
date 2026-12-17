@@ -430,7 +430,44 @@ Page({
     });
   },
 
+  /**
+   * 发送测试提醒。
+   *
+   * 模板是一次性订阅：每次授权只换一条消息。定时提醒会持续消耗授权额度，
+   * 直接发送几乎必然 43101（user refuse）。因此点击后必须先重新要一次订阅授权，
+   * 授权成功本身就会补充一条发送资格，再调用云函数发送。
+   */
   onSheetTest() {
+    if (typeof wx.requestSubscribeMessage !== 'function') {
+      wx.showToast({ title: '当前微信版本不支持订阅消息', icon: 'none' });
+      return;
+    }
+
+    wx.requestSubscribeMessage({
+      tmplIds: [TEMPLATE_ID],
+      success: (res) => {
+        const accepted = !!(res && res[TEMPLATE_ID] === 'accept');
+        if (!accepted) {
+          wx.showToast({ title: '需要授权订阅消息才能发送测试提醒', icon: 'none' });
+          return;
+        }
+        this._callSendTest();
+      },
+      fail: () => {
+        wx.showToast({ title: '订阅授权失败，请重试', icon: 'none' });
+      },
+    });
+  },
+
+  _testErrorMessage(result) {
+    if (!result) return '发送失败';
+    const code = result.error_code;
+    if (code === 43101) return '订阅次数已用完，请重新授权后再试';
+    if (code === 47003) return '提醒模板参数异常，请联系开发者';
+    return result.error || result.error_msg || '发送失败';
+  },
+
+  _callSendTest() {
     wx.cloud.callFunction({
       name: 'remind',
       data: { action: 'sendTest' },
@@ -440,7 +477,7 @@ Page({
         wx.showToast({ title: '测试提醒已发送', icon: 'success' });
       } else {
         wx.showToast({
-          title: (result && (result.error || result.error_msg)) || '发送失败',
+          title: this._testErrorMessage(result),
           icon: 'none',
         });
       }

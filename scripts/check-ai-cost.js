@@ -368,11 +368,11 @@ async function main() {
     assert.strictEqual(policy.utc8MinuteKey(afterMidnight), '2026-12-17T00:01');
   });
 
-  ok('个人版超时预算：3 秒硬上限，上游 1.9 秒，安全预算 2.4 秒', () => {
-    assert.strictEqual(UPSTREAM_TIMEOUT_MS, 1900);
-    assert.strictEqual(FUNCTION_SAFE_BUDGET_MS, 2400);
+  ok('云函数超时预算：20 秒上限，上游 12 秒，安全预算 18 秒', () => {
+    assert.strictEqual(UPSTREAM_TIMEOUT_MS, 12000);
+    assert.strictEqual(FUNCTION_SAFE_BUDGET_MS, 18000);
     assert.strictEqual(LOCK_WAIT_MS, 400);
-    assert.strictEqual(policy.LOCK_TTL_MS, 5000);
+    assert.strictEqual(policy.LOCK_TTL_MS, 30000);
   });
 
   ok('模型输出条数、单项长度、时间和分类局部收敛', () => {
@@ -491,7 +491,7 @@ async function main() {
     assert.strictEqual(result.cacheHit, false);
     assert.strictEqual(fetchState.calls.length, 1);
     const request = fetchState.calls[0];
-    assert.strictEqual(request.options.timeout, 1900);
+    assert.strictEqual(request.options.timeout, 12000);
     assert.strictEqual(request.body.max_tokens, 3000);
     assert.ok(request.url.endsWith('/chat/completions'));
     assert.deepStrictEqual(request.body.messages[1], { role: 'user', content: '明天取快递' });
@@ -807,7 +807,7 @@ async function main() {
     const db = new FakeDb();
     seedUser(db, UID_A, OPENID_A);
     const fetchState = makeFetch(() => deepseekOk({ items: modelItems(1) }));
-    const ticks = [0, 2300, 2300];
+    const ticks = [0, 17800, 17800];
     const session = createRuntime(db, {
       fetchState,
       monotonic: () => (ticks.length > 1 ? ticks.shift() : ticks[0])

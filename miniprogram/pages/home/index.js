@@ -208,12 +208,15 @@ Page({
    * 映射为首页场景胶囊的展示数据。
    */
   loadSceneStatus() {
+    const token = (this._sceneStatusToken || 0) + 1;
+    this._sceneStatusToken = token;
     const sceneIds = this.data.scenes.map(s => s.id);
 
     wx.cloud.callFunction({
       name: 'taskCrud',
       data: { action: 'getSceneStatus', sceneIds },
     }).then((res) => {
+      if (token !== this._sceneStatusToken) return;
       const result = res.result;
       if (!result || !result.success) { return; }
 
@@ -254,6 +257,7 @@ Page({
       this.setData({ scenes, totalPending });
       this._scheduleDoneRecheck(scenes);
     }).catch((err) => {
+      if (token !== this._sceneStatusToken) return;
       console.error('[Jott] loadSceneStatus 失败:', err);
     });
   },

@@ -27,6 +27,9 @@ const { createAuthenticator } = require('./vendor/cloud-auth');
 
 const SCENES = ['goout', 'work', 'shop'];
 const ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
+const MAX_TASK_CONTENT_CHARS = 500;
+const MAX_TASK_ICON_CHARS = 40;
+const MAX_TASK_EMOJI_CHARS = 8;
 
 /** 生成一轮清单的 id */
 const makeListId = (now) => `l_${now.getTime()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -112,6 +115,18 @@ function makeBehaviorContext(at) {
 
 function sourceForTask(task) {
   return task && task.created_by === 'ai_suggest' ? 'ai_suggest' : 'manual';
+}
+
+function countTaskChars(value) {
+  return Array.from(value === null || value === undefined ? '' : String(value)).length;
+}
+
+/** 字符串字段服务端归一化：trim + 限长，空/非法返回 null */
+function boundedTaskField(value, max) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text) return null;
+  return Array.from(text).slice(0, max).join('');
 }
 
 async function safeWriteBehaviorLog(db, logger, data) {
@@ -329,18 +344,46 @@ async function batchAdd(tasks, uid, db, now, logger) {
     return { success: true, insertedIds: [], count: 0 };
   }
 
+  // 先整体校验并归一化，任一单条超长时整批拒绝，避免部分写入后报错的半成功状态
+  const cleaned = [];
+  for (const raw of tasks) {
+    if (!raw || typeof raw !== 'object') {
+      continue;
+    }
+
+    const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+    if (!content) continue;
+    if (countTaskChars(content) > MAX_TASK_CONTENT_CHARS) {
+      return {
+        success: false,
+        code: 'TASK_CONTENT_TOO_LONG',
+        error: `单条待办内容不能超过 ${MAX_TASK_CONTENT_CHARS} 字`,
+        insertedIds: [],
+        count: 0
+      };
+    }
+
+    cleaned.push({
+      content,
+      icon_name: boundedTaskField(raw.icon_name, MAX_TASK_ICON_CHARS),
+      emoji: boundedTaskField(raw.emoji, MAX_TASK_EMOJI_CHARS),
+      scene_id: SCENES.includes(raw.scene_id) ? raw.scene_id : null,
+      list_id: typeof raw.list_id === 'string' && raw.list_id ? raw.list_id : null,
+      remind_at: parseRemindAt(raw.remind_at),
+      created_by: raw.created_by === 'ai_suggest' ? 'ai_suggest' : 'user'
+    });
+  }
+
+  if (cleaned.length === 0) {
+    return { success: true, insertedIds: [], count: 0 };
+  }
+
   const at = now();
   const sceneListCache = new Map(); // sceneId → listId，同批次复用
   const insertedIds = [];
 
-  for (const task of tasks) {
-    // 跳过空内容
-    if (!task.content) {
-      continue;
-    }
-
-    // 只接受预设场景 id；其余一律视为零散待办
-    const sceneId = SCENES.includes(task.scene_id) ? task.scene_id : null;
+  for (const task of cleaned) {
+    const sceneId = task.scene_id;
 
     let listId = null;
     if (sceneId) {
@@ -355,13 +398,13 @@ async function batchAdd(tasks, uid, db, now, logger) {
     const res = await db.collection('tasks').add({
       data: {
         content: task.content,
-        icon_name: task.icon_name || null,
-        emoji: task.emoji || null,
+        icon_name: task.icon_name,
+        emoji: task.emoji,
         scene_id: sceneId,
         list_id: listId,
         status: 'pending',
-        remind_at: parseRemindAt(task.remind_at),
-        created_by: task.created_by || 'user',
+        remind_at: task.remind_at,
+        created_by: task.created_by,
         created_at: at,
         completed_at: null,
         list_closed_at: null,
@@ -631,7 +674,10 @@ async function deleteTask(event, uid, db, now, logger) {
  * 关闭一轮清单
  *
  * 关闭后该轮任务不再出现在场景清单里，但保留在数据库中供历史记录使用。
- * 服务端会拒绝关闭仍有未完成项的清单，避免与最后一次 toggleTask 竞态。
+ * 服务端会拒绝关闭仍有未完成项的清单；关闭动作只作用于已完成任务，
+ * 从而在机制上保证"已关闭清单里不可能存在未完成项"：
+ * 即使 toggleTask 恰好在 count 与 update 之间把任务恢复为 pending，
+ * 该任务也不会被关闭，由下一轮 closeList 收口。
  *
  * @param {string} listId
  * @param {string} uid
@@ -663,6 +709,7 @@ async function closeList(listId, uid, db, now) {
   const res = await db.collection('tasks')
     .where({
       list_id: listId,
+      status: 'done',
       list_closed_at: null,
       uid: uid
     })
@@ -896,9 +943,7 @@ async function getSceneStatus(sceneIds, uid, db) {
     return { success: true, scenes: [] };
   }
 
-  const scenes = [];
-
-  for (const sceneId of sceneIds) {
+  const scenes = await Promise.all(sceneIds.map(async (sceneId) => {
     const base = {
       scene_id: sceneId,
       list_closed_at: null,
@@ -906,21 +951,18 @@ async function getSceneStatus(sceneIds, uid, db) {
       uid: uid
     };
 
-    const activeRes = await db.collection('tasks')
-      .where(base)
-      .count();
+    const [activeRes, pendingRes] = await Promise.all([
+      db.collection('tasks').where(base).count(),
+      db.collection('tasks').where({ ...base, status: 'pending' }).count(),
+    ]);
 
-    const pendingRes = await db.collection('tasks')
-      .where({ ...base, status: 'pending' })
-      .count();
-
-    scenes.push({
+    return {
       sceneId,
       hasActiveList: activeRes.total > 0,
       pendingCount: pendingRes.total,
       totalCount: activeRes.total
-    });
-  }
+    };
+  }));
 
   // 首页「全部」必须和全部待办页使用同一口径：包含无场景归属的零散待办。
   const pendingTotalRes = await db.collection('tasks')

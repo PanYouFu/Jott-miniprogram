@@ -5,7 +5,8 @@
  * 2 ：Timer 分支、全部未完成待办选择、AI 摘要、发送日志
  *
  * 部署：cloudfunctions/remind，需 openapi subscribeMessage.send 权限；
- * 定时触发器需在控制台上传 config.json 的 triggers。
+ * 定时触发器需在控制台上传 config.json 的 triggers（含 timeout: 60）。
+ * 正式环境必须配置 MINIPROGRAM_STATE=formal，否则订阅消息只发给开发版用户。
  */
 const settings = require('./settings');
 const logic = require('./logic');
@@ -30,9 +31,13 @@ function createReminder(options) {
     : String(process.env.DEEPSEEK_API_KEY || '').trim();
   const deepseekBaseUrl = config.deepseekBaseUrl || DEFAULT_DEEPSEEK_BASE_URL;
   const deepseekModel = config.deepseekModel || DEFAULT_DEEPSEEK_MODEL;
-  const miniprogramState = config.miniprogramState || 'developer';
+  // 正式环境必须配置 MINIPROGRAM_STATE=formal；开发/体验环境保持默认 developer。
+  const miniprogramState = String(
+    config.miniprogramState || process.env.MINIPROGRAM_STATE || 'developer'
+  ).trim() || 'developer';
   const timerConcurrency = config.timerConcurrency || 10;
-  const maxTimerUsers = config.maxTimerUsers || 1000;
+  // 单次 tick（60 秒超时）内可安全处理的上限；规模再大就拆调度器 + 执行器。
+  const maxTimerUsers = config.maxTimerUsers || 200;
   let missingKeyLogged = false;
 
   if (!cloud || typeof cloud.getWXContext !== 'function') {
