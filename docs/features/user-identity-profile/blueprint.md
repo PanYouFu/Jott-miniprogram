@@ -1,6 +1,6 @@
 # user-identity-profile — 全栈实现蓝图（F3）
 
-> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit`、`business-uid-cutover` 已实现并验证；其余切片按顺序推进
+> 状态：F3 已确认；`identity-auth-foundation`、`profile-edit`、`business-uid-cutover` 已实现并验证；`phone-binding`、`account-merge`、`account-deletion` 按用户 2026-12-17 决定暂停
 > 输入：[brief.md](brief.md)、[contract.md](contract.md)、[backend-design.md](backend-design.md)、[frontend-design.md](frontend-design.md)、[实施计划](implementation-plan.md)
 
 ## 文件、模块与责任人
@@ -90,12 +90,14 @@ identity-auth-foundation
 |---|---|---|---|
 | `identity-auth-foundation` | 无 | contract/backend/frontend/verify=verified；release=pending | 本切片：共享鉴权、`ensureUser`、启动预取、规则声明与门禁 |
 | `profile-edit` | identity | contract/backend/frontend/verify verified；release pending | 最小昵称/头像 API、`PRIVATE` 本人目录、资料 UI；无新增 OpenAPI 权限 |
-| `phone-binding` | identity、profile-edit | 全 pending | 微信手机号换取、加密/哈希、唯一性、冲突入口 |
+| `phone-binding` | identity、profile-edit | 暂停，未启动 | 微信手机号换取、加密/哈希、唯一性、冲突入口；待有跨设备/APP 需求后重新确认 |
 | `business-uid-cutover` | identity | contract/backend/frontend/verify=verified；release=pending | 保留开发/体验数据并回填 uid、taskCrud/remind 统一鉴权、提醒 recipient 解析 |
-| `account-merge` | phone-binding、business-uid-cutover | 全 pending | 原账号验证、合并状态机、任务去重与回滚 |
-| `account-deletion` | business-uid-cutover、phone-binding | 全 pending | 注销申请/撤销、7 天清理、去标识化 |
+| `account-merge` | phone-binding、business-uid-cutover | 暂停，未启动 | 原账号验证、合并状态机、任务去重与回滚 |
+| `account-deletion` | business-uid-cutover、phone-binding | 暂停，未启动 | 注销申请/撤销、7 天清理、去标识化 |
 
 APP 登录另行立项，不在当前六片中实现。
+
+> 2026-12-17：用户选择回到主功能，暂停上述三个未启动切片。当前不启动 `phone-binding`，也不继续手机号费用/资格核实；恢复前需重新确认真实需求和成本。
 
 ## 前后端并行与集成顺序
 
