@@ -4,7 +4,7 @@
 
 ## 省 token 的工作方式
 
-- 要理解全局/找文档 → 只读 `docs/README.md`(文档分级索引),**别整仓通读**。
+- 要理解全局/找文档 → 只读 `docs/README.md`(文档分级索引),**别整仓通读**。一期正式文档在 `docs/phase1/`(功能索引 + `features/` 详细章节 + 上线运维),旧文档已归档到 `docs/archive/`,阶段二在 `docs/phase2/`。`docs/phase1/private/` 是用户私有材料,**已被 .gitignore,任何情况下都不要 add/commit 它**(加密打包走 `scripts/docs-private.sh pack`)。
 - 动具体代码前 → 只读对应 feature 文档(下表)+ 目标文件本身;长文/设计细节放 docs,不进本文件。
 - 目标文件路径:页面代码在 `miniprogram/pages/<name>/`(注册于 `miniprogram/app.json`);云函数在 `cloudfunctions/<name>/`。
 

@@ -11,3 +11,6 @@ UI/
 
 # 本地权限(含本机绝对路径),不提交
 .claude/settings.local.json
+
+# 私有文档（学习/求职材料，不入库；可用 scripts/docs-private.sh pack 加密打包后提交 private.enc.zip）
+docs/phase1/private/
