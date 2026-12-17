@@ -1,6 +1,6 @@
 # 变更台账
 
-微改档（micro）的改动记录。标准档/简化档的产物在 `docs/features/<feature>/`，不重复记在这里。
+微改档（micro）的改动记录。标准档/简化档的产物在 `docs/history/features/<feature>/`，不重复记在这里。
 
 | 日期 | feature | 档位 | 改了什么 | 怎么验的 |
 |---|---|---|---|---|

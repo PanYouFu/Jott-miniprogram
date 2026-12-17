@@ -124,6 +124,6 @@
 
 暂未处理（按评审结论）：P1-3（`deepseek-v4-flash` 兼容路由，官方建议后续换 `deepseek-flash`）、P1-7（历史窗口口径，确认后改文档）、P1-8（缓存/日志集合清理，二期排期）、P1-9（非东八区墙上时间，文档已标注取舍）、P2 观察项。
 
-文档口径已同步：`0-prd/Jott-ai-parse-limits-and-cost-protection.md`、`0-prd/Jott-product-requirements.md`、`1-design/Jott-design-doc.md`、`features/ai-cost-behavior/{time-budget,blueprint,brief}.md`、`features/f2-text-input/`。
+文档口径已同步：`docs/history/prd/`（AI 约束与产品需求）、`docs/history/design/Jott-design-doc.md`、`docs/history/features/ai-cost-behavior/`、`docs/history/features/f2-text-input/`。
 
 验证：`node --check` 全量通过；16 个门禁脚本全部 PASS。**未做真机走查**（依赖开发者工具），上线清单第四节的真机回归项仍是待办。

@@ -4,7 +4,7 @@
 
 ## 省 token 的工作方式
 
-- 要理解全局/找文档 → 只读 `docs/README.md`(文档分级索引),**别整仓通读**。一期正式文档在 `docs/phase1/`(功能索引 + `features/` 详细章节 + 上线运维),旧文档已归档到 `docs/archive/`,阶段二在 `docs/phase2/`。`docs/phase1/private/` 是用户私有材料,**已被 .gitignore,任何情况下都不要 add/commit 它**(加密打包走 `scripts/docs-private.sh pack`)。
+- 要理解全局/找文档 → 只读 `docs/README.md`(文档主索引),**别整仓通读**。分层:`docs/phase1/`(一期正式:功能章节 + 常青参考 + 上线运维)、`docs/phase2/`(二期)、`docs/history/`(历史档案,只读)、`docs/review/`(评审)。`docs/phase1/private/` 是用户私有材料,**已被 .gitignore,任何情况下都不要 add/commit 它**(加密打包走 `scripts/docs-private.sh pack`)。
 - 动具体代码前 → 只读对应 feature 文档(下表)+ 目标文件本身;长文/设计细节放 docs,不进本文件。
 - 目标文件路径:页面代码在 `miniprogram/pages/<name>/`(注册于 `miniprogram/app.json`);云函数在 `cloudfunctions/<name>/`。
 
@@ -12,15 +12,16 @@
 
 | 想改 | 先读 |
 |---|---|
-| 首页 / text-input / ai-result 链路(F1/F2) | `docs/features/home/`、`docs/features/f2-text-input/` |
-| 语音输入(F3) | `docs/features/f3-voice/` |
-| scene-empty / scene-checklist(F4,已实现) | `docs/features/f4-scene-checklist/` |
-| all-tasks 全部待办(F5) | `docs/features/f5-all-tasks/` |
-| task-detail 待办详情(F6) | `docs/features/f6-task-detail/` |
-| 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `docs/features/f7-reminders/` |
-| history 历史记录(F8) | `docs/features/f8-history/` |
-| 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `docs/0-prd/Jott-user-identity-and-profile.md` |
-| AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `docs/0-prd/Jott-ai-parse-limits-and-cost-protection.md` |
+| 首页 / text-input / ai-result 链路(F1/F2) | `docs/phase1/features/01-首页与输入链路.md`；过程档案 `docs/history/features/{home,f2-text-input}/` |
+| 语音输入(F3) | 同上章节 + `docs/history/features/f3-voice/` |
+| scene-empty / scene-checklist(F4) | `docs/phase1/features/02-场景清单与全部待办.md` + `docs/history/features/f4-scene-checklist/` |
+| all-tasks 全部待办(F5) / 待办详情(F6) | 同上章节 + `docs/history/features/{f5-all-tasks,f6-task-detail}/` |
+| 提醒设置 / 首页提醒卡 / 定时摘要(F7) | `docs/phase1/features/03-提醒与历史.md` + `docs/history/features/f7-reminders/` |
+| history 历史记录(F8) | 同上章节 + `docs/history/features/f8-history/` |
+| 用户 / 登录 / 资料 / 手机号 / 账号合并与注销 | `docs/phase1/features/04-账号与资料.md` + `docs/history/prd/Jott-user-identity-and-profile.md` |
+| AI 输入输出限制 / 额度 / 缓存 / 成本保护 | `docs/phase1/features/05-AI解析与成本保护.md` + `docs/history/features/ai-cost-behavior/` |
+| 数据模型 / 时区 / 索引 | `docs/phase1/features/06-数据模型与横切逻辑.md` |
+| 调试 / 视觉还原 | `docs/phase1/references/`（调试指南、Stitch 映射） |
 | 新功能 | 先按边界选工作流：纯前端走 `frontend-workflow`；纯后端走 `backend-workflow`；同时改变客户端、共享契约/数据或发布顺序走 `fullstack-workflow`。三者共用 `workflow-core` 与 `.claude/workflow/<feature>/`，并都可通过 Codex / Claude Code 调用；不能因主要代码在服务端就把跨端任务降成纯后端 |
 
 ## 推进方式（用户 2026-11-12 定）
@@ -33,9 +34,8 @@
 
 ## 目录与文档约定
 
-- **文档分级**:`docs/0-prd/`(产品)、`docs/1-design/`(总设计/交互·数据/视觉映射)、`docs/2-research/`(预研)= 常青主文档;`docs/features/<feature>/` = 某期 feature 的全部产出(design/dev/retro/blueprint 同放)。
-- **视觉**:Stitch 草稿在 `UI/`(gitignore,磁盘在、可读);映射见 `docs/1-design/Jott-stitch-mapping.md`;设计 Token 在 `miniprogram/app.wxss`(CSS 变量)。
-- 常青文档才放主层,feature 文档一律进 `features/<feature>/`,别在别处开 specs 目录。
+- **文档分级**:`docs/phase1/` = 一期正式文档(功能章节/常青参考/上线运维);`docs/phase2/` = 二期;`docs/history/{prd,design,features}` = 历史档案(只读不维护);`docs/review/` = 评审产物。新功能的正式口径只进 phase1/phase2,过程产出(brief/design/blueprint)进 `docs/history/features/<feature>/`。
+- **视觉**:Stitch 草稿在 `UI/`(gitignore,磁盘在、可读);映射见 `docs/phase1/references/Jott-stitch-mapping.md`;设计 Token 在 `miniprogram/app.wxss`(CSS 变量)。
 
 ## 技术栈 / 门禁
 

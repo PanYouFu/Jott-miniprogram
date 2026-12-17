@@ -24,15 +24,11 @@
 ```
 Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家桶）
 ├── CLAUDE.md                     # 项目约定 + 目录地图（新会话先读）
-├── docs/                         # 常青主设计文档（提交）
-│   ├── Jott-product-requirements.md
-│   ├── Jott-user-identity-and-profile.md
-│   ├── Jott-ai-parse-limits-and-cost-protection.md
-│   ├── Jott-design-doc.md
-│   ├── Jott-interaction-data-model.md
-│   ├── Jott-ai-concepts-pseudocode.md
-│   ├── f4-scene-checklist/design.md
-│   └── features/<feature>/       # per-feature 工作论文（brief/design/blueprint）
+├── docs/                         # 文档主索引 docs/README.md
+│   ├── phase1/                   # 一期正式文档（功能章节/常青参考/上线运维；private 本地私有）
+│   ├── phase2/                   # 阶段二计划与 AI 预研
+│   ├── history/                  # 一期开发过程档案（prd/design/features，只读）
+│   └── review/                   # 代码评审报告与上线清单
 ├── UI/                           # Stitch 设计草稿（gitignore，磁盘保留供 AI/工具读取）
 ├── miniprogram/
 │   ├── app.js                    # 应用入口（CloudBase 初始化 + 全局数据）
@@ -45,8 +41,9 @@ Jott-miniprogram/                 # 项目根（唯一 git 仓库，Jott 全家�
 │   │   ├── scene-empty/          # 场景空状态（引导创建）
 │   │   ├── scene-checklist/      # 场景清单（气泡网格 ⇄ 卡片流）
 │   │   ├── all-tasks/            # 全部待办（列表 ⇄ 气泡分组）
-│   │   ├── task-detail/          # 待办详情气泡（点击即完成）
 │   │   ├── history/              # 历史记录（按周归档 + 最近删除）
+│   │   ├── feedback/             # 反馈建议（≤150 字）
+│   │   ├── about/                # 关于 Jott
 │   │   └── settings/             # 我的（设置 + 统计 + 场景管理）
 │   └── components/               # 可复用组件
 ├── cloudfunctions/
