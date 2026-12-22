@@ -16,9 +16,8 @@ global.wx = {
 };
 
 const reminder = require(path.join(ROOT, 'miniprogram/utils/reminder.js'));
-const settings = require(path.join(ROOT, 'cloudfunctions/remind/settings.js'));
-const logic = require(path.join(ROOT, 'cloudfunctions/remind/logic.js'));
-const prompt = require(path.join(ROOT, 'cloudfunctions/remind/prompt.js'));
+const settings = require('../cloudfunctions/remind/review-settings');
+const review = require('../cloudfunctions/remind/daily-review');
 
 let passed = 0;
 function ok(name, fn) {
@@ -115,46 +114,14 @@ ok('缓存读写 + 归一化', () => {
   assert.strictEqual(cached.times.length, 3);
 });
 
-console.log('[check-f7] 1A cloud settings');
-
-ok('validatePayload 接受合法设置', () => {
-  assert.strictEqual(settings.validatePayload({ enabled: true, times: times() }).ok, true);
-});
-
-ok('validatePayload 拒绝开启但三档全关', () => {
-  const allOff = times().map((t) => ({ ...t, enabled: false }));
-  const result = settings.validatePayload({ enabled: true, times: allOff });
-  assert.strictEqual(result.ok, false);
-  assert.ok(result.error.includes('至少开启一档'));
-});
-
-ok('validatePayload 允许关闭总开关 + 三档全关', () => {
-  const allOff = times().map((t) => ({ ...t, enabled: false }));
-  assert.strictEqual(settings.validatePayload({ enabled: false, times: allOff }).ok, true);
-});
-
-ok('validatePayload 拒绝非递增 / 非法格式', () => {
-  assert.strictEqual(
-    settings.validatePayload({
-      enabled: true,
-      times: times([{ key: 'morning', time: '20:00' }]),
-    }).ok,
-    false
-  );
-  assert.strictEqual(
-    settings.validatePayload({
-      enabled: true,
-      times: times([{ key: 'noon', time: '9:30' }]),
-    }).ok,
-    false
-  );
-});
-
-ok('normalizeSettings 在没有记录时回默认', () => {
-  const normalized = settings.normalizeSettings({ exists: false });
-  assert.strictEqual(normalized.exists, false);
-  assert.strictEqual(normalized.enabled, false);
-  assert.strictEqual(normalized.times[0].time, '08:30');
+ok('一次预约跨日且不叠加', () => {
+  const now = new Date('2026-12-22T12:30:00Z');
+  const row = settings.reserveDailyReview({uid:'u',now});
+  assert.equal(row.next_at.toISOString(),'2026-12-23T12:30:00.000Z');
+  assert.throws(()=>settings.reserveDailyReview({settings:row,now}),{code:'ALREADY_RESERVED'});
+  for (const time of ['25:01','9:00','12:60','']) {
+    assert.throws(()=>settings.changeDailyReviewTime({settings:row,time,now}),{code:'INVALID_REVIEW_TIME'});
+  }
 });
 
 console.log('[check-f7] 1A reminder-sheet');
@@ -308,79 +275,16 @@ ok('首页以后再说：写 prompted 并隐藏卡片', () => {
   assert.strictEqual(p.data.reminderCardVisible, false);
 });
 
-console.log('[check-f7] 2 logic');
-
-ok('shouldSendSlot 命中 5 分钟窗口，跨午夜安全', () => {
-  const t = times();
-  assert.strictEqual(logic.shouldSendSlot(t, 'morning', 510), true); // 08:30
-  assert.strictEqual(logic.shouldSendSlot(t, 'morning', 515), true); // 08:35
-  assert.strictEqual(logic.shouldSendSlot(t, 'morning', 516), false);
-
-  const disabled = times().map((x) => (x.key === 'morning' ? { ...x, enabled: false } : x));
-  assert.strictEqual(logic.shouldSendSlot(disabled, 'morning', 510), false);
-
-  const late = times([{ key: 'evening', time: '23:58' }]);
-  assert.strictEqual(logic.shouldSendSlot(late, 'evening', 2), true); // 00:02
-});
-
-ok('resolveSlotDate 跨午夜归属前一天', () => {
-  assert.strictEqual(logic.resolveSlotDate('2026-11-27', '23:58', 2), '2026-11-26');
-  assert.strictEqual(logic.resolveSlotDate('2026-11-27', '23:58', 1438), '2026-11-27');
-  assert.strictEqual(logic.resolveSlotDate('2026-11-27', '00:05', 5), '2026-11-27');
-});
-
-ok('selectReminderTasks 取全部未完成待办并按时间/无时间排序', () => {
-  const task = (id, content, remind, created) => ({
-    _id: id,
-    content,
-    remind_at: remind,
-    created_at: created || '2026-11-25T00:00:00.000Z',
-  });
-
+ok('今日统计含逾期，明日排除未来日常，摘要不含原文', () => {
+  const now = new Date('2026-12-22T15:59:59Z');
+  const task = {status:'pending',kind:'oneoff',content:'私人事项'};
   const tasks = [
-    task('future', '未来任务', '2026-12-19T01:30:00.000Z'),
-    task('none-new', '较新无时间', null, '2026-11-26T00:00:00.000Z'),
-    task('morning', '早间任务', '2026-11-26T02:00:00.000Z'),
-    task('overdue', '过期任务', '2026-11-25T23:00:00.000Z'),
-    task('none-old', '较早无时间', null, '2026-11-24T00:00:00.000Z'),
+    {...task,planned_at:'2026-12-21T10:00:00Z'},
+    {...task,planned_at:'2026-12-22T16:00:00Z'},
+    {...task,kind:'routine',occurrence_date:'2026-12-23'},
+    task
   ];
-
-  const selected = logic.selectReminderTasks(tasks).map((t) => t._id);
-  assert.deepStrictEqual(selected, [
-    'overdue',
-    'morning',
-    'future',
-    'none-old',
-    'none-new'
-  ]);
-  assert.strictEqual(logic.pickWindowTasks, undefined, '旧窗口筛选应被替换');
-});
-
-ok('ruleSummary 兜底文案符合示例', () => {
-  const noTime = [
-    { content: '钥匙' },
-    { content: '手机' },
-    { content: '耳机' },
-  ];
-  assert.strictEqual(logic.ruleSummary(noTime, 'morning'), '上午3件：钥匙、手机、耳机');
-
-  const timed = [{ content: '评审会', remind_at: '2026-11-26T02:00:00.000Z' }];
-  assert.strictEqual(logic.ruleSummary(timed, 'morning'), '10点评审会');
-  assert.ok(Array.from(logic.ruleSummary(timed, 'morning')).length <= 20);
-});
-
-ok('formatDate4 / logId / prompt', () => {
-  assert.strictEqual(logic.formatDate4('2026-11-26', '08:30'), '2026年11月26日 08:30');
-  const uid = `u${'a'.repeat(31)}`;
-  assert.strictEqual(logic.logId('2026-11-26', 'morning', uid), `2026-11-26_morning_${uid}`);
-  assert.ok(logic.parseHHmm('08:30') === 510);
-
-  const text = prompt.buildSummaryPrompt(
-    [{ content: '评审会', remind_at: '2026-11-26T02:00:00.000Z' }],
-    'morning'
-  );
-  assert.ok(text.includes('不超过 20'));
-  assert.ok(text.includes('评审会'));
+  assert.equal(review.selectDailyReviewContent({tasks,now}).summary,'今天 1 件，明天 1 件');
 });
 
 async function okAsync(name, fn) {
@@ -469,42 +373,17 @@ async function okAsync(name, fn) {
     assert.strictEqual(p.data.saving, false);
   });
 
-  console.log('[check-f7] cloud loadSettings');
-
-  function fakeDb(resultOrError) {
-    return {
-      collection: () => ({
-        where: () => ({
-          limit: () => ({
-            get: async () => {
-              if (resultOrError instanceof Error) throw resultOrError;
-              return resultOrError;
-            },
-          }),
-        }),
-      }),
+  await okAsync('无设置返回默认时间，存储异常不伪装成未预约', async () => {
+    const {options,db} = require('./fixtures/interaction').setup();
+    const client = require('../cloudfunctions/remind/runtime').createReminder(options).main;
+    const get = ()=>client({action:'getDailyReviewSettings'});
+    assert.equal((await get()).data.settings.time,'20:30');
+    const collection = db.collection.bind(db);
+    db.collection = name=>{
+      if (name==='daily_review_settings') throw Error('storage unavailable');
+      return collection(name);
     };
-  }
-
-  await okAsync('设置不存在时返回默认值，不误报错', async () => {
-    const loaded = await settings.loadSettings(fakeDb({ data: [] }), `u${'a'.repeat(31)}`);
-    assert.strictEqual(loaded.exists, false);
-    assert.strictEqual(loaded.enabled, false);
-    assert.strictEqual(loaded.times[0].time, '08:30');
-  });
-
-  await okAsync('集合不存在时抛出可读错误', async () => {
-    const err = new Error('collection not exists');
-    err.errCode = -502005;
-    let caught = null;
-    try {
-      await settings.loadSettings(fakeDb(err), `u${'b'.repeat(31)}`);
-    } catch (e) {
-      caught = e;
-    }
-    assert.ok(caught);
-    assert.ok(caught.message.includes('创建集合'));
-    assert.strictEqual(caught.code, 'COLLECTION_NOT_EXIST');
+    assert.equal((await get()).code,'INTERNAL');
   });
 
   console.log('[check-f7] 1B home load race');

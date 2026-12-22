@@ -5,9 +5,14 @@
  * 运行：node scripts/check-interaction-v2.js
  */
 const assert = require('assert');
-const path = require('path');
+const taskTime = require('../cloudfunctions/taskCrud/utc8');
+const scenesApi = require('../cloudfunctions/taskCrud/scenes');
+const routinesApi = require('../cloudfunctions/taskCrud/routines');
+const itemsApi = require('../cloudfunctions/taskCrud/items');
+const taskViews = require('../cloudfunctions/taskCrud/task-views');
+const reviewSettings = require('../cloudfunctions/remind/review-settings');
+const dailyReview = require('../cloudfunctions/remind/daily-review');
 
-const ROOT = path.resolve(__dirname, '..');
 let passed = 0;
 
 function ok(name, fn) {
@@ -16,40 +21,37 @@ function ok(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 
-const taskDomain = require(path.join(ROOT, 'cloudfunctions/taskCrud/domain-v2.js'));
-const remindDomain = require(path.join(ROOT, 'cloudfunctions/remind/domain-v2.js'));
-
 ok('UTC+8 自然日键', () => {
   assert.strictEqual(
-    taskDomain.utc8DateKey(new Date('2026-12-22T16:30:00.000Z')),
+    taskTime.utc8DateKey(new Date('2026-12-22T16:30:00.000Z')),
     '2026-12-23'
   );
 });
 
 const DUE = new Date('2026-12-22T12:30:00.000Z');
 ok('UTC+8 加减日与零点', () => {
-  assert.strictEqual(taskDomain.addUtc8Days('2026-12-31', 1), '2027-01-01');
+  assert.strictEqual(taskTime.addUtc8Days('2026-12-31', 1), '2027-01-01');
   assert.strictEqual(
-    taskDomain.utc8DayStart('2026-12-22').toISOString(),
+    taskTime.utc8DayStart('2026-12-22').toISOString(),
     '2026-12-21T16:00:00.000Z'
   );
-  assert.strictEqual(taskDomain.utc8Clock(new Date('2026-12-22T09:05:00.000Z')), '17:05');
+  assert.strictEqual(taskTime.utc8Clock(new Date('2026-12-22T09:05:00.000Z')), '17:05');
 });
 
 ok('场景名校验 1–10 Unicode 字符并拒绝控制字符', () => {
-  assert.strictEqual(taskDomain.normalizeSceneName('  出差  '), '出差');
-  assert.strictEqual(taskDomain.normalizeSceneName('😀'.repeat(10)), '😀'.repeat(10));
-  assert.throws(() => taskDomain.normalizeSceneName('😀'.repeat(11)), /场景名/);
-  assert.throws(() => taskDomain.normalizeSceneName('出差\n清单'), /场景名/);
-  assert.throws(() => taskDomain.normalizeSceneName('   '), /场景名/);
+  assert.strictEqual(scenesApi.normalizeSceneName('  出差  '), '出差');
+  assert.strictEqual(scenesApi.normalizeSceneName('😀'.repeat(10)), '😀'.repeat(10));
+  assert.throws(() => scenesApi.normalizeSceneName('😀'.repeat(11)), /场景名/);
+  assert.throws(() => scenesApi.normalizeSceneName('出差\n清单'), /场景名/);
+  assert.throws(() => scenesApi.normalizeSceneName('   '), /场景名/);
 });
 
 const NOW = new Date('2026-12-22T04:00:00.000Z'); // 2026-12-22 12:00 UTC+8
-const scene0 = taskDomain.createScene({
+const scene0 = scenesApi.createScene({
   id: 's1', uid: 'u1', name: '出差', icon: 'briefcase', scenes: [], now: NOW
 });
 assert.strictEqual(scene0.scene.order, 0);
-const scene2 = taskDomain.createScene({
+const scene2 = scenesApi.createScene({
   id: 's2', uid: 'u1', name: '家里', origin: 'ai', scenes: scene0.scenes, now: NOW
 });
 assert.strictEqual(scene2.scene.order, 1);
@@ -62,7 +64,7 @@ const baseRoutines = [
   { _id: 'r1', uid: 'u1', scene_id: 's1', scene_label_snapshot: '出差' },
 ];
 
-const renamed = taskDomain.renameScene({
+const renamed = scenesApi.renameScene({
   sceneId: 's1', name: '旅行', scenes: scene2.scenes,
   tasks: baseTasks, routines: baseRoutines, now: NOW
 });
@@ -70,7 +72,7 @@ assert.strictEqual(renamed.scene.name, '旅行');
 assert.ok(renamed.tasks.every((t) => t.scene_label_snapshot === '旅行'));
 assert.strictEqual(renamed.routines[0].scene_label_snapshot, '旅行');
 
-const merged = taskDomain.mergeScenes({
+const merged = scenesApi.mergeScenes({
   sourceId: 's1', targetId: 's2', scenes: scene2.scenes,
   tasks: baseTasks, routines: baseRoutines, now: NOW
 });
@@ -78,7 +80,7 @@ assert.strictEqual(merged.scenes.length, 1);
 assert.ok(merged.tasks.every((t) => t.scene_id === 's2' && t.scene_label_snapshot === '家里'));
 assert.strictEqual(merged.routines[0].scene_id, 's2');
 
-const deletedToTarget = taskDomain.deleteScene({
+const deletedToTarget = scenesApi.deleteScene({
   sceneId: 's1', targetSceneId: 's2', scenes: scene2.scenes,
   tasks: baseTasks, routines: baseRoutines, now: NOW
 });
@@ -90,18 +92,18 @@ assert.strictEqual(keptHistory.scene_id, null);
 assert.strictEqual(keptHistory.scene_label_snapshot, '出差');
 assert.strictEqual(deletedToTarget.routines[0].scene_id, 's2');
 
-const deletedToNone = taskDomain.deleteScene({
+const deletedToNone = scenesApi.deleteScene({
   sceneId: 's1', scenes: scene2.scenes, tasks: baseTasks, routines: baseRoutines, now: NOW
 });
 assert.strictEqual(deletedToNone.tasks[0].scene_id, null);
 assert.strictEqual(deletedToNone.tasks[0].scene_label_snapshot, null);
 assert.strictEqual(deletedToNone.routines[0].scene_id, null);
 
-const reordered = taskDomain.reorderScenes({
+const reordered = scenesApi.reorderScenes({
   scenes: scene2.scenes, orderedIds: ['s2', 's1'], now: NOW
 });
 assert.deepStrictEqual(reordered.scenes.map((s) => [s._id, s.order]), [['s2', 0], ['s1', 1]]);
-assert.throws(() => taskDomain.reorderScenes({
+assert.throws(() => scenesApi.reorderScenes({
   scenes: scene2.scenes, orderedIds: ['s2'], now: NOW
 }), /排序/);
 
@@ -110,19 +112,19 @@ ok('日常按 UTC+8 自然日幂等物化', () => {
     _id: 'r1', uid: 'u1', content: '吃维生素', icon_name: 'pill', emoji: '💊',
     scene_id: 's1', scene_label_snapshot: '出差', planned_time: null, active: true
   };
-  const first = taskDomain.materializeRoutineOccurrences({
+  const first = routinesApi.materializeRoutineOccurrences({
     routines: [routine], tasks: [], dateKey: '2026-12-22', now: NOW
   });
   assert.strictEqual(first.created.length, 1);
   assert.strictEqual(first.created[0]._id, 'routine_r1_2026-12-22');
   assert.strictEqual(first.created[0].planned_at, null);
   assert.strictEqual(first.created[0].occurrence_date, '2026-12-22');
-  const second = taskDomain.materializeRoutineOccurrences({
+  const second = routinesApi.materializeRoutineOccurrences({
     routines: [routine], tasks: first.tasks, dateKey: '2026-12-22', now: NOW
   });
   assert.strictEqual(second.created.length, 0);
   assert.strictEqual(second.tasks.length, 1);
-  const inactive = taskDomain.materializeRoutineOccurrences({
+  const inactive = routinesApi.materializeRoutineOccurrences({
     routines: [{ ...routine, active: false }], tasks: [], dateKey: '2026-12-23', now: NOW
   });
   assert.strictEqual(inactive.created.length, 0);
@@ -133,17 +135,17 @@ ok('日常完成只结束当天，次日生成新实例', () => {
     _id: 'r1', uid: 'u1', content: '吃维生素', planned_time: '08:00', active: true,
     scene_id: null, scene_label_snapshot: null
   };
-  const day1 = taskDomain.materializeRoutineOccurrences({
+  const day1 = routinesApi.materializeRoutineOccurrences({
     routines: [routine], tasks: [], dateKey: '2026-12-22', now: NOW
   }).tasks;
-  const done = taskDomain.completeItem({ task: day1[0], now: NOW });
+  const done = itemsApi.completeItem({ task: day1[0], now: NOW });
   assert.strictEqual(done.status, 'done');
   assert.strictEqual(done.kind, 'routine');
   assert.strictEqual(
-    taskDomain.isHistoryVisible({ task: done, now: new Date(NOW.getTime() + 4000) }),
+    taskViews.isHistoryVisible({ task: done, now: new Date(NOW.getTime() + 4000) }),
     false
   );
-  const day2 = taskDomain.materializeRoutineOccurrences({
+  const day2 = routinesApi.materializeRoutineOccurrences({
     routines: [routine], tasks: [done], dateKey: '2026-12-23',
     now: new Date('2026-12-22T16:01:00.000Z')
   });
@@ -159,7 +161,7 @@ ok('打开与关闭每天重复、编辑同步与删除语义', () => {
     planned_at: new Date('2026-12-22T09:00:00.000Z'), status: 'pending',
     created_at: NOW, kind: 'oneoff', routine_id: null, occurrence_date: null
   };
-  const enabled = taskDomain.enableRoutineForTask({
+  const enabled = routinesApi.enableRoutineForTask({
     task: oneoff, routineId: 'r9', now: NOW
   });
   assert.strictEqual(enabled.routine.planned_time, '17:00');
@@ -167,7 +169,7 @@ ok('打开与关闭每天重复、编辑同步与删除语义', () => {
   assert.strictEqual(enabled.task.routine_id, 'r9');
   assert.strictEqual(enabled.task.occurrence_date, '2026-12-22');
 
-  const edited = taskDomain.updateItem({
+  const edited = itemsApi.updateItem({
     task: enabled.task, routine: enabled.routine,
     patch: {
       content: '  倒湿垃圾  ',
@@ -184,7 +186,7 @@ ok('打开与关闭每天重复、编辑同步与删除语义', () => {
   assert.strictEqual(edited.task.content, '倒湿垃圾');
   assert.strictEqual(edited.task.scene_label_snapshot, '家里');
 
-  const disabled = taskDomain.disableRoutineForTask({
+  const disabled = routinesApi.disableRoutineForTask({
     task: edited.task, routine: edited.routine, now: NOW
   });
   assert.strictEqual(disabled.routine.active, false);
@@ -192,7 +194,7 @@ ok('打开与关闭每天重复、编辑同步与删除语义', () => {
   assert.strictEqual(disabled.task.routine_id, null);
   assert.strictEqual(disabled.task.occurrence_date, null);
 
-  const deleted = taskDomain.deleteItem({
+  const deleted = itemsApi.deleteItem({
     task: enabled.task, now: NOW,
     tasks: [
       enabled.task,
@@ -211,32 +213,32 @@ ok('3 秒撤销只作用于最近一条，前一条立即进入历史', () => {
     planned_at: null, created_at: NOW, completed_at: null
   });
   let tasks = [mk('a'), mk('b')];
-  const aDone = taskDomain.completeItem({ task: tasks[0], now: NOW });
+  const aDone = itemsApi.completeItem({ task: tasks[0], now: NOW });
   tasks = [aDone, tasks[1]];
-  let history = taskDomain.getHistoryView(tasks, [], NOW, { undoTaskId: 'a' });
+  let history = taskViews.getHistoryView(tasks, [], NOW, { undoTaskId: 'a' });
   assert.deepStrictEqual(history.records, []);
-  const bDone = taskDomain.completeItem({
+  const bDone = itemsApi.completeItem({
     task: tasks[1], now: new Date(NOW.getTime() + 1000)
   });
   tasks = [aDone, bDone];
-  history = taskDomain.getHistoryView(
+  history = taskViews.getHistoryView(
     tasks, [], new Date(NOW.getTime() + 1500), { undoTaskId: 'b' }
   );
   assert.deepStrictEqual(history.records.map((r) => r._id), ['a']);
-  const restored = taskDomain.restoreLatestCompletion({
+  const restored = itemsApi.restoreLatestCompletion({
     tasks, undoTaskId: 'b', now: new Date(NOW.getTime() + 2000)
   });
   assert.strictEqual(restored.task._id, 'b');
   assert.strictEqual(restored.undoTaskId, null);
-  assert.throws(() => taskDomain.restoreLatestCompletion({ ...restored, now: new Date(+NOW + 2100) }),
+  assert.throws(() => itemsApi.restoreLatestCompletion({ ...restored, now: new Date(+NOW + 2100) }),
     { code: 'UNDO_WINDOW_EXPIRED' });
-  assert.throws(() => taskDomain.restoreLatestCompletion({ tasks, undoTaskId: null, now: new Date(+NOW + 1500) }),
+  assert.throws(() => itemsApi.restoreLatestCompletion({ tasks, undoTaskId: null, now: new Date(+NOW + 1500) }),
     { code: 'UNDO_WINDOW_EXPIRED' });
   assert.strictEqual(restored.tasks.find((t) => t._id === 'b').status, 'pending');
-  assert.throws(() => taskDomain.restoreLatestCompletion({
+  assert.throws(() => itemsApi.restoreLatestCompletion({
     tasks: [aDone], undoTaskId: 'a', now: new Date(NOW.getTime() + 3000)
   }), /3 秒|撤销/);
-  const lateHistory = taskDomain.getHistoryView(
+  const lateHistory = taskViews.getHistoryView(
     [aDone], [], new Date(NOW.getTime() + 3000), { undoTaskId: 'a' }
   );
   assert.deepStrictEqual(lateHistory.records.map((r) => r._id), ['a']);
@@ -285,7 +287,7 @@ ok('全部只返回 pending，固定五组并正确计算 x/y', () => {
       completed_at: new Date('2026-12-21T02:00:00.000Z')
     }
   ];
-  const view = taskDomain.getAllView(tasks, NOW);
+  const view = taskViews.getAllView(tasks, NOW);
   assert.deepStrictEqual(
     view.groups.map((g) => g.key),
     ['past', 'today', 'tomorrow', 'later', 'anytime']
@@ -305,7 +307,7 @@ ok('全部只返回 pending，固定五组并正确计算 x/y', () => {
     later: [0, 1, '0/1'],
     anytime: [1, 2, '1/2']
   });
-  const current = taskDomain.getCurrentTasks(tasks, NOW);
+  const current = taskViews.getCurrentTasks(tasks, NOW);
   assert.ok(current.every((item) => item.status === 'pending'));
   assert.ok(!current.some((item) => item._id === 'routineOld'));
 });
@@ -325,14 +327,14 @@ ok('首页取最近 5 条，场景完整，历史只读倒序', () => {
     kind: 'oneoff', planned_at: null, completed_at: new Date(NOW.getTime() - 5000)
   });
   const scenes = [{ _id: 's1', uid: 'u1', name: '出差' }];
-  const home = taskDomain.getHomeView(tasks, scenes, NOW, 5);
+  const home = taskViews.getHomeView(tasks, scenes, NOW, 5);
   assert.strictEqual(home.items.length, 5);
   assert.strictEqual(home.total, 6);
   assert.strictEqual(home.items[0]._id, 't5');
-  const sceneView = taskDomain.getSceneView(tasks, 's1', scenes, NOW);
+  const sceneView = taskViews.getSceneView(tasks, 's1', scenes, NOW);
   assert.strictEqual(sceneView.items.length, 1);
   assert.strictEqual(sceneView.items[0].sceneLabel, '出差');
-  const history = taskDomain.getHistoryView(tasks, scenes, NOW);
+  const history = taskViews.getHistoryView(tasks, scenes, NOW);
   assert.deepStrictEqual(history.records.map((r) => r._id), ['newDone', 'oldDone']);
 });
 
@@ -341,42 +343,42 @@ ok('跨日的旧实例不能修改或删除仍生效的模板', () => {
   const task = { uid: 'u1', _id: 't', status: 'pending', kind: 'routine',
     routine_id: 'r', occurrence_date: '2026-12-21' };
   const input = { task, routine, tasks: [task], routines: [routine], now: NOW };
-  for (const fn of [taskDomain.updateItem, taskDomain.disableRoutineForTask,
-    taskDomain.completeItem, taskDomain.deleteItem]) {
+  for (const fn of [itemsApi.updateItem, routinesApi.disableRoutineForTask,
+    itemsApi.completeItem, itemsApi.deleteItem]) {
     assert.throws(() => fn(input), { code: 'INVALID_STATE' });
   }
 });
 
 ok('拒绝混入其他用户的数据及重复回写', () => {
   const foreign = { ...baseTasks[0], uid: 'u2', kind: 'oneoff', planned_at: NOW };
-  assert.throws(() => taskDomain.mergeScenes({ sourceId: 's1', targetId: 's2',
+  assert.throws(() => scenesApi.mergeScenes({ sourceId: 's1', targetId: 's2',
     scenes: scene2.scenes, tasks: [foreign] }), { code: 'NOT_FOUND' });
-  assert.throws(() => taskDomain.getAllView([baseTasks[0], foreign], NOW), { code: 'NOT_FOUND' });
-  const settings = remindDomain.reserveDailyReview({ uid: 'u1', now: NOW });
-  assert.throws(() => remindDomain.prepareDailyReview({ settings, tasks: [foreign], now: DUE }),
+  assert.throws(() => taskViews.getAllView([baseTasks[0], foreign], NOW), { code: 'NOT_FOUND' });
+  const settings = reviewSettings.reserveDailyReview({ uid: 'u1', now: NOW });
+  assert.throws(() => dailyReview.prepareDailyReview({ settings, tasks: [foreign], now: DUE }),
     { code: 'INVALID_ARGUMENT' });
-  assert.throws(() => remindDomain.markReviewFailed({ settings: remindDomain.defaultReviewSettings('u1') }),
+  assert.throws(() => dailyReview.markReviewFailed({ settings: reviewSettings.defaultReviewSettings('u1') }),
     { code: 'INVALID_ARGUMENT' });
-  assert.throws(() => remindDomain.markReviewSent({ settings, selection: { totalCount: 0 }, now: DUE }),
+  assert.throws(() => dailyReview.markReviewSent({ settings, selection: { totalCount: 0 }, now: DUE }),
     { code: 'INVALID_ARGUMENT' });
 });
 
 ok('每日回看默认 20:30、预约与改时', () => {
-  const initial = remindDomain.defaultReviewSettings('u1');
+  const initial = reviewSettings.defaultReviewSettings('u1');
   assert.strictEqual(initial.time, '20:30');
   assert.strictEqual(initial.timezone, 'UTC+8');
   assert.strictEqual(initial.reserved, false);
-  const reserved = remindDomain.reserveDailyReview({
+  const reserved = reviewSettings.reserveDailyReview({
     uid: 'u1', settings: initial, now: NOW
   });
   assert.strictEqual(reserved.reserved, true);
   assert.strictEqual(reserved.next_at.toISOString(), DUE.toISOString());
-  assert.strictEqual(remindDomain.getReviewState(reserved), 'reserved');
-  assert.throws(() => remindDomain.reserveDailyReview({
+  assert.strictEqual(reviewSettings.getReviewState(reserved), 'reserved');
+  assert.throws(() => reviewSettings.reserveDailyReview({
     uid: 'u1', settings: reserved, now: NOW
   }), /已预约|重复/);
 
-  const changed = remindDomain.changeDailyReviewTime({
+  const changed = reviewSettings.changeDailyReviewTime({
     settings: reserved, time: '21:15', now: NOW
   });
   assert.strictEqual(changed.time, '21:15');
@@ -384,12 +386,12 @@ ok('每日回看默认 20:30、预约与改时', () => {
   assert.strictEqual(changed.next_at.toISOString(), '2026-12-22T13:15:00.000Z');
   assert.strictEqual(changed.reserved_at.toISOString(), reserved.reserved_at.toISOString());
 
-  const idleChanged = remindDomain.changeDailyReviewTime({
+  const idleChanged = reviewSettings.changeDailyReviewTime({
     settings: initial, time: '19:00', now: NOW
   });
   assert.strictEqual(idleChanged.reserved, false);
   assert.strictEqual(idleChanged.next_at, null);
-  assert.strictEqual(remindDomain.getReviewState(idleChanged), 'idle');
+  assert.strictEqual(reviewSettings.getReviewState(idleChanged), 'idle');
 });
 
 const TOMORROW_DUE = new Date('2026-12-23T12:30:00.000Z');
@@ -420,7 +422,7 @@ ok('回看内容：今天含以往，明天只计有计划的一次性事项，�
     { _id: 'r3', uid: 'u1', content: '已有明日实例', active: true },
     { _id: 'rToday', uid: 'u1', content: '今天日常', active: true }
   ];
-  const selected = remindDomain.selectDailyReviewContent({
+  const selected = dailyReview.selectDailyReviewContent({
     tasks, routines, now: DUE
   });
   assert.strictEqual(selected.todayCount, 3);
@@ -428,22 +430,23 @@ ok('回看内容：今天含以往，明天只计有计划的一次性事项，�
   assert.strictEqual(selected.totalCount, 4);
   assert.strictEqual(selected.summary, '今天 3 件，明天 1 件');
   assert.deepStrictEqual(selected.tomorrowItems.map(item => item._id), ['tomorrow']);
-  assert.strictEqual(remindDomain.selectDailyReviewContent({ routines, tasks: [], now: DUE }).totalCount, 0);
+  assert.strictEqual(dailyReview.selectDailyReviewContent({ routines, tasks: [], now: DUE }).totalCount, 0);
 });
 
 ok('空数据保留授权并顺延，一次授权只发送一次', () => {
-  let settings = remindDomain.reserveDailyReview({
-    uid: 'u1', settings: remindDomain.defaultReviewSettings('u1'), now: NOW
+  let settings = reviewSettings.reserveDailyReview({
+    uid: 'u1', settings: reviewSettings.defaultReviewSettings('u1'), now: NOW
   });
-  const empty = remindDomain.prepareDailyReview({
+  const empty = dailyReview.prepareDailyReview({
+    attemptId: 'empty-attempt',
     settings, tasks: [], routines: [], now: DUE
   });
   assert.strictEqual(empty.action, 'empty');
   assert.strictEqual(empty.settings.reserved, true);
   assert.strictEqual(empty.settings.next_at.toISOString(), TOMORROW_DUE.toISOString());
   assert.strictEqual(empty.log.status, 'empty');
-  assert.strictEqual(empty.log._id, '2026-12-22_u1');
-  const tooEarly = remindDomain.prepareDailyReview({
+  assert.strictEqual(empty.log._id, 'empty-attempt');
+  const tooEarly = dailyReview.prepareDailyReview({
     settings: empty.settings, tasks: [], routines: [],
     now: new Date(DUE.getTime() + 60000)
   });
@@ -454,52 +457,52 @@ ok('空数据保留授权并顺延，一次授权只发送一次', () => {
     _id: 'today', uid: 'u1', content: '带钥匙', status: 'pending', kind: 'oneoff',
     planned_at: new Date('2026-12-23T02:00:00.000Z')
   }];
-  const ready = remindDomain.prepareDailyReview({
+  const ready = dailyReview.prepareDailyReview({
     settings: empty.settings, tasks: content, routines: [], now: TOMORROW_DUE
   });
   assert.strictEqual(ready.action, 'send');
   assert.strictEqual(ready.selection.totalCount, 1);
-  assert.strictEqual(remindDomain.prepareDailyReview({
+  assert.strictEqual(dailyReview.prepareDailyReview({
     settings: ready.settings, tasks: content, now: TOMORROW_DUE
   }).reason, 'in_flight');
-  assert.throws(() => remindDomain.changeDailyReviewTime({
+  assert.throws(() => reviewSettings.changeDailyReviewTime({
     settings: ready.settings, time: '21:00', now: TOMORROW_DUE
   }), { code: 'IN_FLIGHT' });
-  const sent = remindDomain.markReviewSent({
+  const sent = dailyReview.markReviewSent({
     settings: ready.settings, selection: ready.selection, now: TOMORROW_DUE
   });
   assert.strictEqual(sent.settings.reserved, false);
   assert.strictEqual(sent.settings.next_at, null);
   assert.strictEqual(sent.settings.last_sent_at.toISOString(), TOMORROW_DUE.toISOString());
-  assert.strictEqual(remindDomain.getReviewState(sent.settings), 'sent');
+  assert.strictEqual(reviewSettings.getReviewState(sent.settings), 'sent');
   assert.strictEqual(sent.log.status, 'sent');
   assert.strictEqual(sent.log.task_count, 1);
-  const second = remindDomain.prepareDailyReview({
+  const second = dailyReview.prepareDailyReview({
     settings: sent.settings, tasks: content, routines: [],
     now: new Date(TOMORROW_DUE.getTime() + 1000)
   });
   assert.strictEqual(second.action, 'skip');
   assert.strictEqual(second.reason, 'not_reserved');
 
-  const failed = remindDomain.markReviewFailed({
+  const failed = dailyReview.markReviewFailed({
     settings: ready.settings, selection: ready.selection,
     errorCode: '43101', error: '用户拒绝接收', now: TOMORROW_DUE
   });
   assert.strictEqual(failed.settings.reserved, false);
   assert.strictEqual(failed.settings.next_at, null);
-  assert.strictEqual(remindDomain.getReviewState(failed.settings), 'failed');
+  assert.strictEqual(reviewSettings.getReviewState(failed.settings), 'failed');
   assert.deepStrictEqual(failed.settings.last_error, {
     code: '43101', message: '用户拒绝接收', at: TOMORROW_DUE
   });
-  const retryReserved = remindDomain.reserveDailyReview({
+  const retryReserved = reviewSettings.reserveDailyReview({
     uid: 'u1', settings: failed.settings,
     now: new Date('2026-12-23T13:00:00.000Z')
   });
   assert.strictEqual(retryReserved.reserved, true);
   assert.strictEqual(retryReserved.last_error, null);
-  assert.strictEqual(remindDomain.getReviewState(retryReserved), 'reserved');
-  assert.strictEqual(remindDomain.isDevSendAllowed('develop'), true);
-  assert.strictEqual(remindDomain.isDevSendAllowed('release'), false);
+  assert.strictEqual(reviewSettings.getReviewState(retryReserved), 'reserved');
+  assert.strictEqual(dailyReview.isDevSendAllowed('develop'), true);
+  assert.strictEqual(dailyReview.isDevSendAllowed('release'), false);
 });
 
 console.log(`[check-interaction-v2] ${passed} passed`);
