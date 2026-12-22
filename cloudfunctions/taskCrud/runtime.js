@@ -3,7 +3,7 @@ const {createAuthenticator} = require('./vendor/cloud-auth');
 const {check,fields,write,success,failure} = require('./vendor/interaction/operations');
 const {ensureToday} = require('./vendor/interaction/occurrences');
 const {view} = require('./views');
-const {changeScene} = require('./scene-actions');
+const {changeScene,getSceneMergePreview} = require('./scene-actions');
 const {changeItem} = require('./item-actions');
 const {commitReview} = require('./commit-review');
 const {recordAiReview,logMutation} = require('./behavior');
@@ -15,7 +15,8 @@ const schema = {
   completeItem:['taskId'],confirmCompletion:['taskId','completionId'],restoreItem:['taskId','completionId'],
   updateItem:['taskId','patch','revision'],deleteItem:['taskId','revision'],toggleRoutine:['taskId','enabled','revision'],
   createScene:['name','icon','origin'],updateScene:['sceneId','name','icon','sceneRevision'],
-  mergeScene:['sourceId','targetId','sceneRevision'],deleteScene:['sceneId','targetSceneId','sceneRevision'],
+  getSceneMergePreview:['sourceId','targetId'],
+  mergeScene:['sourceId','targetId','sceneRevision','previewKey'],deleteScene:['sceneId','targetSceneId','sceneRevision'],
   reorderScenes:['orderedIds','sceneRevision'],getProfileStats:[],recordAiReview:['review']
 };
 function createTaskCrud(config) {
@@ -29,6 +30,7 @@ function createTaskCrud(config) {
     const writing = !action.startsWith('get') && !['ensureTodayRoutines','recordAiReview'].includes(action);
     fields(e,['action',...schema[action],...(writing?['requestId']:[])]);
     if (action==='recordAiReview') return recordAiReview(e,uid,db,now,logger);
+    if (action==='getSceneMergePreview') return success(await getSceneMergePreview(options,uid,e));
     if (action==='getProfileStats') return success(await getProfileStats(uid,db));
     let dateKey;
     if (['ensureTodayRoutines','getHomeView','getAllView','getSceneView'].includes(action)) {

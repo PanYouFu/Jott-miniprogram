@@ -30,6 +30,7 @@ source 为 text 或 voice。条目可附 created_by（manual 或 ai，默认 man
 ## 写入与冲突
 
 - 编辑、切换重复和删除携带读取时的 revision，版本不符返回 CONFLICT。开启日常的 routineId 由服务端生成。场景合并、删除和排序以读取时的场景版本校验。
+- 详情使用 updateItem 的 patch.routine 一并保存重复状态。场景合并先读 getSceneMergePreview，确认时带回 sceneRevision 和 previewKey。具体计数与失效处理见 [07 章](../../phase1/features/07-交互v2数据契约.md#51-taskcrud)。
 - completeItem 返回 completionId、undoTaskId、undoUntil。restoreItem、confirmCompletion 同时匹配 taskId 和 completionId。离页确认只清理匹配的目标。重复完成不延长窗口，已过期或被覆盖的撤销返回 UNDO_WINDOW_EXPIRED。
 - 写入重放优先查回执。相同 ID 不同负载返回 CONFLICT。除 commitReview 外，重放返回 {idempotent:true,affectedIds}，客户端重新读取最新状态，不复用旧撤销条或旧预约。任何失败均不能返回部分成功。
 - reserveDailyReview 仅在客户端授权 accept 后调用，time 可选。已预约不叠加。发送中返回 IN_FLIGHT。sendDailyReviewNow 默认关闭，只有可信服务端开发环境允许，测试使用替身。定时器不得由客户端 event 冒充。

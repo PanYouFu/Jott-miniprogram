@@ -34,7 +34,9 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   await parse({...e,sceneId});
   assert.equal(calls,3);
   const targetId=(await call(request('createScene',{name:'远行'}))).data.scene._id;
-  await call(request('mergeScene',{sourceId:sceneId,targetId,sceneRevision:3}));
+  const pair = {sourceId:sceneId,targetId};
+  const {sceneRevision,previewKey} = (await call({action:'getSceneMergePreview',...pair})).data;
+  assert((await call(request('mergeScene',{...pair,sceneRevision,previewKey}))).success);
   assert.equal((await parse(e)).data.items[0].scene,null);
   assert.equal(calls,4);
   during=()=>call(request('deleteScene',{sceneId:targetId,sceneRevision:4}));

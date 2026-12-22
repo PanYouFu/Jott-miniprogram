@@ -5,6 +5,24 @@ const { requireCurrent } = require('./task-guards');
 const { enableRoutineForTask, disableRoutineForTask } = require('./routines');
 const { planned } = require('./commit-review');
 
+// 先按最终类型决定日期语义，避免关闭重复时把未来日期折回今天。
+function editDetail(input, patch) {
+  const {routine: repeat, ...fieldsToEdit} = patch;
+  const {task, now, scenes} = input;
+  const repeating = task.kind === 'routine';
+  if (repeating && repeat === false) {
+    check(input.routine?.active, 'INVALID_STATE');
+    const stopped = disableRoutineForTask(input);
+    const edited = items.updateItem({task:stopped.task, now, scenes, patch:fieldsToEdit});
+    return {task:edited.task, routine:stopped.routine};
+  }
+  const edited = items.updateItem({...input, patch:fieldsToEdit});
+  if (!repeating && repeat === true) {
+    return enableRoutineForTask({task:edited.task, now, routineId:id()});
+  }
+  return edited;
+}
+
 function changeItem(options, uid, e) {
   const { taskId, action } = e;
   check(typeof taskId === 'string' && taskId.length);
@@ -14,7 +32,8 @@ function changeItem(options, uid, e) {
     names.push('routines');
   }
   if (action === 'updateItem') {
-    fields(e.patch,['planned_at','content','scene_id']);
+    fields(e.patch,['planned_at','content','scene_id','routine']);
+    if ('routine' in e.patch) check(typeof e.patch.routine === 'boolean');
     check(Object.keys(e.patch).length);
     planned(e.patch.planned_at);
     names.push('scenes');
@@ -50,7 +69,7 @@ function changeItem(options, uid, e) {
         data:{deletedSource:task.created_by,deletedTaskIds:result.deleted_task_ids,deletedRoutineIds:result.deleted_routine_ids} };
     }
     let data;
-    if (action === 'updateItem') data = items.updateItem({...input,patch:e.patch});
+    if (action === 'updateItem') data = editDetail(input,e.patch);
     else {
       check(typeof e.enabled === 'boolean');
       data = e.enabled ? enableRoutineForTask({...input,routineId:id()}) : disableRoutineForTask(input);
