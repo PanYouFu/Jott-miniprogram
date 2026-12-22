@@ -63,35 +63,17 @@
         </view>
       </view>
 
-      <view class="row">
-        <view class="row-left">
-          <jott-icon name="sparkles" size="36" color="#9B6E35" />
-          <text class="row-label">AI 建议</text>
-          <text class="ai-badge">AI</text>
-        </view>
-        <switch checked="{{true}}" disabled="{{true}}" color="#9B6E35" />
-      </view>
-
-      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
+      <view class="row" bindtap="onOpenScenes" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="package" size="36" color="#9B6E35" />
           <text class="row-label">场景管理</text>
         </view>
         <view class="row-right">
-          <text class="row-value">出门·上班·购物</text>
+          <text class="row-value">新建、合并与排序</text>
           <jott-icon name="chevron-right" size="28" color="#827568" />
         </view>
       </view>
 
-      <view class="row" bindtap="onComingSoon" hover-class="row-pressed">
-        <view class="row-left">
-          <jott-icon name="clipboard-paste" size="36" color="#9B6E35" />
-          <text class="row-label">常用模板</text>
-        </view>
-        <view class="row-right">
-          <jott-icon name="chevron-right" size="28" color="#827568" />
-        </view>
-      </view>
     </view>
 
     <view class="group">

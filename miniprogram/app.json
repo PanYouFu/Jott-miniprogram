@@ -9,7 +9,8 @@
     "pages/history/index",
     "pages/feedback/index",
     "pages/about/index",
-    "pages/settings/index"
+    "pages/settings/index",
+    "pages/scene-manage/index"
   ],
   "window": {
     "backgroundColor": "#fff8f3",

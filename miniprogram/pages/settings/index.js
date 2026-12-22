@@ -2,7 +2,7 @@
  * Jott — 「我的」页（F7 1A）
  *
  * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置、历史记录、
- * 反馈建议和关于 Jott 已有真实逻辑，场景管理/常用模板仍为占位提示。
+ * 反馈建议和关于 Jott 已有真实逻辑，场景管理接入动态场景。
  */
 const {
   TEMPLATE_ID,
@@ -310,6 +310,9 @@ Page({
 
   onComingSoon() {
     wx.showToast({ title: '即将上线', icon: 'none' });
+  },
+  onOpenScenes() {
+    wx.navigateTo({ url: '/pages/scene-manage/index' });
   },
 
   onOpenReminder() {

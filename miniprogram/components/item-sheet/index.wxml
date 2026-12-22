@@ -1,0 +1,30 @@
+<view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
+  <view class="sheet" role="dialog" aria-label="事项详情与编辑">
+    <view class="handle"></view>
+    <view class="head">
+      <text class="head-title">{{dirty?'编辑事项':'事项详情'}}</text>
+      <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="onClose"><jott-icon name="chevron-left" size="36" color="#504539"/></button>
+    </view>
+    <scroll-view scroll-y class="body">
+      <view wx:if="{{loading}}" class="center">正在读取…</view>
+      <view wx:elif="{{error && !task}}" class="center"><view>{{error}}</view><button class="retry" bindtap="retryLoad">重新读取</button></view>
+      <view wx:elif="{{task}}">
+        <view wx:if="{{conflictNotice}}" class="notice">{{conflictNotice}}</view>
+        <item-fields value="{{draft}}" scene-options="{{sceneOptions}}" bind:change="onChange"/>
+        <view wx:if="{{error}}" class="error">{{error}}</view>
+      </view>
+    </scroll-view>
+    <view wx:if="{{task && !loading && !confirmingDelete}}" class="dock">
+      <button wx:if="{{!dirty}}" class="primary" disabled="{{saving}}" bindtap="onComplete">{{saving?savingText:'完成'}}</button>
+      <button wx:if="{{dirty}}" class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:'保存修改'}}</button>
+      <button wx:if="{{!dirty}}" class="delete" disabled="{{saving}}" bindtap="onRequestDelete">删除</button>
+      <button wx:if="{{dirty}}" class="cancel" disabled="{{saving}}" bindtap="onClose">取消</button>
+    </view>
+    <view wx:if="{{confirmingDelete}}" class="confirm">
+      <view class="confirm-title">{{task.kind==='routine'?'删除今天这条，并停止以后每天重复？':'确定删除这条记忆吗？'}}</view>
+      <view class="confirm-copy">{{task.kind==='routine'?'今天的事项和未来重复都会删除，其他已记下的事项不受影响。':'删除后无法恢复，这件事不会进入历史。'}}</view>
+      <button class="danger" disabled="{{saving}}" bindtap="onConfirmDelete">{{saving?savingText:'确认删除'}}</button>
+      <button class="cancel" disabled="{{saving}}" bindtap="onCancelDelete">取消</button>
+    </view>
+  </view>
+</view>

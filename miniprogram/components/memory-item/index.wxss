@@ -1,0 +1,24 @@
+:host { display:block; height:100%; }
+.shell { position:relative; width:100%; height:100%; overflow:hidden; border-radius:24rpx; }
+.shell.round { border-radius:50%; }
+.behind { position:absolute; inset:0; display:flex; align-items:center; gap:8px; padding-left:20px; color:#5B6230; background:#F1F3E6; font-size:16px; }
+.behind-ring { position:absolute; inset:0; box-sizing:border-box; border:2px dashed #5B6230; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#5B6230; background:#F1F3E6; }
+.memory { position:relative; width:100%; height:100%; }
+.memory { background:var(--color-card); color:var(--color-text); box-sizing:border-box; display:flex; align-items:center; gap:12px; transition:transform 200ms ease; }
+.dragging .memory { transition:none; }
+.leaving .memory { transition-duration:220ms; }
+.card { padding:16px 20px; border-radius:24rpx; min-height:56px; }
+.copy { min-width:0; flex:1; }
+.title { font-size:32rpx; line-height:48rpx; font-weight:500; word-break:break-all; }
+.meta,.daily { display:flex; align-items:center; flex-wrap:wrap; gap:2px 7px; }
+.meta { margin-top:4px; color:var(--color-text-secondary); font-size:26rpx; line-height:40rpx; }
+.daily { gap:4px; }
+.repeat { width:10px; height:10px; border:1px solid currentColor; border-right-color:transparent; border-radius:50%; position:relative; }
+.repeat::after { content:""; position:absolute; right:0; top:-2px; width:4px; height:4px; border:solid currentColor; border-width:0 1px 1px 0; }
+.orb { width:100%; height:100%; border-radius:50%; overflow:hidden; flex-direction:column; justify-content:center; gap:3px; text-align:center; background:var(--orb-color,#fff); }
+.orb .copy { flex:none; width:79%; }
+.orb .title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:15px; line-height:19px; }
+.orb .meta { font-size:12px; line-height:16px; justify-content:center; gap:0 4px; margin-top:2px; }
+.orb .meta text { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pressed .copy { transform:scale(.985); transition:transform 120ms ease; }
+.fresh { background:#F1F3E6; }
