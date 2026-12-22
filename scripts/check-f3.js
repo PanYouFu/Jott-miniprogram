@@ -528,12 +528,11 @@ async function main() {
     assert.ok(js.includes('Number.isFinite(result.totalPending)'));
     assert.ok(js.includes('this.setData({ scenes, totalPending })'));
 
-    const cloud = fs.readFileSync(
-      path.join(ROOT, 'cloudfunctions/taskCrud/runtime.js'),
-      'utf8'
-    );
-    assert.ok(cloud.includes('totalPending: pendingTotalRes.total'));
-    assert.ok(cloud.includes("status: 'pending'"));
+    const {getHomeView} = require('../cloudfunctions/taskCrud/task-views');
+    const tasks = Array.from({length:7},(_,i)=>({_id:String(i),uid:'a',kind:'oneoff',status:'pending'}));
+    const home = getHomeView(tasks,[],new Date());
+    assert.strictEqual(home.total,7);
+    assert.strictEqual(home.items.length,5);
   });
 
   ok('语音层不包含随机波形或离线隐私文案', () => {
