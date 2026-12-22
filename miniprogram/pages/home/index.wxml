@@ -1,123 +1,62 @@
-<!--
-  Jott · 记一下 — 首页
-
-  设计参考：
-    Stitch Screen: 随记 - 极简记录
-    交互详设:     docs/Jott-interaction-data-model.md 第二章第 1 节
-
-  页面结构（从上到下）：
-    1. 自定义导航栏（问候语 + 设置图标）
-    2. 「记一下」大按钮（视觉核心）
-    3. 场景胶囊 ×3（出门/上班/购物）
-    4. 全部入口（含待办总数）
--->
-
-<view
-  class="page"
-  style="padding-top: {{statusBarHeight}}px;"
-  capture-bind:touchstart="onVoiceTouchStart"
-  capture-bind:touchmove="onVoiceTouchMove"
-  capture-bind:touchend="onVoiceTouchEnd"
-  capture-bind:touchcancel="onVoiceTouchCancel"
-  bindtouchend="onVoiceTouchEnd"
-  bindtouchcancel="onVoiceTouchCancel"
->
-
-  <!-- ============================================================
-       自定义导航栏
-       问候语和设置图标保持左侧同排
-       ============================================================ -->
-  <view class="navbar">
-    <view class="greeting-row">
-      <text class="greeting">{{greeting}}</text>
-      <view class="settings-icon" bindtap="onTapSettings" aria-label="设置">
-        <jott-icon name="settings" size="40" color="#504539" />
-      </view>
-    </view>
+<view class="home" style="padding-top:{{navTop}}px"
+  capture-bind:touchstart="onVoiceTouchStart" capture-bind:touchmove="onVoiceTouchMove"
+  capture-bind:touchend="onVoiceTouchEnd" capture-bind:touchcancel="onVoiceTouchCancel"
+  bindtouchend="onVoiceTouchEnd" bindtouchcancel="onVoiceTouchCancel">
+  <view class="nav" style="padding-right:{{navRight}}px">
+    <text>{{greeting}}</text>
+    <button aria-label="我的" class="profile" bindtap="onTapSettings"><view class="person"></view></button>
   </view>
-
-  <!-- ============================================================
-       主内容区（垂直居中）
-       ============================================================ -->
-  <view class="main-content {{reminderCardVisible ? 'has-reminder-card' : ''}}">
-
-    <view class="jot-button-wrapper">
-      <view
-        class="jot-button {{breathingEnabled ? 'breathing' : ''}}"
-        bindtap="onTapJot"
-        bindlongpress="onLongPressJot"
-        hover-class="jot-button-pressed"
-      >
-        <text class="jot-button-text">记一下</text>
+  <view class="perspectives" wx:if="{{showScenes}}">
+    <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="scene-strip">
+      <view class="strip-inner">
+        <button class="tab {{!sceneId?'selected':''}}" bindtap="onTapScene">现在</button>
+        <button wx:for="{{scenes}}" wx:key="_id" class="tab {{item._id===sceneId?'selected':''}}"
+          data-id="{{item._id}}" bindtap="onTapScene">{{item.name}}</button>
       </view>
-      <text class="jot-button-hint">点按打字 · 长按说话</text>
-    </view>
-
-    <view class="quick-section">
-      <text class="quick-label">场景查看</text>
-      <view class="quick-pills">
-        <view
-          wx:for="{{scenes}}"
-          wx:key="id"
-          class="scene-pill scene-pill-{{item.statusType}}"
-          data-id="{{item.id}}"
-          data-name="{{item.name}}"
-          data-icon="{{item.icon}}"
-          data-status-type="{{item.statusType}}"
-          bindtap="onTapScene"
-          hover-class="quick-pill-pressed"
-        >
-          <text class="scene-pill-icon">{{item.icon}}</text>
-          <text class="scene-pill-name">{{item.name}}</text>
-          <text
-            wx:if="{{item.statusType === 'pending'}}"
-            class="scene-pill-count"
-          >{{item.pendingCount}}</text>
-          <view wx:elif="{{item.statusType === 'done'}}" class="scene-pill-dot is-done"></view>
-          <view wx:else class="scene-pill-dot"></view>
-        </view>
-      </view>
-
-      <view class="all-pill-row">
-        <view class="all-pill" bindtap="onTapAll" hover-class="quick-pill-pressed">
-          <text class="all-pill-text">全部</text>
-          <text wx:if="{{totalPending > 0}}" class="all-pill-count">{{totalPending}}</text>
-          <text class="all-pill-arrow">›</text>
-        </view>
-      </view>
-    </view>
-
+    </scroll-view>
+    <button class="add" aria-label="新增场景" bindtap="onManageScenes"><jott-icon name="plus" size="40" color="#504539"/></button>
   </view>
-
-  <!-- F7 首次进入：开启提醒提示卡（固定底部，避免被屏幕高度截断） -->
-  <view wx:if="{{reminderCardVisible}}" class="reminder-card-dock">
-    <view class="reminder-card">
-      <view class="reminder-card-top">
-        <view class="reminder-icon">
-          <jott-icon name="bell" size="40" color="#6B4A1F" />
-        </view>
-        <view class="reminder-copy">
-          <view class="reminder-title">
-            <text>开启待办提醒</text>
-            <text class="reminder-dot"></text>
-          </view>
-          <text class="reminder-desc">准时通知出门、打卡等重要事项，不再遗漏。</text>
-        </view>
-      </view>
-
-      <view class="reminder-actions">
-        <text class="reminder-later" bindtap="onDismissReminder">以后再说</text>
-        <view class="reminder-enable" bindtap="onEnableReminder" hover-class="reminder-enable-pressed">
-          开启提醒
-        </view>
-      </view>
-    </view>
+  <view wx:if="{{sceneId}}" class="modes">
+    <button class="{{mode==='bubble'?'active':''}}" data-mode="bubble" bindtap="onMode">气泡</button>
+    <button class="{{mode==='list'?'active':''}}" data-mode="list" bindtap="onMode">列表</button>
+    <button class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
   </view>
-
-  <voice-capture
-    visible="{{voiceVisible}}"
-    state="{{voiceState}}"
-    duration-text="{{voiceDurationText}}"
-  />
-
+  <button wx:if="{{error}}" class="retry" bindtap="retry">{{error}}</button>
+  <scroll-view class="viewport" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}"
+    bindscrolltolower="loadMore" lower-threshold="100">
+    <view wx:if="{{loading && !items.length}}" class="waiting">正在读取…</view>
+    <view wx:elif="{{empty}}" class="intro">
+      <view class="headline">有什么想记下的？</view>
+      <view>把容易忘的念头放下来，剩下的交给我。</view>
+    </view>
+    <view wx:elif="{{!items.length && sceneId && !error}}" class="waiting">这里还没有记下的事</view>
+    <view wx:elif="{{items.length}}" class="{{mode==='bubble'?'cluster':'list'}}"
+      style="{{mode==='bubble'?'height:'+canvasHeight+'px':''}}">
+      <view wx:for="{{items}}" wx:key="_id" class="{{mode==='bubble'?'ball':'line'}}"
+        style="{{mode==='bubble'?'left:'+slots[index].x+'px;top:'+slots[index].y+'px;width:'+slots[index].size+'px;height:'+slots[index].size+'px':''}}">
+        <memory-item item="{{item}}" bubble="{{mode==='bubble'}}" diameter="{{mode==='bubble' ? slots[index].size : 0}}"
+          in-scene="{{!!sceneId}}" highlighted="{{highlighted[item._id]}}" busy="{{completing[item._id]}}"
+          bind:detail="onDetail" bind:complete="onComplete"/>
+      </view>
+      <button wx:if="{{!sceneId}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
+    </view>
+    <button wx:if="{{nextCursor}}" class="retry" bindtap="loadMore">{{loadingMore?'加载中…':moreError?'加载失败，点此重试':'加载更多'}}</button>
+  </scroll-view>
+  <view class="dock">
+    <button class="jot" bindtap="onTapJot" bindlongpress="onLongPressJot" hover-class="pressed">
+      <jott-icon name="pencil" size="38" color="#060606"/><text>记一下</text>
+      <jott-icon name="mic" size="40" color="#060606"/>
+    </button>
+    <button class="routine" bindtap="onDaily"><view class="loop"></view>{{empty?'':'或者，'}}记一下日常</button>
+    <button wx:if="{{empty}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
+  </view>
+  <voice-capture visible="{{voiceVisible}}" state="{{voiceState}}" duration-text="{{voiceDurationText}}"/>
+  <view wx:if="{{undoVisible}}" class="undo" aria-live="polite">
+    <text class="undo-text">已完成「{{undoText}}」</text>
+    <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
+  </view>
+  <capture-sheet id="capture" bind:close="onCaptureClose" bind:saved="onCaptureSaved"/>
+  <item-sheet id="itemSheet" visible="{{detailVisible}}" task-id="{{detailTaskId}}" scenes="{{scenes}}"
+    bind:close="onDetailClose" bind:saved="onDetailSaved" bind:deleted="onDetailDeleted"
+    bind:completed="onDetailCompleted" bind:missing="onDetailMissing"/>
 </view>

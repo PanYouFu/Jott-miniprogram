@@ -192,87 +192,18 @@ ok('总开关开启时档位开关可切换', () => {
   assert.strictEqual(c.data.draftTimes[0].enabled, false);
 });
 
-console.log('[check-f7] 1B home card');
-
-global.getApp = () => ({ globalData: { currentScene: null } });
-global.Page = (def) => { global.__lastPage = def; };
-require(path.join(ROOT, 'miniprogram/pages/home/index.js'));
-const homeDef = global.__lastPage;
-
-function makeHome() {
-  const p = Object.create(homeDef);
-  p.data = JSON.parse(JSON.stringify(homeDef.data));
-  p.setData = function (patch) { Object.assign(this.data, patch); };
-  return p;
-}
-
 let lastSave = null;
 if (!global.wx.cloud) global.wx.cloud = {};
 global.wx.showToast = () => {};
-global.wx.cloud.callFunction = (opts) => {
-  lastSave = opts && opts.data;
-  return Promise.resolve({
-    result: {
-      success: true,
-      settings: {
-        enabled: lastSave ? lastSave.enabled : false,
-        times: lastSave ? lastSave.times : times(),
-        prompted_at: 'x',
-      },
-    },
-  });
-};
+global.Page = (def) => { global.__lastPage = def; };
 
-ok('首页开启提醒：接受后保存 enabled=true', () => {
-  lastSave = null;
-  global.wx.requestSubscribeMessage = (opts) => {
-    opts.success({ [reminder.TEMPLATE_ID]: 'accept' });
-  };
-  const p = makeHome();
-  p.onEnableReminder();
-  assert.ok(lastSave);
-  assert.strictEqual(lastSave.action, 'saveSettings');
-  assert.strictEqual(lastSave.enabled, true);
-  assert.strictEqual(lastSave.prompted, true);
-  assert.strictEqual(lastSave.times.length, 3);
-  assert.strictEqual(p.data.reminderCardVisible, false);
-});
-
-ok('首页开启提醒：拒绝后保存 enabled=false', () => {
-  lastSave = null;
-  global.wx.requestSubscribeMessage = (opts) => {
-    opts.success({ [reminder.TEMPLATE_ID]: 'reject' });
-  };
-  const p = makeHome();
-  p.onEnableReminder();
-  assert.ok(lastSave);
-  assert.strictEqual(lastSave.enabled, false);
-  assert.strictEqual(lastSave.prompted, true);
-  assert.strictEqual(p.data.reminderCardVisible, false);
-});
-
-ok('首页授权技术失败：不写 prompted，只本次隐藏', () => {
-  lastSave = null;
-  global.wx.requestSubscribeMessage = (opts) => {
-    opts.fail(new Error('boom'));
-  };
-  const p = makeHome();
-  p.data.reminderCardVisible = true;
-  p.onEnableReminder();
-  assert.strictEqual(lastSave, null);
-  assert.strictEqual(p.data.reminderCardVisible, false);
-  assert.strictEqual(p._reminderCardFailed, true);
-});
-
-ok('首页以后再说：写 prompted 并隐藏卡片', () => {
-  lastSave = null;
-  const p = makeHome();
-  p.data.reminderCardVisible = true;
-  p.onDismissReminder();
-  assert.ok(lastSave);
-  assert.strictEqual(lastSave.enabled, false);
-  assert.strictEqual(lastSave.prompted, true);
-  assert.strictEqual(p.data.reminderCardVisible, false);
+ok('首页已移除旧首次提醒卡和三档写入', () => {
+  const fs = require('fs');
+  const wxml = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.wxml'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.js'), 'utf8');
+  assert.strictEqual(wxml.includes('reminder-card'), false);
+  assert.strictEqual(js.includes('loadReminderCard'), false);
+  assert.strictEqual(js.includes("action: 'saveSettings'"), false);
 });
 
 ok('今日统计含逾期，明日排除未来日常，摘要不含原文', () => {
@@ -384,36 +315,6 @@ async function okAsync(name, fn) {
       return collection(name);
     };
     assert.equal((await get()).code,'INTERNAL');
-  });
-
-  console.log('[check-f7] 1B home load race');
-
-  await okAsync('旧的 getSettings 不覆盖已点“以后再说”的状态', async () => {
-    storage = {};
-    let resolveGet = null;
-    global.wx.cloud.callFunction = (opts) => {
-      if (opts.data.action === 'getSettings') {
-        return new Promise((resolve) => { resolveGet = resolve; });
-      }
-      lastSave = opts.data;
-      return Promise.resolve({ result: { success: true } });
-    };
-
-    const p = makeHome();
-    p.loadReminderCard();
-    p.onDismissReminder();
-
-    resolveGet({
-      result: {
-        success: true,
-        enabled: false,
-        prompted_at: null,
-        times: times(),
-      },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    assert.strictEqual(p.data.reminderCardVisible, false);
   });
 
   console.log(`[check-f7] ${passed} passed`);

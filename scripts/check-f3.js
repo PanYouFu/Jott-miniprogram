@@ -511,22 +511,23 @@ async function main() {
     assert.ok(wxml.includes('capture-bind:touchend="onVoiceTouchEnd"'));
     assert.ok(wxml.includes('bindtouchend="onVoiceTouchEnd"'));
     assert.ok(wxml.includes('<voice-capture'));
-    assert.ok(wxml.includes('class="scene-pill '));
-    assert.ok(wxml.includes('场景查看'));
-    assert.ok(wxml.includes('class="greeting-row"'));
-    assert.ok(wxml.includes('class="all-pill-row"'));
-    assert.ok(wxml.includes('class="all-pill"'));
-    assert.ok(wxml.includes('class="all-pill-count"'));
-    assert.strictEqual(wxml.includes('scene-block'), false);
-    assert.strictEqual(wxml.includes('recent-capsule'), false);
+    assert.ok(wxml.includes('wx:if="{{showScenes}}"'));
+    assert.ok(wxml.includes('wx:if="{{empty}}"'));
+    assert.ok(wxml.includes('<capture-sheet'));
+    assert.ok(wxml.includes('<item-sheet'));
+    assert.ok(wxml.includes('wx:if="{{undoVisible}}"'));
+    assert.strictEqual(wxml.includes('reminderCardVisible'), false);
+    assert.strictEqual(wxml.includes('出门'), false);
 
     const js = fs.readFileSync(
       path.join(ROOT, 'miniprogram/pages/home/index.js'),
       'utf8'
     );
-    assert.ok(js.includes('pendingCount: status.pendingCount'));
-    assert.ok(js.includes('Number.isFinite(result.totalPending)'));
-    assert.ok(js.includes('this.setData({ scenes, totalPending })'));
+    assert.ok(js.includes("api.task('getHomeView')"));
+    assert.ok(js.includes("api.task('getSceneView'"));
+    assert.ok(js.includes('startCapture(false'));
+    assert.strictEqual(js.includes('loadReminderCard'), false);
+    assert.strictEqual(js.includes('getSceneStatus'), false);
 
     const {getHomeView} = require('../cloudfunctions/taskCrud/task-views');
     const tasks = Array.from({length:7},(_,i)=>({_id:String(i),uid:'a',kind:'oneoff',status:'pending'}));
@@ -607,7 +608,7 @@ async function main() {
     assert.ok(js.includes('_parseVoiceText'));
   });
 
-  ok('语音 ASR 完成后立即进入结果页并由结果页解析', () => {
+  ok('语音 ASR 完成后进入同层记录层，旧页面保留独立链路', () => {
     const home = fs.readFileSync(
       path.join(ROOT, 'miniprogram/pages/home/index.js'),
       'utf8'
@@ -620,13 +621,16 @@ async function main() {
       path.join(ROOT, 'miniprogram/pages/scene-empty/index.js'),
       'utf8'
     );
-    assert.ok(home.includes('parseOnLoad: true'));
+    assert.ok(home.includes('capture.receiveVoice(result.text)'));
+    assert.strictEqual(home.includes('pages/ai-result/index'), false);
     assert.ok(scene.includes('parseOnLoad: true'));
     assert.ok(text.includes("_navigateToResult([], 'voice', result.text, true)"));
-    for (const source of [home, text, scene]) {
+    for (const source of [text, scene]) {
       assert.ok(source.includes('ensureRecordPermission'));
       assert.ok(source.includes('_voiceTouchHeld'));
     }
+    assert.ok(home.includes('ensureRecordPermission'));
+    assert.ok(home.includes('_voiceTouchHeld'));
   });
 
   ok('语音能力明确标记 amplitude=false', async () => {
