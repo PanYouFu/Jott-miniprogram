@@ -1,0 +1,17 @@
+.fields { color:var(--color-text); }
+.field-label { font-size:13px; color:var(--color-text-secondary); margin:14px 0 7px; }
+.content,.choice,.proposal { width:100%; box-sizing:border-box; border-radius:12px; background:var(--color-card); padding:14px 16px; font-size:16px; line-height:24px; text-align:left; }
+.content { min-height:76px; max-height:180px; }
+.choice { min-height:48px; display:flex; align-items:center; }
+.inline { display:flex; align-items:center; gap:10px; }
+.inline .choice { flex:1; }
+.subtle { color:var(--color-text-secondary); font-size:13px; padding:0 8px; }
+.pickers { margin-top:8px; }
+.pickers picker { flex:1; }
+.hint { font-size:12px; line-height:18px; color:var(--color-text-muted); margin-top:4px; }
+.error { color:var(--color-danger); }
+.proposal { margin-top:8px; padding:10px 14px; }
+.proposal-input { font-size:16px; line-height:24px; min-height:32px; }
+.proposal text { font-size:12px; color:var(--color-text-muted); }
+.repeat { justify-content:space-between; margin-top:16px; padding:14px 16px; background:var(--color-card); border-radius:12px; }
+.repeat-title { font-size:16px; line-height:24px; }

@@ -1,0 +1,28 @@
+<view class="fields">
+  <view class="field-label">事项内容</view>
+  <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height placeholder="写点要记住的事"
+    aria-label="事项内容" bindinput="onContent"/>
+  <view wx:if="{{tooLong}}" class="hint error">已超过 500 字，请精简后保存 <text>{{count}}/500</text></view>
+  <view wx:elif="{{count>350}}" class="hint">{{count}}/500</view>
+  <view class="field-label">计划时间</view>
+  <view class="inline">
+    <button class="choice" bindtap="onToggleTime">{{hasTime ? (value.routine ? '每天 ' + timeValue : dateValue + ' ' + timeValue) : '未设置'}}</button>
+    <button wx:if="{{hasTime}}" class="subtle" bindtap="onToggleTime">清除时间</button>
+  </view>
+  <view wx:if="{{hasTime}}" class="inline pickers">
+    <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate"><view class="choice">选择日期</view></picker>
+    <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="choice">选择时间</view></picker>
+  </view>
+  <view class="field-label">场景</view>
+  <picker mode="selector" range="{{sceneOptions}}" range-key="label" value="{{sceneIndex}}" bindchange="onScene">
+    <view class="choice">{{sceneOptions[sceneIndex].label || '未归类'}}</view>
+  </picker>
+  <view wx:if="{{isProposal}}" class="proposal">
+    <input class="proposal-input" value="{{proposalName}}" maxlength="10" placeholder="给新场景起个名字" aria-label="新场景名称" bindinput="onProposal"/>
+    <text>保存时创建新场景</text>
+  </view>
+  <view class="inline repeat">
+    <view><view class="repeat-title">每天重复</view><view class="hint">完成后明天会再出现</view></view>
+    <switch checked="{{value.routine}}" color="#9B6E35" aria-label="每天重复" bindchange="onRoutine"/>
+  </view>
+</view>
