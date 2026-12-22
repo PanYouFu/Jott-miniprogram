@@ -78,3 +78,7 @@
 - 未修改 `tasks`、`behavior_logs`、`reminder_settings`、`reminder_logs` 的既有数据。
 
 第 2 项客户端拒绝读写与第 3 项真实会话下的 `ensureUser` 幂等，仍需按上节在微信开发者工具中完成运行态验收。
+
+## Slice 02 本地声明（尚未配置云端）
+
+六个 rules 文件均禁止客户端读写。查询索引见 [07 章](../../docs/phase1/features/07-交互v2数据契约.md#32-查询与索引)。interaction_operations 主键隔离每位用户的 head 和 receipt，仅 receipt 顶层 expiresAt 适用 TTL，24 小时后逻辑拒绝重放。上线前核实 TTL、事务容量和账号清理时删除两类记录。taskCrud 和 remind 需要一致的独立服务端 INTERACTION_OPERATION_KEY，缺少配置时拒绝业务写入。禁止将值写进仓库。
