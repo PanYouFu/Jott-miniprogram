@@ -15,14 +15,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const LOCK_TTL_MS = 30 * 1000;
 const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
-const ALLOWED_SCENES = Object.freeze({
-  '出门': '出门',
-  goout: '出门',
-  '上班': '上班',
-  work: '上班',
-  '购物': '购物',
-  shop: '购物'
-});
+
 
 const ALLOWED_ICON_NAMES = new Set((ICONS || []).map((item) => item && item.name).filter(Boolean));
 const WARNING_ORDER = ['output_truncated', 'item_truncated', 'invalid_fields', 'invalid_time'];
@@ -121,7 +114,10 @@ function normalizeTime(raw, now, warnings) {
   const timestamp = parsed ? parsed.getTime() : NaN;
   const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
   const valid = time
+    && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$/.test(time)
     && Number.isFinite(timestamp)
+    && new Date(time.slice(0,10)+'T00:00:00Z').toISOString().slice(0,10)===time.slice(0,10)
+    && Number(time.slice(11,13))<24
     && timestamp >= nowMs - PAST_WINDOW_MS
     && timestamp <= nowMs + FUTURE_WINDOW_MS;
   if (!valid) {
@@ -142,15 +138,25 @@ function normalizeTimeDisplay(raw, warnings) {
   return sliceUnicode(text, MAX_TIME_DISPLAY_CHARS);
 }
 
-function normalizeScene(raw, warnings) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  if (typeof raw !== 'string') {
-    warnings.add('invalid_fields');
-    return null;
+function normalizeScene(raw, warnings, scenes, proposals) {
+  if (raw == null) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    if (Object.keys(raw).length===1 && scenes.some(s=>s.id===raw.id)) return {id:raw.id};
+    const {proposalId,name,icon=null} = raw;
+    if (Object.keys(raw).every(k=>['name','icon','proposalId'].includes(k))
+      && typeof proposalId==='string' && proposalId.trim() && typeof name==='string'
+      && name.trim() && Array.from(name.trim()).length<=10 && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/u.test(name)
+      && (icon===null || ALLOWED_ICON_NAMES.has(icon))) {
+      const proposal = {proposalId,name:name.trim(),icon};
+      const prior = proposals.get(proposalId);
+      if (!prior || (prior.name===proposal.name && prior.icon===icon)) {
+        proposals.set(proposalId,proposal);
+        return proposal;
+      }
+    }
   }
-  const mapped = ALLOWED_SCENES[raw.trim()];
-  if (!mapped) warnings.add('invalid_fields');
-  return mapped || null;
+  warnings.add('invalid_fields');
+  return null;
 }
 
 function normalizeIcon(raw, warnings) {
@@ -180,7 +186,8 @@ function orderedWarnings(set) {
  * 把模型 JSON 收敛成稳定输出。整体结构错误抛 PolicyError(AI_RESPONSE_INVALID)，
  * 单项字段问题只局部修正并写 warnings。
  */
-function normalizeModelOutput(parsed, now) {
+function normalizeModelOutput(parsed, now, scenes = []) {
+  const proposals = new Map();
   const rawItems = Array.isArray(parsed)
     ? parsed
     : (parsed && typeof parsed === 'object' && Array.isArray(parsed.items) ? parsed.items : null);
@@ -216,7 +223,7 @@ function normalizeModelOutput(parsed, now) {
       : normalizeTimeDisplay(raw.timeDisplay, warnings);
     if (timeResult.invalid) item.warning = 'invalid_time';
 
-    item.scene = normalizeScene(raw.scene, warnings);
+    item.scene = normalizeScene(raw.scene, warnings, scenes, proposals);
     item.icon_name = normalizeIcon(raw.icon_name, warnings);
     item.emoji = normalizeEmoji(raw.emoji);
     items.push(item);
@@ -230,7 +237,7 @@ function normalizeModelOutput(parsed, now) {
   };
 }
 
-function parseModelContent(content, now) {
+function parseModelContent(content, now, scenes) {
   if (typeof content !== 'string' || !content.trim()) {
     throw new PolicyError('AI_RESPONSE_INVALID');
   }
@@ -240,7 +247,7 @@ function parseModelContent(content, now) {
   } catch (error) {
     throw new PolicyError('AI_RESPONSE_INVALID');
   }
-  return normalizeModelOutput(parsed, now);
+  return normalizeModelOutput(parsed, now, scenes);
 }
 
 function cacheDocumentId(input) {
@@ -250,7 +257,7 @@ function cacheDocumentId(input) {
     String(value.uid || ''),
     String(value.normalizedText || ''),
     String(value.promptVersion || ''),
-    String(value.date || '')
+    String(value.date || ''), value.context
   ]);
   const digest = crypto.createHmac('sha256', String(value.secret)).update(material).digest('hex');
   return `c_${digest}`;
@@ -265,7 +272,6 @@ function uidLogHash(uid) {
 
 module.exports = {
   ALLOWED_ICON_NAMES,
-  ALLOWED_SCENES,
   CACHE_TTL_MS,
   LOCK_TTL_MS,
   MAX_INPUT_CHARS,

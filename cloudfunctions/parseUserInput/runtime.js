@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { createAuthenticator } = require('./vendor/cloud-auth');
 const { isDocumentNotFound } = require('./vendor/cloud-auth/auth');
 const { buildSystemPrompt, PROMPT_VERSION } = require('./prompt');
+const {head,scan} = require('./vendor/interaction/operations');
 const policy = require('./policy');
 
 const ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
@@ -21,6 +22,9 @@ const LOCK_POLL_MS = 100;
 const LOG_SAMPLE_BYTES = 8;
 
 const ERROR_DEFS = Object.freeze({
+  CONFLICT: { message:'场景已变化，请刷新',retryable:false },
+  INVALID_ARGUMENT: { message:'请求参数无效',retryable:false },
+  NOT_FOUND: { message:'场景不存在',retryable:false },
   INPUT_EMPTY: { message: '请输入内容', retryable: false },
   INPUT_TOO_LONG: { message: '内容太长，请精简到 1000 字以内', retryable: false },
   AI_RATE_LIMITED: { message: '操作有点频繁，请稍后再试', retryable: true },
@@ -60,17 +64,12 @@ function stripId(document) {
   return next;
 }
 
-function failure(code, rawText) {
+function failure(code) {
   const definition = ERROR_DEFS[code] || ERROR_DEFS.AI_UNAVAILABLE;
-  const response = {
-    success: false,
-    code: ERROR_DEFS[code] ? code : 'AI_UNAVAILABLE',
-    error: definition.message,
-    retryable: definition.retryable,
-    items: []
+  return {
+    success:false, code:ERROR_DEFS[code] ? code : 'AI_UNAVAILABLE',
+    error:definition.message, retryable:definition.retryable
   };
-  if (typeof rawText === 'string') response.rawText = rawText;
-  return response;
 }
 
 function isTimeoutError(error) {
@@ -368,7 +367,11 @@ function createParseRuntime(options) {
         whitelist,
         truncated: Boolean(info.truncated)
       });
-      return response;
+      if (!response.success) return response;
+      const {success,items,...metadata} = response;
+      return {success,data:{...metadata,items:items.map(({time,content,icon_name,emoji,scene})=>({
+        content,planned_at:time ? new Date(time).toISOString() : null,icon_name,emoji,scene
+      }))}};
     }
 
     let trustedContext = null;
@@ -388,23 +391,27 @@ function createParseRuntime(options) {
       });
     }
     uid = authResult.context.uid;
+    if (input.action!=='parse' || Object.keys(input).some(k=>!['action','text','source','sceneId'].includes(k))
+      || (input.source!==undefined && !['text','voice'].includes(input.source))) {
+      return finish(failure('INVALID_ARGUMENT'));
+    }
 
     const normalizedText = policy.normalizeInputText(rawInput);
     inputChars = policy.countUnicodeChars(normalizedText);
     if (!normalizedText) {
-      return finish(failure('INPUT_EMPTY', rawInput), {
+      return finish(failure('INPUT_EMPTY'), {
         status: 'validation_error',
         errorCode: 'INPUT_EMPTY'
       });
     }
     if (inputChars > policy.MAX_INPUT_CHARS) {
-      return finish(failure('INPUT_TOO_LONG', rawInput), {
+      return finish(failure('INPUT_TOO_LONG'), {
         status: 'validation_error',
         errorCode: 'INPUT_TOO_LONG'
       });
     }
     if (!apiKey) {
-      return finish(failure('AI_NOT_CONFIGURED', rawInput), {
+      return finish(failure('AI_NOT_CONFIGURED'), {
         status: 'error',
         errorCode: 'AI_NOT_CONFIGURED'
       });
@@ -420,7 +427,7 @@ function createParseRuntime(options) {
       try {
         logger.error('[parseUserInput] whitelist lookup failed');
       } catch (logError) {}
-      return finish(failure('AI_UNAVAILABLE', rawInput), {
+      return finish(failure('AI_UNAVAILABLE'), {
         status: 'error',
         errorCode: 'AI_UNAVAILABLE'
       });
@@ -434,13 +441,13 @@ function createParseRuntime(options) {
         try {
           logger.error('[parseUserInput] usage transaction failed');
         } catch (logError) {}
-        return finish(failure('AI_UNAVAILABLE', rawInput), {
+        return finish(failure('AI_UNAVAILABLE'), {
           status: 'error',
           errorCode: 'AI_UNAVAILABLE'
         });
       }
       if (!minute.allowed) {
-        return finish(failure('AI_RATE_LIMITED', rawInput), {
+        return finish(failure('AI_RATE_LIMITED'), {
           status: 'limited',
           errorCode: 'AI_RATE_LIMITED',
           limitReason: 'minute'
@@ -448,12 +455,19 @@ function createParseRuntime(options) {
       }
     }
 
+    const sceneId = input.sceneId ?? null;
+    const {sceneRevision} = await head(db,uid);
+    const scenes = (await scan(db,'scenes',{uid})).map(({_id,name})=>({id:_id,name}));
+    const context = {sceneRevision,sceneId,scenes};
+    const changed = async()=> (await head(db,uid)).sceneRevision !== sceneRevision;
+    if (await changed()) return finish(failure('CONFLICT'));
+    if (sceneId!==null && !scenes.some(s=>s.id===sceneId)) return finish(failure('NOT_FOUND'));
     const cacheId = policy.cacheDocumentId({
       uid,
       normalizedText,
       promptVersion,
       date,
-      secret: apiKey
+      context, secret: apiKey
     });
 
     let cacheState;
@@ -463,19 +477,20 @@ function createParseRuntime(options) {
       try {
         logger.error('[parseUserInput] cache transaction failed');
       } catch (logError) {}
-      return finish(failure('AI_UNAVAILABLE', rawInput), {
+      return finish(failure('AI_UNAVAILABLE'), {
         status: 'error',
         errorCode: 'AI_UNAVAILABLE'
       });
     }
 
     if (cacheState.kind === 'busy') {
-      return finish(failure('AI_IN_PROGRESS', rawInput), {
+      return finish(failure('AI_IN_PROGRESS'), {
         status: 'limited',
         errorCode: 'AI_IN_PROGRESS'
       });
     }
     if (cacheState.kind === 'hit') {
+      if (await changed()) return finish(failure('CONFLICT'));
       const cached = cacheState.document;
       return finish({
         success: true,
@@ -495,7 +510,7 @@ function createParseRuntime(options) {
     const remainingBeforeBudget = FUNCTION_SAFE_BUDGET_MS - Math.max(0, monotonic() - startedAt);
     if (remainingBeforeBudget < MIN_UPSTREAM_BUDGET_MS + 200) {
       await releaseLock(cacheId, requestId, at);
-      return finish(failure('AI_UPSTREAM_TIMEOUT', rawInput), {
+      return finish(failure('AI_UPSTREAM_TIMEOUT'), {
         status: 'error',
         errorCode: 'AI_UPSTREAM_TIMEOUT',
         limitReason: 'function_budget'
@@ -511,14 +526,14 @@ function createParseRuntime(options) {
         try {
           logger.error('[parseUserInput] budget transaction failed');
         } catch (logError) {}
-        return finish(failure('AI_UNAVAILABLE', rawInput), {
+        return finish(failure('AI_UNAVAILABLE'), {
           status: 'error',
           errorCode: 'AI_UNAVAILABLE'
         });
       }
       if (!budget.ok) {
         await releaseLock(cacheId, requestId, at);
-        return finish(failure(budget.code, rawInput), {
+        return finish(failure(budget.code), {
           status: 'limited',
           errorCode: budget.code,
           limitReason: budget.reason
@@ -531,7 +546,7 @@ function createParseRuntime(options) {
     const upstreamTimeoutMs = Math.min(UPSTREAM_TIMEOUT_MS, remainingMs);
     if (upstreamTimeoutMs < MIN_UPSTREAM_BUDGET_MS) {
       await releaseLock(cacheId, requestId, at);
-      return finish(failure('AI_UPSTREAM_TIMEOUT', rawInput), {
+      return finish(failure('AI_UPSTREAM_TIMEOUT'), {
         status: 'error',
         errorCode: 'AI_UPSTREAM_TIMEOUT',
         limitReason: 'function_budget'
@@ -550,7 +565,7 @@ function createParseRuntime(options) {
           model: DEEPSEEK_MODEL,
           messages: [
             { role: 'system', content: buildSystemPrompt() },
-            { role: 'user', content: normalizedText }
+            { role: 'user', content: JSON.stringify({text:normalizedText,scenes,sceneId}) }
           ],
           temperature: 0.1,
           max_tokens: MAX_TOKENS,
@@ -561,7 +576,7 @@ function createParseRuntime(options) {
     } catch (error) {
       await releaseLock(cacheId, requestId, at);
       const code = isTimeoutError(error) ? 'AI_UPSTREAM_TIMEOUT' : 'AI_UPSTREAM_ERROR';
-      return finish(failure(code, rawInput), {
+      return finish(failure(code), {
         status: 'error',
         errorCode: code
       });
@@ -569,7 +584,7 @@ function createParseRuntime(options) {
 
     if (!response || !response.ok) {
       await releaseLock(cacheId, requestId, at);
-      return finish(failure('AI_UPSTREAM_ERROR', rawInput), {
+      return finish(failure('AI_UPSTREAM_ERROR'), {
         status: 'error',
         errorCode: 'AI_UPSTREAM_ERROR'
       });
@@ -580,7 +595,7 @@ function createParseRuntime(options) {
       data = await response.json();
     } catch (error) {
       await releaseLock(cacheId, requestId, at);
-      return finish(failure('AI_RESPONSE_INVALID', rawInput), {
+      return finish(failure('AI_RESPONSE_INVALID'), {
         status: 'error',
         errorCode: 'AI_RESPONSE_INVALID'
       });
@@ -596,10 +611,10 @@ function createParseRuntime(options) {
     const completedAt = now();
     let normalized;
     try {
-      normalized = policy.parseModelContent(content, completedAt);
+      normalized = policy.parseModelContent(content, completedAt, scenes);
     } catch (error) {
       await releaseLock(cacheId, requestId, completedAt);
-      return finish(failure('AI_RESPONSE_INVALID', rawInput), {
+      return finish(failure('AI_RESPONSE_INVALID'), {
         status: 'error',
         errorCode: 'AI_RESPONSE_INVALID',
         tokenUsage: usage
@@ -621,6 +636,7 @@ function createParseRuntime(options) {
       } catch (logError) {}
     }
 
+    if (await changed()) return finish(failure('CONFLICT'));
     return finish({
       success: true,
       items: normalized.items,
@@ -636,7 +652,10 @@ function createParseRuntime(options) {
     });
   }
 
-  return { main };
+  return { main: async event => {
+    try { return await main(event); }
+    catch { return failure('AI_UNAVAILABLE'); }
+  } };
 }
 
 module.exports = {

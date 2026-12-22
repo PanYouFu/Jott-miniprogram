@@ -129,6 +129,7 @@ class FakeDb {
 
   collection(name) {
     const db = this;
+    if (name==='scenes') return {where:()=>({orderBy:()=>({skip:()=>({limit:()=>({get:async()=>({data:[]})})})})})};
     if (db.failCollections.has(name)) throw new Error('storage unavailable');
     return {
       doc: (id) => ({
@@ -317,6 +318,8 @@ function createRuntime(db, options = {}) {
       return () => `req_${++n}`;
     })()
   });
+  const invoke = runtime.main;
+  runtime.main = async e=>{ const result=await invoke({action:"parse",...e}); return result.success ? {success:true,...result.data} : result; };
   return { runtime, capture, clock, fetchState };
 }
 
@@ -385,7 +388,7 @@ async function main() {
       emoji: '😀😀😀😀😀😀😀😀😀😀'
     });
     items[0].content = '字'.repeat(121);
-    items[1].scene = '购物';
+    items[1].scene = {proposalId:'p',name:'购物',icon:null};
     items[1].icon_name = 'package';
     items[1].time = '2026-12-17T03:00:00+08:00';
     items[1].timeDisplay = '今天11点';
@@ -398,7 +401,7 @@ async function main() {
     assert.strictEqual(result.items[0].scene, null);
     assert.strictEqual(result.items[0].icon_name, null);
     assert.strictEqual(Array.from(result.items[0].emoji).length, 8);
-    assert.strictEqual(result.items[1].scene, '购物');
+    assert.strictEqual(result.items[1].scene.name, '购物');
     assert.strictEqual(result.items[1].icon_name, 'package');
     assert.strictEqual(result.items[1].time, '2026-12-17T03:00:00+08:00');
     assert.ok(result.warnings.includes('output_truncated'));
@@ -413,7 +416,7 @@ async function main() {
       { content: '   ', scene: '坏场景', icon_name: 'bad', emoji: 'x', time: null, timeDisplay: null }
     ], now);
     assert.strictEqual(result.items.length, 1);
-    assert.strictEqual(result.items[0].scene, '出门');
+    assert.strictEqual(result.items[0].scene, null);
     assert.throws(() => policy.normalizeModelOutput({ nope: [] }, now), (error) => error.code === 'AI_RESPONSE_INVALID');
     assert.throws(() => policy.normalizeModelOutput({ items: [] }, now), (error) => error.code === 'AI_RESPONSE_INVALID');
   });
@@ -494,7 +497,7 @@ async function main() {
     assert.strictEqual(request.options.timeout, 12000);
     assert.strictEqual(request.body.max_tokens, 3000);
     assert.ok(request.url.endsWith('/chat/completions'));
-    assert.deepStrictEqual(request.body.messages[1], { role: 'user', content: '明天取快递' });
+    assert.deepStrictEqual(request.body.messages[1], { role: 'user', content: JSON.stringify({text:'明天取快递',scenes:[],sceneId:null}) });
 
     const usageDocs = db.getCollection('ai_usage_daily');
     assert.strictEqual(usageDocs.length, 2);
