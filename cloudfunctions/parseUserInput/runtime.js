@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { createAuthenticator } = require('./vendor/cloud-auth');
 const { isDocumentNotFound } = require('./vendor/cloud-auth/auth');
 const { buildSystemPrompt, PROMPT_VERSION } = require('./prompt');
-const {head,scan} = require('./vendor/interaction/operations');
+const {businessInput,head,scan} = require('./vendor/interaction/operations');
 const policy = require('./policy');
 
 const ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
@@ -124,6 +124,7 @@ function defaultGlobalUsage(date, at) {
   };
 }
 
+const inputFields = new Set(['action','text','source','sceneId']);
 function createParseRuntime(options) {
   const config = options || {};
   const cloud = config.cloud;
@@ -369,8 +370,8 @@ function createParseRuntime(options) {
       });
       if (!response.success) return response;
       const {success,items,...metadata} = response;
-      return {success,data:{...metadata,items:items.map(({time,content,icon_name,emoji,scene})=>({
-        content,planned_at:time ? new Date(time).toISOString() : null,icon_name,emoji,scene
+      return {success,data:{...metadata,items:items.map(({time,content,icon_name,emoji,scene,routine})=>({
+        content,planned_at:time ? new Date(time).toISOString() : null,icon_name,emoji,scene,routine:routine===true
       }))}};
     }
 
@@ -391,7 +392,7 @@ function createParseRuntime(options) {
       });
     }
     uid = authResult.context.uid;
-    if (input.action!=='parse' || Object.keys(input).some(k=>!['action','text','source','sceneId'].includes(k))
+    if (input.action!=='parse' || Object.keys(input).some(k=>!inputFields.has(k))
       || (input.source!==undefined && !['text','voice'].includes(input.source))) {
       return finish(failure('INVALID_ARGUMENT'));
     }
@@ -653,7 +654,7 @@ function createParseRuntime(options) {
   }
 
   return { main: async event => {
-    try { return await main(event); }
+    try { return await main(businessInput(event,inputFields)); }
     catch { return failure('AI_UNAVAILABLE'); }
   } };
 }

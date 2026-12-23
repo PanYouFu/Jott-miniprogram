@@ -1,10 +1,11 @@
 'use strict';
 const {createAuthenticator} = require('./vendor/cloud-auth');
-const {id,check,fields,read,scan,write,success,failure} = require('./vendor/interaction/operations');
+const {businessInput,id,check,fields,read,scan,write,success,failure} = require('./vendor/interaction/operations');
 const {normalizeReviewSettings,reserveDailyReview,changeDailyReviewTime,getReviewState} = require('./review-settings');
 const {isDevSendAllowed} = require('./daily-review');
 const {deliver} = require('./delivery');
 
+const inputFields = new Set(['action','requestId','time']);
 function project(row) {
   const {time,timezone,reserved,reserved_at,next_at,last_sent_at,last_error,updated_at} = row;
   const settings = {time,timezone,reserved,reserved_at,next_at,last_sent_at,last_error,updated_at};
@@ -57,7 +58,7 @@ function createReminder(config) {
         return success(counts);
       }
       return await auth.withAuthenticatedUser({trustedContext:context,allowedStatuses:['active','pending_deletion'],
-        handler:({uid})=>dispatch(uid,e)});
+        handler:({uid})=>dispatch(uid,businessInput(e,inputFields))});
     } catch (err) { return failure(err); }
   }
   return {main};

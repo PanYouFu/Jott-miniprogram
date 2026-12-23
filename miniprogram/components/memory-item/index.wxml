@@ -4,7 +4,7 @@
     bindtap="open" bindtouchstart="onStart" bindtouchmove="onMove" bindtouchend="onEnd" bindtouchcancel="onCancel"
     aria-role="button" aria-label="{{item.content}} {{item.timeText}} {{item.kind==='routine'?'每天':''}}，右滑完成">
   <jott-icon wx:if="{{!bubble || diameter>=128}}" name="{{item.icon_name || 'circle-dot'}}" size="{{bubble?32:40}}" color="#9B6E35"/>
-  <view class="copy">
+  <view class="copy {{inlineMeta?'inline':''}}">
     <view class="title">{{item.content}}</view>
     <view wx:if="{{(!inScene && item.sceneLabel) || item.timeText || item.kind==='routine'}}" class="meta">
       <text wx:if="{{!inScene && item.sceneLabel}}">{{item.sceneLabel}}</text>

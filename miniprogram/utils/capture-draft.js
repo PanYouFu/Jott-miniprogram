@@ -35,7 +35,7 @@ function fromParsed(items, options = {}) {
   const random = options.random || Math.random;
   return (Array.isArray(items) ? items : []).map(item => newDraft({
     ...item,
-    routine: Boolean(options.daily),
+    routine: Boolean(options.daily || item.routine),
     scene: copyScene(item.scene) || (options.sceneId ? {id: options.sceneId} : null)
   }, random));
 }

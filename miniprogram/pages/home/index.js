@@ -1,7 +1,7 @@
 'use strict';
 const app = getApp();
 const api = require('../../utils/interaction-api');
-const {newRequestId} = require('../../utils/capture-draft');
+const {createCompletion,completionData} = require('../../utils/item-completion');
 const {bubbleLayout, displayMode, plannedLabel, untilTomorrow} = require('../../utils/scene-layout');
 const {createVoiceSession, ensureRecordPermission, formatDuration, showVoiceError} = require('../../utils/voice');
 
@@ -26,8 +26,7 @@ Page({
     ...initialView(),
     greeting:'你好', navTop:44, navRight:100,
     voiceVisible:false, voiceState:'idle', voiceDurationText:'00:00',
-    captureVisible:false, detailVisible:false, detailTaskId:'', highlighted:{}, completing:{},
-    undoVisible:false, undoTaskId:'', undoCompletionId:'', undoText:'', undoBusy:false
+    captureVisible:false, detailVisible:false, detailTaskId:'', highlighted:{}, ...completionData()
   },
 
   onLoad() {
@@ -36,10 +35,7 @@ Page({
     this._metrics();
     this._voiceTapSuppressUntil = 0;
     this._voiceFinalToken = 0;
-    this._completing = new Set();
-    this._completionRequests = new Map();
-    this._undoToken = 0;
-    this._restorePending = null;
+    this._completion=createCompletion(this,currentUid);
     this._initVoice();
   },
 
@@ -86,7 +82,7 @@ Page({
     this._visible = false;
     this._sequence++;
     clearTimeout(this._midnight);
-    this._confirmUndo();
+    this._completion.leave();
     this._voiceTouchHeld = false;
     if (this._voiceSession && this._voiceSession.isGestureActive()) this._voiceSession.cancel('hide');
   },
@@ -96,7 +92,6 @@ Page({
     this._unloaded = true;
     this._voiceFinalToken++;
     clearTimeout(this._highlightTimer);
-    clearTimeout(this._undoTimer);
     if (this._voiceSession) this._voiceSession.destroy();
   },
 
@@ -108,6 +103,7 @@ Page({
   },
 
   _resetOwner(uid) {
+    this._completion.reset();
     this._uid = uid;
     this.setData(initialView());
   },
@@ -276,103 +272,11 @@ Page({
   },
   onDetailCompleted(e) {
     this.setData({detailVisible:false,detailTaskId:''});
-    this._showUndo(e.detail);
+    this._completion.accept(e.detail);
     return this.refresh();
   },
-  _showUndo(result) {
-    clearTimeout(this._undoTimer);
-    const token=++this._undoToken;
-    this._restorePending=null;
-    if (!result || !result.completionId || !result.undoUntil) {
-      this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-      return;
-    }
-    const remaining=Math.min(3000,Date.parse(result.undoUntil)-Date.now());
-    if (!(remaining>0) || !this._visible) {
-      this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-      if (!this._visible) api.task('confirmCompletion',{taskId:result.taskId,
-        completionId:result.completionId,requestId:newRequestId()}).catch(()=>{});
-      return;
-    }
-    const current=this.data.items.find(item=>item._id===result.taskId);
-    const text=(result.task && result.task.content) || current && current.content || '这件事';
-    this.setData({undoVisible:true,undoTaskId:result.taskId,undoCompletionId:result.completionId,
-      undoText:Array.from(text).slice(0,12).join(''),undoBusy:false});
-    this._undoTimer=setTimeout(()=>{
-      if (token===this._undoToken && !this._unloaded) {
-        this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-      }
-    },remaining+20);
-  },
-  async onComplete(e) {
-    const taskId=e.detail.taskId;
-    if (!taskId || this._completing.has(taskId)) return;
-    this._completing.add(taskId);
-    this.setData({completing:{...this.data.completing,[taskId]:true}});
-    const pending=this._completionRequests.get(taskId) || {taskId,requestId:newRequestId()};
-    this._completionRequests.set(taskId,pending);
-    try {
-      const result=await api.task('completeItem',{taskId,requestId:pending.requestId});
-      this._completionRequests.delete(taskId);
-      if (this._visible) this._showUndo({...result,taskId});
-      else api.task('confirmCompletion',{taskId,completionId:result.completionId,
-        requestId:newRequestId()}).catch(()=>{});
-      await this.refresh();
-    } catch (err) {
-      const explicit=['NOT_FOUND','INVALID_STATE','REQUEST_EXPIRED'].includes(err.code);
-      if (explicit) this._completionRequests.delete(taskId);
-      if (explicit || err.code==='CONFLICT') await this.refresh();
-      else if (wx.showToast) wx.showToast({title:'还没有完成，请稍后重试',icon:'none'});
-    } finally {
-      this._completing.delete(taskId);
-      if (!this._unloaded) {
-        const completing={...this.data.completing};
-        delete completing[taskId];
-        this.setData({completing});
-      }
-    }
-  },
-  async onUndo() {
-    if (!this.data.undoVisible || this.data.undoBusy || !this.data.undoTaskId) return;
-    const taskId=this.data.undoTaskId, completionId=this.data.undoCompletionId;
-    const signature=taskId+'|'+completionId;
-    if (!this._restorePending || this._restorePending.signature!==signature) {
-      this._restorePending={signature,requestId:newRequestId()};
-    }
-    this.setData({undoBusy:true});
-    try {
-      await api.task('restoreItem',{taskId,completionId,requestId:this._restorePending.requestId});
-      this._restorePending=null;
-      if (this.data.undoCompletionId===completionId) {
-        this._undoToken++;
-        clearTimeout(this._undoTimer);
-        this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-      }
-      await this.refresh();
-    } catch (err) {
-      if (['UNDO_WINDOW_EXPIRED','INVALID_STATE','NOT_FOUND'].includes(err.code)) {
-        this._restorePending=null;
-        if (this.data.undoCompletionId===completionId) {
-          this._undoToken++;
-          clearTimeout(this._undoTimer);
-          this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-        }
-        await this.refresh();
-      } else if (this.data.undoCompletionId===completionId) {
-        this.setData({undoBusy:false});
-        if (wx.showToast) wx.showToast({title:'撤销结果未确认，请重试',icon:'none'});
-      }
-    }
-  },
-  _confirmUndo() {
-    if (!this.data.undoVisible || !this.data.undoTaskId) return;
-    const {undoTaskId:taskId,undoCompletionId:completionId}=this.data;
-    this._undoToken++;
-    clearTimeout(this._undoTimer);
-    this.setData({undoVisible:false,undoTaskId:'',undoCompletionId:'',undoText:'',undoBusy:false});
-    this._restorePending=null;
-    api.task('confirmCompletion',{taskId,completionId,requestId:newRequestId()}).catch(()=>{});
-  },
+  onComplete(e) { return this._completion.complete(e.detail.taskId); },
+  onUndo() { return this._completion.undo(); },
 
   _initVoice() {
     this._voiceSession = createVoiceSession({

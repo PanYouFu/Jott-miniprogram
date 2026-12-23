@@ -1,6 +1,6 @@
 'use strict';
 const {createAuthenticator} = require('./vendor/cloud-auth');
-const {check,fields,write,success,failure} = require('./vendor/interaction/operations');
+const {businessInput,check,fields,write,success,failure} = require('./vendor/interaction/operations');
 const {ensureToday} = require('./vendor/interaction/occurrences');
 const {view} = require('./views');
 const {changeScene,getSceneMergePreview} = require('./scene-actions');
@@ -19,6 +19,7 @@ const schema = {
   mergeScene:['sourceId','targetId','sceneRevision','previewKey'],deleteScene:['sceneId','targetSceneId','sceneRevision'],
   reorderScenes:['orderedIds','sceneRevision'],getProfileStats:[],recordAiReview:['review']
 };
+const inputFields = new Set(['action','requestId',...Object.values(schema).flat()]);
 function createTaskCrud(config) {
   const options = {now:()=>new Date(), logger:console,...config};
   const {db,cloud,now,logger} = options;
@@ -53,7 +54,7 @@ function createTaskCrud(config) {
   async function main(e={}) {
     try {
       return await auth.withAuthenticatedUser({trustedContext:cloud.getWXContext(),
-        allowedStatuses:['active','pending_deletion'],handler:({uid})=>dispatch(e,uid)});
+        allowedStatuses:['active','pending_deletion'],handler:({uid})=>dispatch(businessInput(e,inputFields),uid)});
     } catch (err) { return failure(err); }
   }
   return {main};

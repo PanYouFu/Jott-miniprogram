@@ -5,6 +5,7 @@ Component({
     bubble: Boolean,
     diameter: Number,
     inScene: Boolean,
+    inlineMeta: Boolean,
     highlighted: Boolean,
     busy: Boolean
   },

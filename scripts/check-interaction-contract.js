@@ -17,10 +17,19 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
     assert(!JSON.stringify(value).includes(UID_A));
     return value.data;
   };
-  const {items} = await ok(parse({action:'parse',text:'取件'}));
+  // 模拟微信注入元数据。即使其中的身份与上下文不同，也不能改变数据归属。
+  const metadata={userInfo:{openId:OPENID_B,appId:'wx-app'},platformTrace:'test',platformContext:{uid:UID_B}};
+  const {items} = await ok(parse({action:'parse',text:'取件',...metadata}));
   assert.equal(items[0].planned_at,'2026-12-22T07:00:00.000Z');
   const save=request('commitReview',{source:'text',items:[{...item,...items[0],created_by:'ai'}]});
   const {taskIds:[taskId],createdSceneIds:[sceneId],revision}=await ok(call(save));
+  assert((await ok(call({...save,...metadata}))).idempotent);
+  assert.equal((await ok(call({action:'getHomeView',...metadata}))).total,1);
+  await ok(call({action:'getScenes',...metadata}));
+  assert.equal((await ok(call({action:'getProfileStats',...metadata}))).totalCount,1);
+  for (const field of ['uid','openid','touser','sent_at','reserved','apiVersion','sceneId']) {
+    assert.equal((await call({action:'getScenes',...metadata,[field]:'x'})).code,'INVALID_ARGUMENT',field);
+  }
   const stored = db.getDocument('tasks',taskId);
   db.setDocument('tasks',taskId,{...stored,private_column:'hidden'});
   assert(!('private_column' in (await ok(call({action:'getItem',taskId}))).task));
@@ -36,7 +45,7 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   assert.equal(records[0].created_by,'ai');
   assert.equal((await ok(call({action:'getProfileStats'}))).totalCount,1);
   const remind=createReminder(options).main;
-  await ok(remind(request('reserveDailyReview',{})));
+  await ok(remind({...request('reserveDailyReview',{}),...metadata}));
   assert.equal((await ok(createReminder({...options,cloud:cloudFor(OPENID_B)}).main({action:'getDailyReviewSettings'}))).state,'idle');
   const bad=[{action:'getItem',taskId},{action:'getSceneView',sceneId},request('completeItem',{taskId}),
     request('restoreItem',{taskId,completionId}),request('updateScene',{sceneId,name:'别名'}),

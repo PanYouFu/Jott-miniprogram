@@ -168,30 +168,17 @@ async function main() {
   await sleep(200);
   assert.deepStrictEqual(events, [{ name: 'close', detail: {} }]);
 
-  // 6. F5 打开/完成
-  events.length = 0;
-  const allPending = [{
-    _id: 'a',
-    content: 'A',
-    status: 'pending',
-    scene_id: 'work',
-    icon_name: null,
-    emoji: '📦',
-    remind_at: null,
-    created_at: new Date().toISOString(),
-  }];
-  const f5 = makePage(allTasksDef, {}, allPending);
-  let completed = null;
-  f5.onComplete = (e) => { completed = e; };
-
-  f5.onOpenDetail({ detail: { taskId: 'a' } });
-  assert.strictEqual(f5.data.detailVisible, true);
-  assert.strictEqual(f5.data.detailTask.content, 'A');
-  assert.strictEqual(f5.data.detailTask.sceneLabel, '💼 上班');
-
-  f5.onDetailComplete({ detail: { taskId: 'a' } });
-  assert.strictEqual(f5.data.detailVisible, false);
-  assert.deepStrictEqual(completed, { detail: { taskId: 'a' } });
+  const f5 = makePage(allTasksDef);
+  f5.onDetail({detail:{taskId:'a'}});
+  assert.equal(f5.data.detailTaskId,'a');
+  assert(f5.data.detailVisible);
+  let completed,refreshes=0;
+  f5._completion={accept:data=>{completed=data;}};
+  f5.refresh=()=>{refreshes++;};
+  f5.onDetailCompleted({detail:{taskId:'a',completionId:'ok'}});
+  assert.equal(completed.completionId,'ok');
+  assert(!f5.data.detailVisible);
+  assert.equal(refreshes,1);
 
   // 7. F4 打开/完成
   const f4Pending = [{
@@ -257,28 +244,10 @@ async function main() {
   assert.strictEqual(events.length, 0);
   assert.strictEqual(emptySheet.data.errorText, '写点什么');
 
-  // 11. F5 保存：本地更新 + 关闭 + 归组
-  const allSavePending = [{
-    _id: 'a',
-    content: 'A',
-    status: 'pending',
-    scene_id: 'work',
-    remind_at: null,
-    created_at: new Date().toISOString(),
-  }];
-  const f5Save = makePage(allTasksDef, { detailVisible: true }, allSavePending);
-  f5Save.onDetailSave({
-    detail: {
-      taskId: 'a',
-      content: 'A2',
-      remindAt: time.buildLocalDateTime('2026-11-26', '15:30'),
-    },
-  });
-  await sleep(20);
-  assert.strictEqual(f5Save._rawPending[0].content, 'A2');
-  assert.ok(f5Save._rawPending[0].remind_at);
-  assert.strictEqual(f5Save.data.detailVisible, false);
-  assert.strictEqual(f5Save.data.detailSaving, false);
+  f5.onDetail({detail:{taskId:'a'}});
+  f5.onChange();
+  assert(!f5.data.detailVisible);
+  assert.equal(refreshes,2);
 
   // 12. F4 保存：timeLabel 更新
   const f4SavePending = [{
@@ -311,32 +280,6 @@ async function main() {
     name: 'delete',
     detail: { taskId: 't1' },
   }]);
-
-  // 14. F5 删除非最后一项：不关清单
-  const delPending = [
-    rawTask('a', 'L1'),
-    rawTask('b', 'L1'),
-  ];
-  const f5Del = makePage(allTasksDef, { detailVisible: true }, delPending);
-  const beforeActions = cloudActions.length;
-  f5Del.onDetailDelete({ detail: { taskId: 'a' } });
-  await sleep(30);
-  assert.strictEqual(f5Del._rawPending.length, 1);
-  assert.strictEqual(f5Del.data.detailVisible, false);
-  assert.ok(cloudActions.slice(beforeActions).includes('deleteTask'));
-  assert.ok(
-    !cloudActions.slice(beforeActions).includes('closeList'),
-    '非最后一项不应关清单'
-  );
-
-  // 15. F5 删除最后一项：关清单
-  const f5Last = makePage(allTasksDef, { detailVisible: true }, [rawTask('c', 'L2')]);
-  const beforeLast = cloudActions.length;
-  f5Last.onDetailDelete({ detail: { taskId: 'c' } });
-  await sleep(30);
-  assert.strictEqual(f5Last._rawPending.length, 0);
-  assert.ok(cloudActions.slice(beforeLast).includes('deleteTask'));
-  assert.ok(cloudActions.slice(beforeLast).includes('closeList'));
 
   // 16. F4 删除最后一项：关清单 + 回空
   redirects.length = 0;

@@ -1,12 +1,16 @@
 'use strict';
 const assert = require('assert/strict');
 const {setup} = require('./fixtures/interaction');
+const drafts = require('../miniprogram/utils/capture-draft');
 
 let def;
 global.Component = value => { def = value; };
 require('../miniprogram/components/capture-sheet/index');
 const captureDef = def;
 require('../miniprogram/components/item-fields/index');
+
+assert.equal(drafts.fromParsed([{content:'喝牛奶',planned_at:null,scene:null,routine:true}],{daily:false})[0].routine,true);
+assert.equal(drafts.fromParsed([{content:'买牛奶',planned_at:null,scene:null}],{daily:false})[0].routine,false);
 
 function instance(definition, properties = {}) {
   const events = [];
@@ -63,9 +67,10 @@ function instance(definition, properties = {}) {
   c.start({daily:false,sceneId:'',scenes:[]});
   assert(c.data.visible && c.data.phase==='input');
   c.onInput({detail:{value:'明天出差带身份证和电脑'}});
-  await c.runParse();
+  const tap={type:'tap',detail:{x:12,y:26},touches:[{identifier:0}]};
+  await c.runParse(tap);
   assert.equal(c.data.phase,'confirm');
-  assert.equal(parseCalls[0].action,'parse');
+  assert.deepEqual(parseCalls[0],{action:'parse',text:'明天出差带身份证和电脑',source:'text'});
   assert.equal(c.data.drafts.length,2);
   assert.equal(c.data.warnings.length,1);
   const [first,second]=c.data.drafts;
@@ -85,6 +90,7 @@ function instance(definition, properties = {}) {
   c.onChange({detail:{content:'带充电器'}});
   parseMode='drop';
   await c.onSave();
+  assert.equal(c._pending.source,'text');
   const firstId=c._pending.requestId;
   assert(c._unresolved && c.data.visible && c.data.error.includes('暂未确认'), JSON.stringify({u:c._unresolved,v:c.data.visible,e:c.data.error,dropped,n:commitCalls.length}));
   assert.equal(f.db.getCollection('tasks').length,3);
@@ -109,6 +115,25 @@ function instance(definition, properties = {}) {
   assert.equal(c.data.drafts[0].scene,null);
   assert(c.data.error.includes('场景有变化'));
   assert.equal(commitCalls.filter(call=>call.action==='commitReview').length,before+1);
+
+  // 回退按钮：编辑某一条时先收起编辑回到结果列表，再点一次才退出弹窗。
+  const c2 = instance(captureDef);
+  c2.start({daily:false,sceneId:'',scenes:[]});
+  c2.onInput({detail:{value:'每天喝牛奶'}});
+  fakeParse={items:[{content:'喝牛奶',planned_at:null,icon_name:null,emoji:null,scene:null,routine:true}],warnings:[],truncated:false};
+  await c2.runParse(tap);
+  assert.equal(c2.data.phase,'confirm');
+  c2.onSelect({currentTarget:{dataset:{id:c2.data.drafts[0].clientItemId}}});
+  assert(c2.data.editingId);
+  c2.close();
+  assert(c2.data.visible && c2.data.phase==='confirm' && !c2.data.editingId);
+  assert.equal(c2.data.showOriginal,false);
+  c2.toggleOriginal();
+  assert.equal(c2.data.showOriginal,true);
+  assert.equal(c2.data.input,'每天喝牛奶');
+  c2.close();
+  assert(!c2.data.visible);
+
   fakeParse={items:[
     {content:'带身份证',planned_at:'2026-12-23T00:30:00.000Z',icon_name:'package',emoji:'🪪',scene:{proposalId:'trip',name:'出门',icon:null}},
     {content:'带电脑',planned_at:null,icon_name:null,emoji:null,scene:{proposalId:'trip',name:'出门',icon:null}}
@@ -146,6 +171,18 @@ function instance(definition, properties = {}) {
   c.onChange({detail:{content:'精简后的事情'}});
   await c.onSave();
   assert(f.db.getCollection('tasks').some(t=>t.content==='精简后的事情'));
+  c.start({sceneId:'trip'});
+  await c.receiveVoice('带电脑');
+  assert.equal(c.data.phase,'failed');
+  parseMode='ok';
+  await c.onRetryParse(tap);
+  for (const request of parseCalls.slice(-2)) {
+    assert.deepEqual(request,{action:'parse',text:'带电脑',source:'voice',sceneId:'trip'});
+  }
+  c.onRewrite();
+  c.onInput({detail:{value:'改为手动输入'}});
+  await c.runParse(tap);
+  assert.equal(parseCalls.at(-1).source,'text');
   console.log('capture-sheet passed');
   Date.now = realNow;
 })().catch(error=>{console.error(error);process.exitCode=1;});

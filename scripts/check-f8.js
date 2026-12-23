@@ -24,10 +24,6 @@ async function okAsync(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 
-function waitAsync() {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
 ok('历史按完成时间和同毫秒 ID 倒序，排除日常和当前撤销目标', () => {
   const at = new Date('2026-12-22T10:00:00Z');
   const task = {_id:'a',uid:'u',kind:'oneoff',completed_at:at,status:'done'};
@@ -43,86 +39,32 @@ ok('历史按完成时间和同毫秒 ID 倒序，排除日常和当前撤销目
 
 console.log('[check-f8] client grouping');
 
-const SCENES = [
-  { id: 'goout', name: '出门' },
-  { id: 'work', name: '上班' },
-  { id: 'shop', name: '购物' },
+const raw=(_id,completed_at,sceneLabel=null)=>({_id,content:'事项'+_id,kind:'oneoff',status:'done',completed_at,sceneLabel});
+const records=[
+  raw('a','2026-12-31T16:00:00Z','合并后场景'),
+  raw('b','2026-12-31T15:59:59Z'),
+  raw('c','2026-10-30T12:00:00Z','已删除场景')
 ];
-
-function viewRecord(id, completedAt, sceneId = null) {
-  return clientHistory.normalizeHistoryRecord({
-    _id: id,
-    content: `事项-${id}`,
-    scene_id: sceneId,
-    completed_at: completedAt,
-  }, { scenes: SCENES });
-}
-
-ok('按 UTC+8 自然月分成本月、上月、更早', () => {
-  const now = new Date('2026-11-30T10:00:00+08:00');
-  const records = [
-    viewRecord('current', '2026-11-23T01:00:00.000Z', 'shop'),
-    viewRecord('previous', '2026-10-18T01:00:00.000Z', 'goout'),
-    viewRecord('earlier', '2026-09-18T01:00:00.000Z'),
-  ];
-  const groups = clientHistory.groupHistory(records, null, now);
-
-  assert.deepStrictEqual(groups.map((group) => group.key), ['current', 'previous', 'earlier']);
-  assert.deepStrictEqual(groups.map((group) => group.label), ['本月归档', '上月归档', '更早']);
-  assert.deepStrictEqual(groups.map((group) => group.count), [1, 1, 1]);
+ok('按 UTC+8 跨年分月，使用服务端场景名和删除快照',()=>{
+  const rows=records.map(clientHistory.normalizeHistoryRecord);
+  const groups=clientHistory.groupHistory(rows,new Date('2027-01-03T00:00:00Z'));
+  assert.deepStrictEqual(groups.map(g=>g.label),['本月','上月','2026 年 10 月']);
+  assert.equal(rows[0].dateLabel,'1月1日');
+  assert.deepStrictEqual(rows.map(r=>r.sceneLabel),['合并后场景','','已删除场景']);
+  assert.equal(clientHistory.normalizeHistoryRecord({...records[0],kind:'routine'}),null);
 });
-
-ok('跨年分组正确', () => {
-  const now = new Date('2027-01-03T10:00:00+08:00');
-  const groups = clientHistory.groupHistory([
-    viewRecord('current', '2027-01-01T01:00:00.000Z'),
-    viewRecord('previous', '2026-12-20T01:00:00.000Z'),
-    viewRecord('earlier', '2026-11-20T01:00:00.000Z'),
-  ], null, now);
-  assert.deepStrictEqual(groups.map((group) => group.key), ['current', 'previous', 'earlier']);
-});
-
-ok('counts 优先，缺失时回退已加载条数', () => {
-  const now = new Date('2026-11-30T10:00:00+08:00');
-  const records = [
-    viewRecord('a', '2026-11-23T01:00:00.000Z'),
-    viewRecord('b', '2026-11-24T01:00:00.000Z'),
-  ];
-  const withCounts = clientHistory.groupHistory(records, {
-    currentMonth: 18,
-    previousMonth: 0,
-    earlier: 0,
-  }, now);
-  const withoutCounts = clientHistory.groupHistory(records, null, now);
-  assert.strictEqual(withCounts[0].count, 18);
-  assert.strictEqual(withoutCounts[0].count, 2);
-});
-
-ok('两页合并按 _id 去重并保持完成时间倒序', () => {
-  const first = [
-    viewRecord('a', '2026-11-23T01:00:00.000Z'),
-    viewRecord('b', '2026-11-22T01:00:00.000Z'),
-  ];
-  const second = [
-    viewRecord('b', '2026-11-22T01:00:00.000Z'),
-    viewRecord('c', '2026-11-21T01:00:00.000Z'),
-  ];
-  const merged = clientHistory.mergeHistoryPage(first, second);
-  assert.deepStrictEqual(merged.map((item) => item._id), ['a', 'b', 'c']);
-});
-
-ok('完成日期和场景标签正确', () => {
-  const record = viewRecord('a', '2026-11-23T01:00:00.000Z', 'shop');
-  assert.strictEqual(record.dateLabel, '11月23日');
-  assert.strictEqual(record.sceneLabel, '购物');
-  assert.strictEqual(clientHistory.sceneLabel(null, SCENES), '记一下');
-  assert.strictEqual(clientHistory.sceneLabel('unknown', SCENES), '记一下');
+ok('同月跨页去重，完成时间相同保留服务端 ID 顺序',()=>{
+  const rows=['c','b','a'].map(id=>clientHistory.normalizeHistoryRecord(raw(id,'2026-12-20T04:00:00Z')));
+  const merged=clientHistory.mergeHistoryPage(rows.slice(0,2),rows.slice(1));
+  const groups=clientHistory.groupHistory(merged,new Date('2026-12-22T00:00:00Z'));
+  assert.equal(groups.length,1);
+  assert.deepStrictEqual(groups[0].items.map(r=>r._id),['c','b','a']);
 });
 
 async function runPageChecks() {
   console.log('[check-f8] history page');
 
-  global.getApp = () => ({ globalData: { presetScenes: SCENES } });
+  global.getApp = () => ({ globalData: { currentUser:{uid:'test'} } });
   global.getCurrentPages = () => [{ route: 'pages/history/index' }];
   global.Page = (definition) => { global.__lastPage = definition; };
   global.wx = {
@@ -141,51 +83,47 @@ async function runPageChecks() {
     return page;
   }
 
-  await okAsync('首屏加载后生成分组和分页状态', async () => {
-    global.wx.cloud.callFunction = () => Promise.resolve({
-      result: {
-        success: true,
-        records: [
-          {
-            _id: 'a',
-            content: '取快递',
-            scene_id: 'shop',
-            completed_at: '2026-11-23T01:00:00.000Z',
-          },
-        ],
-        hasMore: false,
-        nextSkip: 1,
-        counts: { currentMonth: 17, previousMonth: 17, earlier: 0 },
-      },
-    });
-
-    const page = makePage(historyPageDefinition);
-    page.onLoad();
-    await waitAsync();
-
-    assert.strictEqual(page.data.loading, false);
-    assert.strictEqual(page.data.empty, false);
-    assert.strictEqual(page.data.hasMore, false);
-    assert.strictEqual(page.data.groups.length, 1);
-    assert.strictEqual(page.data.groups[0].count, 17);
+  const page=makePage(historyPageDefinition);
+  page.onLoad();
+  const response=(records,hasMore=false,nextSkip=records.length,revision=1)=>({
+    result:{success:true,data:{records,hasMore,nextSkip,revision}}
   });
-
-  await okAsync('首屏空结果只进入空状态', async () => {
-    global.wx.cloud.callFunction = () => Promise.resolve({
-      result: {
-        success: true,
-        records: [],
-        hasMore: false,
-        nextSkip: 0,
-        counts: { currentMonth: 0, previousMonth: 0, earlier: 0 },
-      },
-    });
-
-    const page = makePage(historyPageDefinition);
-    page.onLoad();
-    await waitAsync();
-    assert.strictEqual(page.data.empty, true);
-    assert.deepStrictEqual(page.data.groups, []);
+  await okAsync('历史从 data 读记录，失败保留首屏，续页去重',async()=>{
+    let fail=true;
+    wx.cloud.callFunction=async({data})=>{
+      assert.equal(data.action,'getHistory');
+      if (!data.skip) return response(records.slice(0,2),true);
+      assert.equal(data.skip,2);
+      if(fail) throw Error('offline');
+      return response(records.slice(1),false,3);
+    };
+    await page.onShow();
+    assert(page.data.hasMore && !page.data.empty);
+    await page.onReachBottom();
+    assert(page.data.loadMoreError && page.data.groups.length===2);
+    fail=false;
+    await page.onLoadMoreTap();
+    assert.deepStrictEqual(page.data.groups.flatMap(g=>g.items.map(t=>t._id)),['a','b','c']);
+    assert(!page.data.hasMore);
+  });
+  await okAsync('版本变化重取首屏，空结果与失败分开',async()=>{
+    const calls=[];
+    wx.cloud.callFunction=async({data})=>{
+      calls.push(data.skip);
+      return calls.length===1?response(records,true):response([],false,0,2);
+    };
+    await page.onShow();await page.onReachBottom();
+    assert.deepStrictEqual(calls,[0,3,0]);
+    assert(page.data.empty && !page.data.loadError);
+    wx.cloud.callFunction=async()=>({result:{success:false,code:'INTERNAL'}});
+    await page.onShow();
+    assert(page.data.loadError && !page.data.empty);
+  });
+  await okAsync('离页后响应失效',async()=>{
+    let resolve;
+    wx.cloud.callFunction=()=>new Promise(r=>{resolve=r;});
+    const loading=page.onShow();page.onHide();resolve(response(records));await loading;
+    assert.deepStrictEqual(page.data.groups,[]);
   });
 
   console.log('[check-f8] settings entry');

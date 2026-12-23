@@ -8,15 +8,15 @@
 .navbar {
   display: flex;
   align-items: center;
-  padding: var(--space-sm) var(--space-md);
+  padding: 0 8px;
 }
 
 .nav-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 88rpx;
-  height: 88rpx;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   border-radius: var(--radius-full);
 }
@@ -31,13 +31,13 @@
 
 .nav-title {
   flex: 1;
-  color: var(--color-primary);
-  font-size: 42rpx;
-  font-weight: 700;
+  color: var(--color-text);
+  font-size: 19px;
+  font-weight: 600;
 }
 
 .history-body {
-  padding: 0 var(--space-lg) 96rpx;
+  padding: 0 20px calc(44px + env(safe-area-inset-bottom));
 }
 
 .group {
@@ -62,56 +62,20 @@
   font-weight: 500;
 }
 
-.group-count {
-  color: var(--color-text-secondary);
-  font-size: 20rpx;
-}
-
+.history-list { background:var(--color-surface-low); border-radius:14px; padding:6px 0; }
 .history-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-md);
-  align-items: start;
-  min-height: 96rpx;
-  padding: var(--space-md) var(--space-xs);
-  box-sizing: border-box;
-}
-
-.history-content {
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: 28rpx;
-  line-height: 1.45;
+  display:flex;
+  gap:6px 12px;
+  align-items:center;
+  min-height:54px;
+  padding:10px 16px;
+  box-sizing:border-box;
   overflow-wrap: anywhere;
-  white-space: normal;
-  text-decoration: line-through;
-  text-decoration-color: rgba(80, 69, 57, 0.38);
-  text-decoration-thickness: 1rpx;
 }
-
-.history-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding-top: 4rpx;
-  color: var(--color-text-secondary);
-  font-size: 20rpx;
-  line-height: 1.45;
-  white-space: nowrap;
-}
-
-.history-date {
-  flex-shrink: 0;
-}
-
-.history-tag {
-  flex-shrink: 0;
-  padding: 2rpx 10rpx;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-low);
-  color: var(--color-text-secondary);
-}
-
+.history-content { min-width:0; flex:1; font-size:16px; line-height:1.5; white-space:pre-wrap; }
+.history-meta { max-width:48%; color:var(--color-text-secondary); font-size:13px; text-align:right; }
+.history-tag { margin-left:4px; }
+.history-date { white-space:nowrap; }
 .state-screen {
   min-height: 60vh;
   display: flex;
@@ -132,7 +96,7 @@
   align-items: center;
   justify-content: center;
   min-width: 160rpx;
-  min-height: 88rpx;
+  min-height: 44px;
   padding: 0 var(--space-md);
   border-radius: var(--radius-full);
   background: var(--color-surface);

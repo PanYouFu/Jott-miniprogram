@@ -5,7 +5,7 @@ const { write } = require('../shared/interaction/operations');
   const f = setup();
   const event = f.request('test', { content: '私密内容' });
   const run = (uid = UID_A, e = event) => write(f.options, uid, e, [], () => ({ data: { affectedIds: ['id'] } }));
-  await assert.rejects(write({...f.options,operationKey:' '},UID_A,event,[],()=>({})),{code:'INTERNAL'});
+  // 幂等回执不再依赖 INTERACTION_OPERATION_KEY。下面的并发与重放断言均在无密钥配置下运行。
   const limited = setup();
   limited.db.maxWrites = 2;
   assert.equal((await limited.task()(limited.request('createScene',{name:'测试'}))).code,'TRANSACTION_TOO_LARGE');

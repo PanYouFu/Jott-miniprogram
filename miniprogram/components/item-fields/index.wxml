@@ -1,28 +1,54 @@
 <view class="fields">
-  <view class="field-label">事项内容</view>
-  <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height placeholder="写点要记住的事"
-    aria-label="事项内容" bindinput="onContent"/>
+  <view class="content-row">
+    <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height
+      placeholder="写点要记住的事" aria-label="事项内容" bindinput="onContent"/>
+    <jott-icon name="pencil" size="36" color="#827568"/>
+  </view>
   <view wx:if="{{tooLong}}" class="hint error">已超过 500 字，请精简后保存 <text>{{count}}/500</text></view>
-  <view wx:elif="{{count>350}}" class="hint">{{count}}/500</view>
-  <view class="field-label">计划时间</view>
-  <view class="inline">
-    <button class="choice" bindtap="onToggleTime">{{hasTime ? (value.routine ? '每天 ' + timeValue : dateValue + ' ' + timeValue) : '未设置'}}</button>
-    <button wx:if="{{hasTime}}" class="subtle" bindtap="onToggleTime">清除时间</button>
+  <view wx:elif="{{count>350}}" class="hint count">{{count}}/500</view>
+
+  <button class="field-row" bindtap="onToggleTime" aria-label="计划时间">
+    <jott-icon name="clock" size="40" color="#504539"/>
+    <text class="field-name">计划时间</text>
+    <view class="field-value">
+      <text class="{{hasTime?'':'muted'}}">{{hasTime ? (value.routine ? '每天 ' + timeValue : dateValue + ' ' + timeValue) : '未设置'}}</text>
+      <jott-icon name="chevron-right" size="36" color="#827568"/>
+    </view>
+  </button>
+  <view wx:if="{{hasTime}}" class="pickers">
+    <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate">
+      <view class="picker-chip">选择日期</view>
+    </picker>
+    <picker mode="time" value="{{timeValue}}" bindchange="onTime">
+      <view class="picker-chip">选择时间</view>
+    </picker>
+    <button class="clear" bindtap="onToggleTime">清除时间</button>
   </view>
-  <view wx:if="{{hasTime}}" class="inline pickers">
-    <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate"><view class="choice">选择日期</view></picker>
-    <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="choice">选择时间</view></picker>
-  </view>
-  <view class="field-label">场景</view>
+
   <picker mode="selector" range="{{sceneOptions}}" range-key="label" value="{{sceneIndex}}" bindchange="onScene">
-    <view class="choice">{{sceneOptions[sceneIndex].label || '未归类'}}</view>
+    <view class="field-row">
+      <jott-icon name="folder" size="40" color="#504539"/>
+      <text class="field-name">场景</text>
+      <view class="field-value">
+        <text class="{{sceneOptions[sceneIndex].key?'':'muted'}}">{{sceneOptions[sceneIndex].label || '未归类'}}</text>
+        <jott-icon name="chevron-right" size="36" color="#827568"/>
+      </view>
+    </view>
   </picker>
   <view wx:if="{{isProposal}}" class="proposal">
-    <input class="proposal-input" value="{{proposalName}}" maxlength="10" placeholder="给新场景起个名字" aria-label="新场景名称" bindinput="onProposal"/>
+    <input class="proposal-input" value="{{proposalName}}" maxlength="10" placeholder="给新场景起个名字"
+      aria-label="新场景名称" bindinput="onProposal"/>
     <text>保存时创建新场景</text>
   </view>
-  <view class="inline repeat">
-    <view><view class="repeat-title">每天重复</view><view class="hint">完成后明天会再出现</view></view>
-    <switch checked="{{value.routine}}" color="#9B6E35" aria-label="每天重复" bindchange="onRoutine"/>
+
+  <view class="repeat-row">
+    <jott-icon name="autorenew" size="40" color="#9B6E35"/>
+    <view class="repeat-copy">
+      <view class="repeat-title">每天重复</view>
+      <view class="repeat-hint">完成后明天会再出现</view>
+    </view>
+    <view class="switch {{value.routine?'on':''}}" role="switch" aria-checked="{{value.routine}}" aria-label="每天重复" bindtap="onRoutineTap">
+      <view class="knob"></view>
+    </view>
   </view>
 </view>

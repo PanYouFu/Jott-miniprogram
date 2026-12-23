@@ -6,7 +6,7 @@
     <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
       <jott-icon name="chevron-left" size="44" color="#504539" />
     </view>
-    <text class="nav-title">历史记录</text>
+    <text class="nav-title">历史</text>
     <view class="nav-btn nav-btn-ghost"></view>
   </view>
 
@@ -26,14 +26,14 @@
   </view>
 
   <view wx:elif="{{empty}}" class="state-screen">
-    <text class="state-title">还没有完成记录</text>
+    <text class="state-title">还没有收进来的记录</text>
+    <text>完成过的一次性事项，会安静留在这里。</text>
   </view>
 
   <view wx:else class="history-body">
     <view wx:for="{{groups}}" wx:key="key" class="group">
       <view class="group-header">
         <text class="group-title">{{item.label}}</text>
-        <text class="group-count">{{item.count}} 项</text>
       </view>
 
       <view class="history-list">
@@ -46,7 +46,7 @@
           <text class="history-content">{{record.content}}</text>
           <view class="history-meta">
             <text class="history-date">{{record.dateLabel}}</text>
-            <text class="history-tag">{{record.sceneLabel}}</text>
+            <text wx:if="{{record.sceneLabel}}" class="history-tag">· {{record.sceneLabel}}</text>
           </view>
         </view>
       </view>

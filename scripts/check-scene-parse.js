@@ -1,7 +1,17 @@
 'use strict';
 const assert = require('assert/strict');
 const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixtures/interaction');
+const policy = require('../cloudfunctions/parseUserInput/policy');
 (async () => {
+  const normalize = (items, now = new Date('2026-12-23T04:00:00Z')) => policy.normalizeModelOutput({items}, now, []);
+  assert.equal(normalize([{content:'每天喝牛奶'}]).items[0].content, '喝牛奶');
+  assert.equal(normalize([{content:'每天喝牛奶'}]).items[0].routine, true);
+  assert.equal(normalize([{content:'每日吃药'}]).items[0].routine, true);
+  assert.equal(normalize([{content:'喝牛奶',routine:false}]).items[0].routine, false);
+  assert.equal(normalize([{content:'喝水',routine:true}]).items[0].routine, true);
+  assert.equal(normalize([{content:'提醒我每天喝牛奶'}]).items[0].content, '提醒我每天喝牛奶');
+  assert.equal(normalize([{content:'提醒我每天喝牛奶'}]).items[0].routine, false);
+
   const { db, task, item, request, advance, options, now } = setup();
   const call = task();
   const other = task(OPENID_B);

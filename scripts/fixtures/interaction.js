@@ -372,7 +372,7 @@ function setup() {
   let ms = Date.parse('2026-12-22T04:00:00Z'), seq = 0;
   const now = () => new Date(ms);
   const request = (action, fields = {}) => ({ action, requestId: ms + '_' + String(++seq).padStart(32,'0'), ...fields });
-  const options = { db, now, logger, operationKey: 'local-fixture', cloud: cloudFor(OPENID_A) };
+  const options = { db, now, logger, cloud: cloudFor(OPENID_A) };
   const task = (openid = OPENID_A) => require('../../cloudfunctions/taskCrud/runtime').createTaskCrud({
     ...options, cloud: cloudFor(openid)
   }).main;

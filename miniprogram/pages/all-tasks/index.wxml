@@ -1,191 +1,52 @@
-<view class="page {{mode === 'bubble' ? 'page-fixed' : ''}} {{doneExpanded && mode === 'bubble' ? 'page-scroll' : ''}}">
-  <view style="height: {{statusBarHeight}}px;"></view>
-
-  <!-- 导航：右上角留给微信原生胶囊 -->
-  <view class="navbar">
-    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed">
-      <jott-icon name="chevron-left" size="44" color="#504539" />
-    </view>
-    <text class="nav-title">全部待办</text>
-    <view
-      class="nav-btn nav-toggle"
-      bindtap="onToggleMode"
-      hover-class="nav-btn-pressed"
-      aria-label="切换视图"
-    >
-      <jott-icon
-        name="{{mode === 'list' ? 'circle-dot' : 'list'}}"
-        size="40"
-        color="#504539"
-      />
-    </view>
-    <view class="nav-spacer"></view>
+<view class="page" style="padding-top:{{navTop}}px">
+  <view class="nav">
+    <button bindtap="onBack" aria-label="返回"><jott-icon name="chevron-left" size="40" color="#504539"/></button>
+    <text>全部</text>
   </view>
-
-  <!-- 列表模式引导语：标题下方，随页面滚动 -->
-  <view
-    wx:if="{{!loading && !loadError && mode === 'list' && visibleGroups.length > 0}}"
-    class="list-sub"
-  >左滑完成 · 轻点查看 · 长按编辑</view>
-
-  <!-- 加载 / 失败 -->
-  <view wx:if="{{loading}}" class="state-screen">
-    <text class="state-text">正在整理...</text>
-  </view>
-
-  <view wx:elif="{{loadError}}" class="state-screen">
-    <text class="state-text">加载失败了</text>
-    <view class="state-btn" bindtap="onRetry" hover-class="state-btn-pressed">重试</view>
-  </view>
-
-  <block wx:else>
-    <!-- 全部为空 -->
-    <view wx:if="{{empty}}" class="empty-state">
-      <text class="empty-title">还没有待办</text>
-      <text class="empty-sub">回首页记一下，AI 帮你整理成清单</text>
-      <view class="empty-btn" bindtap="onGoHome" hover-class="empty-btn-pressed">回首页</view>
+  <block wx:if="{{tabs.length}}">
+    <view class="tools">
+      <text>{{label}}　{{count}}</text>
+      <view class="switch">
+        <button data-mode="bubble" class="{{mode==='bubble'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='bubble'}}">
+          <jott-icon name="circle-dot" size="30" color="#9B6E35"/>气泡
+        </button>
+        <button data-mode="list" class="{{mode==='list'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='list'}}">
+          <jott-icon name="list" size="30" color="#9B6E35"/>列表
+        </button>
+      </view>
     </view>
-
-    <block wx:else>
-      <!-- 列表模式 -->
-      <view wx:if="{{mode === 'list'}}" class="list-body">
-        <view wx:if="{{visibleGroups.length === 0}}" class="all-done-tip">
-          今天都处理完了
-        </view>
-
-        <view wx:for="{{visibleGroups}}" wx:key="key" class="group">
-          <view class="group-header">{{item.label}} · {{item.items.length}} 项</view>
-          <task-row
-            wx:for="{{item.items}}"
-            wx:for-item="task"
-            wx:key="_id"
-            task="{{task}}"
-            bind:complete="onComplete"
-            bind:detail="onOpenDetail"
-          />
-        </view>
-
-        <view wx:if="{{hasMore}}" class="load-more" bindtap="onLoadMore">
-          {{loadingMore ? '加载中...' : '加载更多'}}
-        </view>
-      </view>
-
-      <!-- 气泡分组模式 -->
-      <view
-        wx:else
-        class="body"
-        style="{{bodyLockHeight ? 'height: ' + bodyLockHeight + 'px; flex: 0 0 auto;' : ''}}"
-      >
-        <view class="progress">
-          <view class="progress-row">
-            <text class="progress-label">{{progressLabel}}</text>
-            <text class="progress-num">{{activeDone}}/{{activeTotal}} 已完成</text>
-          </view>
-          <view class="progress-track">
-            <view class="progress-fill" style="width: {{progressPercent}}%;"></view>
-          </view>
-        </view>
-
-        <view class="tabs">
-          <view
-            wx:for="{{tabGroups}}"
-            wx:key="key"
-            class="tab {{item.key === activeTab ? 'tab-active' : ''}}"
-            data-key="{{item.key}}"
-            bindtap="onSwitchTab"
-          >{{item.tabLabel || item.label}}</view>
-        </view>
-
-        <view class="bubble-hint">轻点完成 · 长按查看/编辑</view>
-
-        <view class="bubble-host">
-          <bubble-grid
-            wx:if="{{activeItems.length > 0}}"
-            class="bubble-grid-f5"
-            layout="f5"
-            max-visible="6"
-            items="{{activeItems}}"
-            version="{{bubbleVersion}}"
-            bind:complete="onComplete"
-            bind:overflowtap="onOverflow"
-            bind:detail="onOpenDetail"
-          />
-
-          <view wx:else class="group-empty-wrap">
-            <!-- 空组：已完成折叠直接放在空态区域里，展开无需下滑 -->
-            <text class="group-empty-text">这一组还没有待办</text>
-
-            <view wx:if="{{doneCount > 0}}" class="done-section done-inline">
-              <view class="done-header" bindtap="onToggleDone">
-                <text class="done-title">已完成 {{doneCount}} 项</text>
-                <text class="done-chevron {{doneExpanded ? 'done-chevron-open' : ''}}">⌄</text>
-              </view>
-
-              <view wx:if="{{doneExpanded}}" class="done-list done-list-inline">
-                <view
-                  wx:for="{{done}}"
-                  wx:key="_id"
-                  class="done-row"
-                  data-id="{{item._id}}"
-                  bindtap="onRestore"
-                  hover-class="done-row-pressed"
-                >
-                  <text class="done-emoji">{{item.iconEmoji}}</text>
-                  <text class="done-text">{{item.content}}</text>
-                  <text class="done-time">{{item.doneTimeLabel}}</text>
-                </view>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 已完成（只含今天完成）；气泡空组时已移到空态区域 -->
-      <view
-        wx:if="{{doneCount > 0 && showPageDone}}"
-        class="done-section"
-      >
-        <view class="done-header" bindtap="onToggleDone">
-          <text class="done-title">已完成 {{doneCount}} 项</text>
-          <text class="done-chevron {{doneExpanded ? 'done-chevron-open' : ''}}">⌄</text>
-        </view>
-
-        <view wx:if="{{doneExpanded}}" class="done-list">
-          <view
-            wx:for="{{done}}"
-            wx:key="_id"
-            class="done-row"
-            data-id="{{item._id}}"
-            bindtap="onRestore"
-            hover-class="done-row-pressed"
-          >
-            <text class="done-emoji">{{item.iconEmoji}}</text>
-            <text class="done-text">{{item.content}}</text>
-            <text class="done-time">{{item.doneTimeLabel}}</text>
-          </view>
-        </view>
-      </view>
-
-      <view wx:if="{{mode === 'list'}}" class="bottom-spacer"></view>
-    </block>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="key" class="time-tab {{active===item.key?'current':''}}"
+        data-key="{{item.key}}" bindtap="onGroup" aria-pressed="{{active===item.key}}">{{item.label}}</button>
+    </view>
   </block>
-
-  <!-- 完成撤销条 -->
-  <view wx:if="{{undoVisible}}" class="undo-bar">
-    <text class="undo-text">已确认「{{undoText}}」</text>
-    <view class="undo-btn" bindtap="onUndo" hover-class="undo-btn-pressed">撤销</view>
+  <button wx:if="{{error}}" class="retry" bindtap="retry">暂时没能读取，点此重试</button>
+  <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="viewport" scroll-top="{{scrollTop}}"
+    bindscroll="onScroll" bindscrolltolower="loadMore" lower-threshold="110">
+    <view wx:if="{{loading && !items.length}}" class="state">正在读取…</view>
+    <view wx:elif="{{!items.length && !error}}" class="state">
+      <block wx:if="{{empty}}"><view class="title">暂时没有要记的事</view>想起什么，回首页记一下。</block>
+      <block wx:else>这里暂时没有事项</block>
+    </view>
+    <block wx:elif="{{items.length}}">
+      <view class="{{mode==='bubble'?'cluster':'list'}}" style="{{mode==='bubble'?'height:'+canvasHeight+'px':''}}">
+        <view wx:for="{{items}}" wx:key="_id" class="{{mode==='bubble'?'ball':'line'}}"
+          style="{{mode==='bubble'?'left:'+slots[index].x+'px;top:'+slots[index].y+'px;width:'+slots[index].size+'px;height:'+slots[index].size+'px':''}}">
+          <memory-item item="{{item}}" bubble="{{mode==='bubble'}}" inline-meta="{{mode==='list'}}"
+            diameter="{{mode==='bubble'?slots[index].size:0}}" busy="{{error || completing[item._id]}}"
+            bind:detail="onDetail" bind:complete="onComplete"/>
+        </view>
+      </view>
+      <button wx:if="{{more || moreError}}" class="retry" disabled="{{loadingMore}}" bindtap="retryMore">
+        {{loadingMore?'加载中…':moreError?'加载失败，点此重试':'加载更多'}}
+      </button>
+      <view wx:if="{{undoVisible}}" style="height:72px"></view>
+    </block>
+  </scroll-view>
+  <view wx:if="{{undoVisible}}" class="undo" aria-live="polite">
+    <text class="undo-text">已完成「{{undoText}}」</text>
+    <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
   </view>
-
-  <!-- 待办详情浮层 -->
-  <task-detail-sheet
-    visible="{{detailVisible}}"
-    task="{{detailTask}}"
-    can-edit="{{true}}"
-    can-delete="{{true}}"
-    saving="{{detailSaving}}"
-    bind:close="onDetailClose"
-    bind:complete="onDetailComplete"
-    bind:save="onDetailSave"
-    bind:delete="onDetailDelete"
-  />
+  <item-sheet visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose"
+    bind:saved="onChange" bind:deleted="onChange" bind:completed="onDetailCompleted" bind:missing="onChange"/>
 </view>

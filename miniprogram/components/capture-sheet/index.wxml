@@ -33,7 +33,11 @@
       </view>
       <view wx:elif="{{phase==='confirm'}}" class="results">
         <view class="title">帮你理好了</view>
-        <view class="helper">轻点任意一条可改</view>
+        <view class="head-row">
+          <view class="helper">轻点任意一条可改</view>
+          <button class="linkish" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}}{{showOriginal?' ⌃':' ⌄'}}</button>
+        </view>
+        <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
         <view wx:if="{{notice}}" class="notice">{{notice}}</view>
         <view wx:for="{{warnings}}" wx:key="*this" class="notice">{{item}}</view>
         <view wx:for="{{drafts}}" wx:key="clientItemId" class="draft">
@@ -52,8 +56,6 @@
           <item-fields wx:if="{{editingId===item.clientItemId}}" value="{{item}}" scene-options="{{options}}" bind:change="onChange"/>
         </view>
         <button class="secondary add" bindtap="onAdd"><jott-icon name="plus" size="30" color="#504539"/>补一条</button>
-        <button class="linkish" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}} {{showOriginal?'⌃':'⌄'}}</button>
-        <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
         <view wx:if="{{error}}" class="error" data-id="{{editingId}}" catchtap="onSelect">{{error}}</view>
       </view>
     </scroll-view>

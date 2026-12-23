@@ -52,6 +52,17 @@ function sliceUnicode(value, limit) {
   return chars.slice(0, Math.max(0, Number(limit) || 0)).join('');
 }
 
+// 模型可能把“每天喝牛奶”整句留在 content 里。这里做确定性兜底：
+// 命中日常前缀时去掉前缀并标记为每天重复，保证无计划时间的日常仍归“今天”。
+const DAILY_PREFIX = /^(每天|每日|天天|每一天)/;
+function dailyRoutineFrom(content) {
+  const text = String(content || '');
+  const match = text.match(DAILY_PREFIX);
+  if (!match) return { content: text, routine: false };
+  const rest = text.slice(match[0].length).replace(/^[要都得记着记得提醒我]+\s*/, '').trim();
+  return { content: rest || text, routine: true };
+}
+
 function parseLimits(env, warn) {
   const source = env && typeof env === 'object' ? env : {};
   const result = {};
@@ -203,10 +214,12 @@ function normalizeModelOutput(parsed, now, scenes = []) {
       warnings.add('invalid_fields');
       continue;
     }
-    const content = normalizeInputText(raw.content);
-    if (!content) continue;
+    const rawContent = normalizeInputText(raw.content);
+    if (!rawContent) continue;
+    const daily = dailyRoutineFrom(rawContent);
+    const content = daily.content;
 
-    const item = {};
+    const item = { routine: daily.routine || raw.routine === true };
     if (countUnicodeChars(content) > MAX_ITEM_CHARS) {
       item.content = sliceUnicode(content, MAX_ITEM_CHARS);
       item.truncated = true;

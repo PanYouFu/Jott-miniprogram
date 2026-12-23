@@ -45,7 +45,7 @@ function checkScreens() {
   global.Component=value=>{memoryDef=value;};
   const invoke=async ({name,data})=>{
     assert.equal(name,'taskCrud');
-    return {result:await call(data)};
+    return {result:await call({...data,platformTrace:'test',platformContext:{},userInfo:{openId:OPENID_B,appId:'wx-app'}})};
   };
   global.wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v),
     cloud:{callFunction:invoke},getWindowInfo:()=>({windowWidth:375,windowHeight:812,statusBarHeight:44}),
@@ -119,10 +119,10 @@ function checkScreens() {
       return response;
     };
     await page.onComplete({detail:{taskId:replayId}});
-    assert(page._completionRequests.has(replayId));
+    assert(page._completion.hasPending(replayId));
     assert(!page.data.undoVisible);
     await page.onComplete({detail:{taskId:replayId}});
-    assert(!page._completionRequests.has(replayId));
+    assert(!page._completion.hasPending(replayId));
     assert.equal(sentIds[0],sentIds[1]);
     assert.equal(f.db.getDocument('tasks',replayId).status,'done');
     assert(!page.data.undoVisible);
@@ -159,8 +159,17 @@ function checkScreens() {
     await slow;
     assert.equal(page.data.sceneId,a);
     assert.equal(page.data.items.length,30);
-    wx.cloud.callFunction=async()=>{throw Error('offline');};
-    await page.refresh();
+    const warnings=[];
+    const originalWarn=console.warn;
+    console.warn=(...args)=>warnings.push(args);
+    try {
+      wx.cloud.callFunction=async opts=>opts.data.action==='getScenes'
+        ? {result:{success:false,code:'INVALID_ARGUMENT',error:'private'}} : invoke(opts);
+      await page.refresh();
+      assert.deepEqual(warnings,[['[Jott] 首页读取失败','getScenes','INVALID_ARGUMENT']]);
+      wx.cloud.callFunction=async()=>{throw Error('offline');};
+      await page.refresh();
+    } finally { console.warn=originalWarn; }
     assert(page.data.error && page.data.items.length===30);
     wx.cloud.callFunction=invoke;
     advance(86400000);

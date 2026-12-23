@@ -1,149 +1,67 @@
-/**
- * Jott — 历史记录
- *
- * 只读展示完成满 7 个自然日的任务。
- * 服务端负责窗口和分页；页面只做分组、合并和状态展示。
- */
-const {
-  normalizeHistoryRecord,
-  mergeHistoryPage,
-  groupHistory,
-} = require('../../utils/history');
-
-const PAGE_SIZE = 30;
+'use strict';
+const api=require('../../utils/interaction-api');
+const {normalizeHistoryRecord,mergeHistoryPage,groupHistory}=require('../../utils/history');
+const app=getApp();
+const currentUid=()=>app.globalData.currentUser?.uid || '';
 
 Page({
-  data: {
-    statusBarHeight: 0,
-    loading: true,
-    loadError: false,
-    groups: [],
-    empty: false,
-    hasMore: false,
-    loadingMore: false,
-    loadMoreError: false,
-    skeletonRows: [1, 2, 3, 4],
+  data:{
+    statusBarHeight:0,loading:true,loadError:false,groups:[],empty:false,hasMore:false,
+    loadingMore:false,loadMoreError:false,skeletonRows:[1,2,3,4]
   },
-
   onLoad() {
-    const sys = wx.getSystemInfoSync();
-    this._records = [];
-    this._counts = null;
-    this._nextSkip = 0;
-    this._requestToken = 0;
-    this._unloaded = false;
-
-    this.setData({ statusBarHeight: sys.statusBarHeight || 0 });
-    this._loadPage(true);
+    const info=wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const menu=wx.getMenuButtonBoundingClientRect?.();
+    this.setData({statusBarHeight:menu?.height ? Math.max(0,menu.top+(menu.height-44)/2) : info.statusBarHeight});
+    this._requestToken=0;
   },
-
-  onUnload() {
-    this._unloaded = true;
-    this._requestToken += 1;
-  },
-
+  onShow() { return this._loadPage(true); },
+  onHide() { this._requestToken++; },
+  onUnload() { this._requestToken++; },
   onReachBottom() {
-    if (this.data.loadMoreError) return;
-    this._loadPage(false);
+    if (!this.data.loadMoreError) return this._loadPage(false);
   },
-
-  onRetry() {
-    if (this.data.loading) return;
-    this._loadPage(true);
-  },
-
-  onLoadMoreTap() {
-    if (this.data.loadMoreError) {
-      this._loadPage(false);
-    }
-  },
-
+  onRetry() { if (!this.data.loading) return this._loadPage(true); },
+  onLoadMoreTap() { return this._loadPage(false); },
   onBack() {
-    if (getCurrentPages().length > 1) {
-      wx.navigateBack();
-    } else {
-      wx.reLaunch({ url: '/pages/home/index' });
-    }
+    if (getCurrentPages().length>1) wx.navigateBack();
+    else wx.reLaunch({url:'/pages/home/index'});
   },
-
-  _loadPage(reset) {
-    if (this._unloaded) return;
-    if (!reset && (!this.data.hasMore || this.data.loadingMore)) return;
-
-    const token = ++this._requestToken;
-    const skip = reset ? 0 : this._nextSkip;
-
+  async _loadPage(reset,retry=true) {
+    if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
+    const token=++this._requestToken;
+    if (this._uid!==currentUid()) reset=true;
     if (reset) {
-      this.setData({
-        loading: true,
-        loadError: false,
-        loadMoreError: false,
-      });
-    } else {
-      this.setData({
-        loadingMore: true,
-        loadMoreError: false,
-      });
-    }
-
-    wx.cloud.callFunction({
-      name: 'taskCrud',
-      data: {
-        action: 'getHistory',
-        limit: PAGE_SIZE,
-        skip,
-      },
-    }).then((res) => {
-      if (token !== this._requestToken || this._unloaded) return;
-
-      const result = res && res.result;
-      if (!result || !result.success) {
-        throw new Error((result && result.error) || 'getHistory failed');
+      this._records=[];
+      this._nextSkip=0;
+      this.setData({loading:true,loadingMore:false,groups:[],empty:false,hasMore:false,loadError:false,loadMoreError:false});
+    } else this.setData({loadingMore:true,loadMoreError:false});
+    try {
+      if (!currentUid() && app.userReady) await app.userReady;
+      if (token!==this._requestToken) return;
+      const uid=this._uid=currentUid();
+      const result=await api.task('getHistory',{skip:this._nextSkip,limit:30});
+      if (token!==this._requestToken) return;
+      if (uid!==currentUid()) return this._loadPage(true);
+      if (!reset && result.revision!==this._revision) return this._loadPage(true,false);
+      if (!Array.isArray(result.records) || (result.hasMore && !(result.nextSkip>this._nextSkip))) {
+        throw new Error('历史分页无效');
       }
-
-      this._ingest(result, reset);
-    }).catch((err) => {
-      if (token !== this._requestToken || this._unloaded) return;
-
-      console.error('[Jott] getHistory 失败:', err);
-      this.setData({
-        loading: false,
-        loadingMore: false,
-        loadError: reset,
-        loadMoreError: !reset,
-      });
-    });
-  },
-
-  _ingest(result, reset) {
-    if (this._unloaded) return;
-
-    const scenes = (getApp().globalData.presetScenes) || [];
-    const incoming = (result.records || [])
-      .map((record) => normalizeHistoryRecord(record, { scenes }))
-      .filter(Boolean);
-
-    if (reset) {
-      this._records = [];
-      this._counts = result.counts || null;
+      const rows=result.records.map(normalizeHistoryRecord).filter(Boolean);
+      this._records=mergeHistoryPage(this._records,rows);
+      this._nextSkip=result.nextSkip;
+      this._revision=result.revision;
+      this.setData({groups:groupHistory(this._records),hasMore:result.hasMore===true,
+        empty:!this._records.length,loading:false,loadingMore:false});
+    } catch (err) {
+      if (token!==this._requestToken) return;
+      if (retry && err.code==='CONFLICT') return this._loadPage(true,false);
+      if (/^AUTH_/.test(err.code) || this._uid!==currentUid()) {
+        reset=true;
+        this._records=[];
+        this.setData({groups:[],empty:false,hasMore:false});
+      }
+      this.setData({loading:false,loadingMore:false,loadError:reset,loadMoreError:!reset});
     }
-
-    this._records = mergeHistoryPage(this._records, incoming);
-    this._nextSkip = Number(result.nextSkip);
-    if (!Number.isFinite(this._nextSkip)) {
-      this._nextSkip = this._records.length;
-    }
-
-    const groups = groupHistory(this._records, this._counts, new Date());
-
-    this.setData({
-      loading: false,
-      loadError: false,
-      loadingMore: false,
-      loadMoreError: false,
-      groups,
-      empty: this._records.length === 0,
-      hasMore: result.hasMore === true,
-    });
-  },
+  }
 });

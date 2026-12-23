@@ -7,6 +7,18 @@ const key = (...parts) => crypto.createHash('sha256').update(JSON.stringify(part
 function check(ok, code = 'INVALID_ARGUMENT') {
   if (!ok) throw Object.assign(new Error(code), { code, business:true });
 }
+// 微信可在 event 顶层追加元数据。仅提取业务字段，避免元数据进入校验和幂等摘要。
+// 保留受保护字段交给各 action 的白名单显式拒绝，身份只取 getWXContext。
+const protectedFields = new Set([
+  'uid','_id','openid','_openid','unionid','touser','recipient','apiversion',
+  'now','server_time','created_at','updated_at','completed_at','sent_at','sending_at',
+  'last_sent_at','reserved','reserved_at','next_at','status','attemptid','reservationid'
+]);
+function businessInput(event, names) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return event;
+  return Object.fromEntries(Object.entries(event).filter(([name]) =>
+    names.has(name) || protectedFields.has(name.toLowerCase())));
+}
 function fields(obj, names) {
   check(obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).every(k => names.includes(k)));
 }
@@ -70,8 +82,6 @@ async function persist(tx, uid, before, changes) {
   for (const apply of writes) await apply();
 }
 function receiptFor(options,uid,event) {
-  const secret = options.operationKey || process.env.INTERACTION_OPERATION_KEY;
-  check(typeof secret==='string' && secret.trim(),'INTERNAL');
   const { requestId } = event;
   check(typeof requestId === 'string' && /^\d{13}_[a-f0-9]{32}$/.test(requestId));
   const created = Number(requestId.slice(0,13));
@@ -79,7 +89,7 @@ function receiptFor(options,uid,event) {
   check(created <= now + 300000);
   check(now < created + 86400000,'REQUEST_EXPIRED');
   return { _id:key('receipt',uid,requestId),type:'receipt',uid,requestId,action:event.action,
-    digest:crypto.createHmac('sha256',secret).update(JSON.stringify(canonical(event))).digest('hex'),
+    digest:crypto.createHash('sha256').update(JSON.stringify(canonical(event))).digest('hex'),
     expiresAt:new Date(created+86400000) };
 }
 // event=null 仅供服务端物化、定时抢占及回写。每次事务重试都重读 head。
@@ -153,4 +163,4 @@ function failure(err) {
     UNDO_WINDOW_EXPIRED:'撤销时间已过',INTERNAL:'服务暂不可用',IN_FLIGHT:'发送结果待确认'};
   return {success:false,code,error:messages[code] || '请检查输入或当前状态',retryable:code==='INTERNAL'};
 }
-module.exports = { id,key,check,fields,read,scan,head,snapshot,write,success,failure };
+module.exports = { id,key,check,businessInput,fields,read,scan,head,snapshot,write,success,failure };

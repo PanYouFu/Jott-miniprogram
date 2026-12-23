@@ -22,3 +22,6 @@
 .orb .meta text { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pressed .copy { transform:scale(.985); transition:transform 120ms ease; }
 .fresh { background:#F1F3E6; }
+.inline { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; }
+.inline .title { flex:1 1 110px; min-width:0; font-size:16px; line-height:24px; }
+.inline .meta { margin:0 0 0 auto; max-width:100%; overflow-wrap:anywhere; font-size:13px; }

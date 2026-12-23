@@ -44,6 +44,7 @@ Component({
     },
     onDate(e) { this.change({planned_at:combine(e.detail.value, this.data.timeValue)}); },
     onTime(e) { this.change({planned_at:combine(this.data.dateValue, e.detail.value)}); },
-    onRoutine(e) { this.change({routine:Boolean(e.detail.value)}); }
+    onRoutine(e) { this.change({routine:Boolean(e.detail.value)}); },
+    onRoutineTap() { this.onRoutine({detail:{value:!Boolean(this.properties.value && this.properties.value.routine)}}); }
   }
 });

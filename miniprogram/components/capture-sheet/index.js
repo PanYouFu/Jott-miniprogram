@@ -36,6 +36,11 @@ Component({
     },
     close() {
       if (this.data.saving) return;
+      // 正在编辑某一条时，右上角回退先收起编辑，回到「帮你理好了」的结果列表。
+      if (this.data.phase==='confirm' && this.data.editingId) {
+        this.setData({editingId:'', error:''});
+        return;
+      }
       this._parseToken++;
       if (this._unresolved) this._resume = true;
       this.setData({visible:false, focus:false, phase:this._unresolved ? this.data.phase : 'input'});
@@ -52,7 +57,7 @@ Component({
     onInput(e) {
       const value = e.detail.value;
       const length = drafts.textLength(value);
-      this.setData({input:value, inputCount:length,
+      this.setData({input:value, source:'text', inputCount:length,
         inputError:length>MAX_INPUT?'超过 1000 字了，请精简后再整理':''});
     },
     onPaste() {
@@ -73,9 +78,11 @@ Component({
         this.setData({phase:'input', error:'没听清，可以打字记下'});
         return;
       }
-      return this.runParse('voice');
+      return this.runParse();
     },
-    async runParse(source = this.data.source) {
+    // bindtap 会传入点击事件，输入来源只从组件状态读取。
+    async runParse() {
+      const source = this.data.source === 'voice' ? 'voice' : 'text';
       if (this.data.saving) return;
       const raw = this.data.input.trim();
       const length = drafts.textLength(raw);
@@ -190,6 +197,6 @@ Component({
       }
     },
     onSave() { return this.save(); },
-    onRetryParse() { return this.runParse(this.data.source); }
+    onRetryParse() { return this.runParse(); }
   }
 });

@@ -11,8 +11,15 @@ async function invoke(name, data) {
   return result.data;
 }
 
-function task(action, fields = {}) {
-  return invoke('taskCrud',{...fields,action});
+async function task(action, fields = {}) {
+  try {
+    return await invoke('taskCrud',{...fields,action});
+  } catch (err) {
+    if (['getHomeView','getSceneView','getScenes'].includes(action) && err?.code !== 'CONFLICT') {
+      console.warn('[Jott] 首页读取失败', action, err?.code || err?.errCode || 'CALL_FAILED');
+    }
+    throw err;
+  }
 }
 
 module.exports = {task,invoke};
