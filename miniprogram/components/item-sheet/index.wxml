@@ -3,7 +3,7 @@
     <view class="head">
       <view class="head-spacer"></view>
       <view class="handle"></view>
-      <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="onClose"><jott-icon name="x" size="44" color="#504539"/></button>
+      <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="onClose"><jott-icon name="close" size="44" color="secondary"/></button>
     </view>
     <scroll-view scroll-y class="body">
       <view wx:if="{{loading}}" class="center">正在读取…</view>
@@ -15,9 +15,9 @@
       </view>
     </scroll-view>
     <view wx:if="{{task && !loading && !confirmingDelete}}" class="dock">
-      <button wx:if="{{!dirty}}" class="primary" disabled="{{saving}}" bindtap="onComplete"><jott-icon name="circle-check-big" size="40" color="#060606"/>{{saving?savingText:'完成'}}</button>
+      <button wx:if="{{!dirty}}" class="primary" disabled="{{saving}}" bindtap="onComplete"><jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'完成'}}</button>
       <button wx:if="{{dirty}}" class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:'保存修改'}}</button>
-      <button wx:if="{{!dirty}}" class="delete" disabled="{{saving}}" bindtap="onRequestDelete"><jott-icon name="trash-2" size="36" color="#A73B21"/>删除</button>
+      <button wx:if="{{!dirty}}" class="delete" disabled="{{saving}}" bindtap="onRequestDelete"><jott-icon name="delete_outline" size="36" color="danger"/>删除</button>
       <button wx:if="{{dirty}}" class="cancel" disabled="{{saving}}" bindtap="onClose">取消</button>
     </view>
     <view wx:if="{{confirmingDelete}}" class="confirm">

@@ -1,6 +1,6 @@
 'use strict';
 
-const ICONS=['package','plane','home','shopping-basket','utensils','heart','book-open','music','car','dumbbell','coffee','gift'];
+const ICONS=['luggage','home','directions_car','shopping_bag','event','medication','hotel','bolt','plane'];
 
 function validName(value) {
   if (typeof value!=='string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) return false;

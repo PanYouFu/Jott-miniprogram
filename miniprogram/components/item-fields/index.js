@@ -4,6 +4,7 @@ const UTC8 = 8 * 3600000;
 const dateOf = value => new Date((value ? Date.parse(value) : Date.now()) + UTC8).toISOString().slice(0, 10);
 const timeOf = value => value ? new Date(Date.parse(value) + UTC8).toISOString().slice(11, 16) : '09:00';
 const combine = (date, time) => new Date(date + 'T' + time + ':00+08:00').toISOString();
+const dateLabelOf = value => value ? Number(value.slice(5, 7)) + '月' + Number(value.slice(8, 10)) + '日' : '';
 
 Component({
   options: {styleIsolation: 'apply-shared'},
@@ -12,7 +13,7 @@ Component({
     scenes: {type: Array, value: []},
     sceneOptions: {type: Array, value: []}
   },
-  data: {dateValue:'', timeValue:'', hasTime:false, sceneIndex:0, proposalName:'', isProposal:false, count:0, tooLong:false, contentEmpty:true},
+  data: {dateValue:'', dateLabel:'', timeValue:'', hasTime:false, sceneIndex:0, proposalName:'', isProposal:false, count:0, tooLong:false, contentEmpty:true},
   observers: {
     'value, sceneOptions'(value, options) {
       if (!value) return;
@@ -23,8 +24,9 @@ Component({
       const list = options && options.length ? options : [{key:'',label:'未归类',scene:null}];
       const index = Math.max(0, list.findIndex(option => option.key === key));
       const count = textLength(value.content);
+      const dateValue = dateOf(value.planned_at);
       this.setData({
-        dateValue: dateOf(value.planned_at), timeValue: timeOf(value.planned_at),
+        dateValue, dateLabel: dateLabelOf(dateValue), timeValue: timeOf(value.planned_at),
         hasTime: Boolean(value.planned_at), sceneIndex: index, proposalName: scene && scene.proposalName || scene && scene.name || '',
         isProposal: Boolean(scene && scene.proposalId), count,
         tooLong: count > LIMIT, contentEmpty: count === 0

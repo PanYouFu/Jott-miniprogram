@@ -24,11 +24,12 @@
 - **Console**：执行表达式、看 `console.log`
 - **Step over / into / out**：单步
 
-本项目的 F7 常用断点：
+本项目的每日回看常用断点：
 
-- `pages/settings/index.js` → `onSheetSave`、`_saveSettings`
-- `components/reminder-sheet/index.js` → `onSave`、`onTimeChange`
-- `utils/reminder.js` → `validateTimes`、`normalizeTimes`
+- `pages/settings/index.js` → `loadDailyReview`、`onReviewChanged`
+- `components/daily-review-sheet/index.js` → `load`、`onReserve`、`onTimePicked`
+- `utils/daily-review.js` → `describeReview`、`digestBar`、`createDailyReviewClient`
+- `cloudfunctions/remind/runtime.js` → 定时入口、`deliver` 调用
 
 ---
 
@@ -131,11 +132,10 @@ find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -prin
 
 ## 8. 时间 / 时区（F2 / F6 / F7）
 
-- **小程序端**：展示、编辑用本地 naive 时间（`YYYY-MM-DDTHH:mm:00`）；发云函数前用 `utils/time.js` 的 `toAbsoluteIso()` 转成带 `Z` 的绝对时间。
-- **云端**：`cloudfunctions/taskCrud/time.js` 的 `parseRemindAt()` 兜底——带 `Z` / `+08:00` 按绝对时间，无时区按 **UTC+8** 解释。云函数运行在 UTC，直接把 naive 字符串交给 `new Date()` 会整体 +8 小时。
-- **AI**：`parseUserInput/prompt.js` 的当前时间按 UTC+8 给出，并要求模型输出带 `+08:00` 的 ISO。客户端 `ai-result` 用 `toLocalWall()` 把 AI 的 `time` 按墙上时间处理（`20:00Z` 也当 20:00），**不要**把模型输出里的 `Z` 当 UTC 再 +8 换算；入库前再用 `toAbsoluteIso()` 转绝对时间。
-- **旧数据**：如果历史上已经存成 +8 的错误时间，不要全局减 8 小时（有些记录本来就是对的）；让用户手动改时间，或按 `created_at`/内容人工核对。
-- **排查**：`scripts/check-time.js` 覆盖 naive ↔ 绝对时间、云端兜底解析；改动时间逻辑后先跑它。
+- **小程序端**：`utils/scene-layout.js` 负责 UTC+8 自然日键 `dayKey`、`plannedLabel` 与明天零点倒计时；每日回看文案由 `utils/daily-review.js` 的 `nextReviewAt/slotWord/describeReview/digestBar` 计算。
+- **云端**：`cloudfunctions/taskCrud/time.js` 的 `parseRemindAt()` 把无时区输入按 UTC+8 解释，带 `Z` / `+08:00` 按绝对时间；`daily-review` 按 UTC+8 选择今天与明天的事项。
+- **AI**：`parseUserInput/prompt.js` 的当前时间按 UTC+8 给出，模型输出带时区的 ISO；`policy.js` 归一化 `planned_at` 与 `routine`，客户端 `utils/capture-draft.js` 直接保留服务端时间与日常标记。
+- **排查**：`scripts/check-time.js` 覆盖 scene-layout 的 UTC+8 与云端兜底解析；`check-daily-review-client.js`、`check-daily-review.js` 覆盖回看时间与状态；改动时间逻辑后先跑它们。
 
 ---
 

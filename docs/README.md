@@ -37,6 +37,8 @@ docs/
 | 规划阶段二 | [phase2/二阶段计划](phase2/二阶段计划.md) |
 | 追溯一期过程 / 找旧素材 | [history/README](history/README.md) |
 | 回看评审结论与修复记录 | [review/Jott-code-review-2026-12-17](review/Jott-code-review-2026-12-17.md) |
+| 查看本次交互重构 | [讨论记录](review/Jott-交互重构讨论记录-2026-12-18.md) / [交互定稿](review/Jott-交互逻辑定稿-2026-12-18.md) / [Stitch 提示词](review/Jott-Stitch提示词-2026-12-18.md) |
+| 继续交互重构实现 | [交接稿](review/Jott-交互重构交接-2026-12-18.md) / [v2 实现路线图](superpowers/plans/2026-12-18-jott-interaction-v2-roadmap.md) |
 
 ## 动代码前先读
 

@@ -2,20 +2,22 @@
 const api=require('../../utils/interaction-api');
 const {normalizeHistoryRecord,mergeHistoryPage,groupHistory}=require('../../utils/history');
 const app=getApp();
+const {getTheme,syncPageTheme}=require('../../utils/theme');
 const currentUid=()=>app.globalData.currentUser?.uid || '';
 
 Page({
   data:{
-    statusBarHeight:0,loading:true,loadError:false,groups:[],empty:false,hasMore:false,
+    theme:getTheme(),statusBarHeight:0,loading:true,loadError:false,groups:[],empty:false,hasMore:false,
     loadingMore:false,loadMoreError:false,skeletonRows:[1,2,3,4]
   },
   onLoad() {
+    syncPageTheme(this);
     const info=wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const menu=wx.getMenuButtonBoundingClientRect?.();
     this.setData({statusBarHeight:menu?.height ? Math.max(0,menu.top+(menu.height-44)/2) : info.statusBarHeight});
     this._requestToken=0;
   },
-  onShow() { return this._loadPage(true); },
+  onShow() { syncPageTheme(this); return this._loadPage(true); },
   onHide() { this._requestToken++; },
   onUnload() { this._requestToken++; },
   onReachBottom() {

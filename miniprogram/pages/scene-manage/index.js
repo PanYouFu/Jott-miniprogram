@@ -3,17 +3,19 @@ const api=require('../../utils/interaction-api');
 const {newRequestId}=require('../../utils/capture-draft');
 const {ICONS,validName,movedIds,otherScenes,mergeCopy,impactLines}=require('../../utils/scene-manage');
 const app=getApp();
+const {getTheme,syncPageTheme}=require('../../utils/theme');
 const NONE='__none__';
 const blankForm=()=>({formVisible:false,formMode:'create',editingId:'',name:'',icon:'',saving:false,formError:''});
 
 Page({
   data:{
-    navTop:44,navRight:20,loading:true,error:'',scenes:[],sceneRevision:0,
+    theme:getTheme(),navTop:44,navRight:20,loading:true,error:'',scenes:[],sceneRevision:0,
     ...blankForm(),iconChoices:ICONS,sheet:'',selected:null,selectedIndex:-1,
     mergeTargets:[],mergeTargetId:'',preview:null,previewLoading:false,
     deleteTargetId:NONE,deleteTargets:[],deleteCopy:''
   },
   onLoad() {
+    syncPageTheme(this);
     const info=wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const menu=wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect();
     this.setData({navTop:menu&&menu.height?Math.max(0,menu.top+(menu.height-44)/2):info.statusBarHeight,
@@ -22,7 +24,7 @@ Page({
     this._changed=false;
   },
   noop() {},
-  onShow() { return this.loadScenes(); },
+  onShow() { syncPageTheme(this); return this.loadScenes(); },
   async loadScenes() {
     this.setData({loading:true,error:''});
     try {

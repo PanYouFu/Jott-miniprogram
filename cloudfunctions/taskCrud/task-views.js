@@ -67,6 +67,19 @@ function getCurrentTasks(tasks, now) {
     });
 }
 
+function countCurrentTasksByScene(currentTasks, scenes) {
+  const counts = {};
+  (Array.isArray(scenes) ? scenes : []).forEach((scene) => {
+    if (scene && scene._id) counts[scene._id] = 0;
+  });
+  (Array.isArray(currentTasks) ? currentTasks : []).forEach((task) => {
+    if (task && task.scene_id && Object.prototype.hasOwnProperty.call(counts, task.scene_id)) {
+      counts[task.scene_id] += 1;
+    }
+  });
+  return counts;
+}
+
 function sortGroupItems(items) {
   return items.slice().sort((a, b) => {
     const pa = toDate(a && a.planned_at);
@@ -142,7 +155,8 @@ function getHomeView(tasks, scenes, now, limit) {
       sceneLabel: resolveSceneLabel(task, scenes)
     })),
     total: current.length,
-    limit: safeLimit
+    limit: safeLimit,
+    sceneCounts: countCurrentTasksByScene(current, scenes)
   };
 }
 
@@ -155,7 +169,12 @@ function getSceneView(tasks, sceneId, scenes, now) {
       ...task,
       sceneLabel: resolveSceneLabel(task, scenes)
     }));
-  return { sceneId, items, total: items.length };
+  return {
+    sceneId,
+    items,
+    total: items.length,
+    sceneCounts: countCurrentTasksByScene(current, scenes)
+  };
 }
 
 function getHistoryView(tasks, scenes, now, options) {
@@ -195,6 +214,7 @@ module.exports = {
   isHistoryVisible,
   classifyTaskGroup,
   getCurrentTasks,
+  countCurrentTasksByScene,
   getAllView,
   getHomeView,
   getSceneView,

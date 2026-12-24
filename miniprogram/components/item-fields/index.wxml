@@ -2,36 +2,35 @@
   <view class="content-row">
     <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height
       placeholder="写点要记住的事" aria-label="事项内容" bindinput="onContent"/>
-    <jott-icon name="pencil" size="36" color="#827568"/>
+    <jott-icon name="edit" size="36" color="muted"/>
   </view>
   <view wx:if="{{tooLong}}" class="hint error">已超过 500 字，请精简后保存 <text>{{count}}/500</text></view>
   <view wx:elif="{{count>350}}" class="hint count">{{count}}/500</view>
 
-  <button class="field-row" bindtap="onToggleTime" aria-label="计划时间">
-    <jott-icon name="clock" size="40" color="#504539"/>
+  <view class="field-row time-row">
+    <jott-icon name="schedule" size="40" color="secondary"/>
     <text class="field-name">计划时间</text>
-    <view class="field-value">
-      <text class="{{hasTime?'':'muted'}}">{{hasTime ? (value.routine ? '每天 ' + timeValue : dateValue + ' ' + timeValue) : '未设置'}}</text>
-      <jott-icon name="chevron-right" size="36" color="#827568"/>
+    <view class="time-controls">
+      <button wx:if="{{!hasTime}}" class="time-set" bindtap="onToggleTime">未设置<jott-icon name="chevron_right" size="36" color="muted"/></button>
+      <block wx:else>
+        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate">
+          <view class="time-chip">{{dateLabel}}</view>
+        </picker>
+        <picker mode="time" value="{{timeValue}}" bindchange="onTime">
+          <view class="time-chip">{{timeValue}}</view>
+        </picker>
+        <button class="time-clear" bindtap="onToggleTime" aria-label="清除时间"><jott-icon name="close" size="28" color="muted"/></button>
+      </block>
     </view>
-  </button>
-  <view wx:if="{{hasTime}}" class="pickers">
-    <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate">
-      <view class="picker-chip">选择日期</view>
-    </picker>
-    <picker mode="time" value="{{timeValue}}" bindchange="onTime">
-      <view class="picker-chip">选择时间</view>
-    </picker>
-    <button class="clear" bindtap="onToggleTime">清除时间</button>
   </view>
 
   <picker mode="selector" range="{{sceneOptions}}" range-key="label" value="{{sceneIndex}}" bindchange="onScene">
     <view class="field-row">
-      <jott-icon name="folder" size="40" color="#504539"/>
+      <jott-icon name="folder_open" size="40" color="secondary"/>
       <text class="field-name">场景</text>
       <view class="field-value">
         <text class="{{sceneOptions[sceneIndex].key?'':'muted'}}">{{sceneOptions[sceneIndex].label || '未归类'}}</text>
-        <jott-icon name="chevron-right" size="36" color="#827568"/>
+        <jott-icon name="chevron_right" size="36" color="muted"/>
       </view>
     </view>
   </picker>
@@ -42,7 +41,7 @@
   </view>
 
   <view class="repeat-row">
-    <jott-icon name="autorenew" size="40" color="#9B6E35"/>
+    <jott-icon name="autorenew" size="40" color="primary"/>
     <view class="repeat-copy">
       <view class="repeat-title">每天重复</view>
       <view class="repeat-hint">完成后明天会再出现</view>

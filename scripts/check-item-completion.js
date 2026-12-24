@@ -31,5 +31,32 @@ const {createCompletion}=require('../miniprogram/utils/item-completion');
   owner='b';flow.reset();calls[6].resolve(result(6));await old;
   assert.equal(refresh,before);
   assert(!page.data.undoVisible);
+
+  global.wx={showToast(){}};
+  const shown=[{_id:'optimistic',content:'滑动后立即消失'}];
+  let rejectSend;
+  const page2={
+    data:{items:shown,completing:{}},
+    setData(patch){Object.assign(this.data,patch);},
+    refresh(){},
+    _removeForCompletion(id){
+      const index=this.data.items.findIndex(item=>item._id===id);
+      if(index<0)return null;
+      const snapshot={taskId:id,item:this.data.items[index],index};
+      this.setData({items:this.data.items.filter(item=>item._id!==id)});
+      return snapshot;
+    },
+    _restoreCompletedItem(snapshot){
+      const next=this.data.items.slice();
+      next.splice(snapshot.index,0,snapshot.item);
+      this.setData({items:next});
+    }
+  };
+  const flow2=createCompletion(page2,()=>'owner',()=>new Promise((resolve,reject)=>{rejectSend=reject;}));
+  const waiting=flow2.complete('optimistic');
+  assert.equal(page2.data.items.length,0,'接口未返回时已从列表移除');
+  rejectSend(Object.assign(new Error('offline'),{code:'INTERNAL',retryable:true}));
+  await waiting;
+  assert.equal(page2.data.items[0]._id,'optimistic','失败后原位恢复');
   console.log('item-completion passed');
 })();

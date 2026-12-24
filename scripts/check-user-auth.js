@@ -232,6 +232,7 @@ async function testFirstAndRepeatedEnsureUser() {
   assert.strictEqual(first.user.nickname, 'Jott 用户');
   assert.strictEqual(first.user.avatarCloudPath, null);
   assert.strictEqual(first.user.status, 'active');
+  assert.strictEqual(first.user.theme, 'morning');
   assert.strictEqual(first.user.profileCompletedAt, null);
   assert.strictEqual(first.user.createdAt.toISOString(), FIXED_NOW.toISOString());
   assert.strictEqual('identity' in first, false);
@@ -248,6 +249,7 @@ async function testFirstAndRepeatedEnsureUser() {
     nickname: 'Jott 用户',
     avatar_cloud_path: null,
     status: 'active',
+    theme: 'morning',
     profile_completed_at: null,
     created_at: FIXED_NOW,
     updated_at: FIXED_NOW
@@ -275,6 +277,7 @@ async function testFirstAndRepeatedEnsureUser() {
   const second = await account.main({ action: 'ensureUser' });
   assert.strictEqual(second.success, true);
   assert.strictEqual(second.user.uid, first.user.uid);
+  assert.strictEqual(second.user.theme, 'morning');
   assert.strictEqual(db.documents('users').length, 1);
   assert.strictEqual(db.documents('user_identities').length, 1);
   assert.strictEqual(db.runTransactionCalls, before + 1, '每个请求只解析一次');
@@ -540,17 +543,24 @@ async function testClientEnsureUser() {
 
 async function testAppLaunchPrefetch() {
   const appPath = path.join(ROOT, 'miniprogram/app.js');
+  const storage = new Map();
+  const backgrounds = [];
+  const page = { data: {}, setData(patch) { Object.assign(this.data, patch); } };
+  global.getCurrentPages = () => [page];
   let definition;
   global.App = (options) => {
     definition = options;
   };
   global.wx = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    setBackgroundColor: (value) => backgrounds.push(value.backgroundColor),
     cloud: {
       init: () => {},
       callFunction: async () => ({
         result: {
           success: true,
-          user: { uid: 'u_app', nickname: '真实昵称' }
+          user: { uid: 'u_app', nickname: '真实昵称', theme: 'warm' }
         }
       })
     }
@@ -565,6 +575,10 @@ async function testAppLaunchPrefetch() {
   assert.strictEqual(successResult.success, true);
   assert.strictEqual(successApp.globalData.currentUser.uid, 'u_app');
   assert.strictEqual(successApp.globalData.currentUser.nickname, '真实昵称');
+  assert.strictEqual(successApp.globalData.theme, 'warm', '启动后应用服务端主题');
+  assert.strictEqual(storage.get('jott.theme'), 'warm');
+  assert.strictEqual(page.data.theme, 'warm');
+  assert.strictEqual(backgrounds.at(-1), '#fff8f3');
 
   global.wx.cloud.callFunction = async () => {
     throw new Error('network unavailable');
@@ -577,6 +591,7 @@ async function testAppLaunchPrefetch() {
   assert.strictEqual(failureResult.success, false);
   assert.strictEqual(failureResult.code, 'AUTH_UNAVAILABLE');
   assert.strictEqual(failureApp.globalData.currentUser, null, '预取失败不写入默认资料');
+  assert.strictEqual(failureApp.globalData.theme, 'warm', '离线保留本机主题');
 }
 
 function testServerOnlyRules() {

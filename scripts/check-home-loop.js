@@ -68,6 +68,8 @@ function checkScreens() {
     await save(5);
     await page.refresh();
     assert(page.data.showScenes);
+    assert.deepEqual(page.data.sceneTabs.map(scene=>scene._id),[a]);
+    assert.deepEqual(page.data.scenes.map(scene=>scene._id),[a,b]);
     assert.equal(page.data.items.length,5);
     const choose=id=>page.onTapScene({currentTarget:{dataset:{id}}});
     await choose(a);
@@ -136,7 +138,9 @@ function checkScreens() {
     assert.equal(confirmed.data.confirmed,false);
     page._visible=true;
     await choose(b);
-    assert(!page.data.empty && page.data.showScenes && !page.data.items.length);
+    assert.equal(page.data.sceneId,'');
+    assert(!page.data.sceneTabs.some(scene=>scene._id===b));
+    assert.equal(page.data.items.length,page.data.total);
     await choose(a);
     await save(32);
     await page.refresh();
@@ -149,6 +153,19 @@ function checkScreens() {
     assert.equal(page.data.items.length,5);
     await choose(a);
     assert.equal(page.data.mode,'bubble');
+    const c=(await call(request('createScene',{name:'临时'}))).data.scene._id;
+    await call(request('commitReview',{source:'text',items:[{
+      ...item,clientItemId:'temporary-scene',scene:{id:c}
+    }]}));
+    await page.refresh();
+    assert(page.data.sceneTabs.some(scene=>scene._id===c));
+    await choose(c);
+    assert.equal(page.data.sceneId,c);
+    assert.equal(page.data.items.length,1);
+    await page.onComplete({detail:{taskId:page.data.items[0]._id}});
+    assert.equal(page.data.sceneId,'');
+    assert(!page.data.sceneTabs.some(scene=>scene._id===c));
+    assert(page.data.sceneTabs.some(scene=>scene._id===a));
     let resolve;
     wx.cloud.callFunction=opts=>opts.data.action==='getSceneView' && opts.data.sceneId===b
       ? new Promise(done=>{resolve=()=>done(invoke(opts));}) : invoke(opts);

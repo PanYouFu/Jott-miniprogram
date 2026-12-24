@@ -4,21 +4,31 @@
  * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置、历史记录、
  * 反馈建议和关于 Jott 已有真实逻辑，场景管理接入动态场景。
  */
-const { formatProfileDays } = require('../../utils/reminder');
 const { createDailyReviewClient, describeReview } = require('../../utils/daily-review');
 const { ensureUser } = require('../../utils/user-account');
 const {
   DISCARD_AVATAR_CODES,
   buildProfileView,
   createProfileEditor,
+  formatProfileDays,
   profileErrorText,
 } = require('../../utils/profile-edit');
 const { getAppInfo } = require('../../utils/app-info');
+const {
+  applyTheme,
+  getTheme,
+  getThemeLabel,
+  syncPageTheme,
+  toggleTheme,
+} = require('../../utils/theme');
 
 const profileEditor = createProfileEditor();
 
 Page({
   data: {
+    theme: getTheme(),
+    themeLabel: getThemeLabel(),
+    themeSaving: false,
     statusBarHeight: 0,
     navHeight: 44,
     navRightInset: 0,
@@ -43,6 +53,7 @@ Page({
   },
 
   onLoad() {
+    syncPageTheme(this);
     const sys = wx.getSystemInfoSync();
     let navRightInset = 0;
     let navHeight = 44;
@@ -60,6 +71,8 @@ Page({
       navRightInset,
       navHeight,
       appVersionLabel: getAppInfo().versionLabel,
+      theme: getTheme(),
+      themeLabel: getThemeLabel(),
     });
 
     this._reviewClient = createDailyReviewClient();
@@ -67,6 +80,8 @@ Page({
   },
 
   onShow() {
+    syncPageTheme(this);
+    this.setData({ themeLabel: getThemeLabel() });
     this.loadDailyReview();
     this.refreshCurrentUser();
     this.loadProfileStats();
@@ -118,6 +133,9 @@ Page({
       if (this._unloaded || token !== this._userLoadToken) return result;
       if (result && result.success && result.user) {
         app.globalData.currentUser = result.user;
+        const theme = applyTheme(result.user.theme);
+        app.globalData.theme = theme;
+        this.setData({ theme, themeLabel: getThemeLabel(theme) });
         this._applyUser(result.user, this.data.profile.line);
       } else if (!cached) {
         this._applyUser(null, this.data.profile.line);
@@ -297,6 +315,37 @@ Page({
 
   onOpenAbout() {
     wx.navigateTo({ url: '/pages/about/index' });
+  },
+
+  async onSwitchTheme() {
+    if (this.data.themeSaving) return null;
+    const pending = toggleTheme();
+    this.setData({
+      theme: getTheme(),
+      themeLabel: getThemeLabel(),
+      themeSaving: true,
+    });
+    const result = await pending;
+    const theme = getTheme();
+    if (!this._unloaded) {
+      this.setData({
+        theme,
+        themeLabel: getThemeLabel(theme),
+        themeSaving: false,
+      });
+    }
+    const app = getApp();
+    if (result && result.success && app && app.globalData && app.globalData.currentUser && result.user) {
+      app.globalData.currentUser = result.user;
+      app.globalData.theme = theme;
+    }
+    wx.showToast({
+      title: result && result.success
+        ? `已切换为${getThemeLabel(theme)}`
+        : '切换失败，请重试',
+      icon: 'none',
+    });
+    return result;
   },
 
 });

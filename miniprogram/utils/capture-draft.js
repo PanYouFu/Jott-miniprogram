@@ -79,9 +79,10 @@ function decorateDrafts(drafts, scenes, now = Date.now()) {
   const names = new Map((scenes || []).map(scene => [scene._id, scene.name]));
   return drafts.map(draft => {
     const scene = draft.scene;
+    const newScene = Boolean(scene && scene.proposalId);
     const sceneLabel = !scene ? '未归类'
-      : scene.proposalId ? `新场景 · ${scene.name || '未命名'}` : names.get(scene.id) || '已选场景';
-    return {...draft, sceneLabel, timeLabel: draft.planned_at ? plannedLabel(draft.planned_at, now) : ''};
+      : newScene ? `${scene.name || '未命名'} · 新场景` : names.get(scene.id) || '已选场景';
+    return {...draft, sceneLabel, newScene, timeLabel: draft.planned_at ? plannedLabel(draft.planned_at, now) : ''};
   });
 }
 

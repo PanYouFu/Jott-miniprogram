@@ -25,7 +25,7 @@ commitReview 示例，省略请求 ID。
 
 source 为 text 或 voice。条目可附 created_by（manual 或 ai，默认 manual）、icon_name 与 emoji。clientItemId 在批内唯一，同一 proposalId 的定义必须一致。一次事务写入，返回按输入顺序排列的 taskIds 和去重后的 createdSceneIds。重试返回原 ID 和 idempotent:true，不重建已删除事项。已存在场景失效时整批拒绝并保留草稿。手动内容按 07 章 1–500 字校验，超长原话保留给用户编辑，不截断。
 
-首页默认 5 条。历史默认 30 条、最多 50 条。场景和全部默认 30 条，最多 100 条。游标绑定视图、日期和用户版本，冲突后从首页重新读取。场景和全部可用 cursor、limit 分页，返回 nextCursor，空值表示结束。全部五组的 stats 按整组计算，禁止把分页长度当总量。历史沿用 limit、skip，按 completed_at 和 _id 倒序。读模型包含 sceneLabel。场景写入只回传场景变化和影响数量，避免回传全部历史与模板，客户端刷新对应视图。
+首页默认 5 条。历史默认 30 条、最多 50 条。场景和全部默认 30 条、最多 100 条。游标绑定视图、日期和用户版本，冲突后从首页重新读取。场景和全部可用 cursor、limit 分页，返回 nextCursor，空值表示结束。全部五组的 stats 按整组计算，禁止把分页长度当总量。历史沿用 limit、skip，按 completed_at 和 _id 倒序。读模型包含 sceneLabel。`getHomeView` 与 `getSceneView` 同时返回 `sceneCounts`（已有场景 ID 到当前事项数的映射，口径同 `getCurrentTasks`），首页据此只渲染非空场景，完整场景目录继续供归类编辑使用；选中场景变空时返回「现在」。场景写入只回传场景变化和影响数量，避免回传全部历史与模板，客户端刷新对应视图。
 
 ## 写入与冲突
 

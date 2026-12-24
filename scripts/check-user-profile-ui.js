@@ -367,6 +367,7 @@ async function testSettingsPageIntegration() {
   global.wx = {
     getStorageSync: () => '',
     setStorageSync: () => {},
+    setBackgroundColor: () => {},
     showToast: (options) => toasts.push(options.title),
     getSystemInfoSync: () => ({ statusBarHeight: 20, windowWidth: 375 }),
     getMenuButtonBoundingClientRect: () => ({ left: 280, height: 32, top: 24 }),
@@ -382,7 +383,8 @@ async function testSettingsPageIntegration() {
               success: true,
               user: Object.assign({}, currentUser, {
                 nickname: data.nickname || currentUser.nickname,
-                avatarCloudPath: data.avatarFileId || currentUser.avatarCloudPath
+                avatarCloudPath: data.avatarFileId || currentUser.avatarCloudPath,
+                theme: data.theme || currentUser.theme || 'morning'
               })
             }
           };
@@ -473,6 +475,30 @@ async function testSettingsPageIntegration() {
   assert.strictEqual(page.data.profileSheetVisible, false);
   assert.strictEqual(page._pendingAvatarUpload, null);
   assert.strictEqual(deleteCalls, 1);
+
+  updateResponse = null;
+  const switched = await page.onSwitchTheme();
+  assert.strictEqual(switched.success, true);
+  assert.strictEqual(page.data.theme, 'warm');
+  assert.strictEqual(page.data.themeLabel, '暖纸');
+  assert.strictEqual(page.data.themeSaving, false);
+  assert.strictEqual(app.globalData.currentUser.theme, 'warm');
+  assert.strictEqual(toasts.at(-1), '已切换为暖纸');
+
+  updateResponse = {
+    result: {
+      success: false,
+      code: 'PROFILE_UPDATE_FAILED',
+      error: '资料保存失败，请稍后重试',
+      retryable: true
+    }
+  };
+  const failedSwitch = await page.onSwitchTheme();
+  assert.strictEqual(failedSwitch.success, false);
+  assert.strictEqual(page.data.theme, 'warm');
+  assert.strictEqual(page.data.themeLabel, '暖纸');
+  assert.strictEqual(page.data.themeSaving, false);
+  assert.strictEqual(toasts.at(-1), '切换失败，请重试');
 
   const wxml = fs.readFileSync(
     path.join(ROOT, 'miniprogram/pages/settings/index.wxml'),

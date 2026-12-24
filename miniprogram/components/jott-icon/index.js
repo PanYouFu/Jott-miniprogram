@@ -5,18 +5,25 @@
  * 渲染方式：CSS background-image + URL编码 SVG（微信小程序兼容方案）
  */
 const { TEMPLATES, FALLBACK } = require('./icons-data');
+const { resolveIconColor, subscribeTheme } = require('../../utils/theme');
 
 Component({
   properties: {
     name:  { type: String, value: '' },
     size:  { type: Number, value: 24 },
-    color: { type: String, value: '#201b14' },
+    color: { type: String, value: 'text' },
   },
 
   data: { bgImage: '' },
 
   lifetimes: {
-    attached() { this.updateIcon(); },
+    attached() {
+      this.updateIcon();
+      this._unsubscribeTheme = subscribeTheme(() => this.updateIcon());
+    },
+    detached() {
+      if (this._unsubscribeTheme) this._unsubscribeTheme();
+    },
   },
 
   observers: {
@@ -25,7 +32,8 @@ Component({
 
   methods: {
     updateIcon() {
-      const { name, color } = this.properties;
+      const { name } = this.properties;
+      const color = resolveIconColor(this.properties.color);
       let svg = TEMPLATES[name];
       if (!svg) svg = FALLBACK;
 

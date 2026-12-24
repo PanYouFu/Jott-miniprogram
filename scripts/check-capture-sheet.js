@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('assert/strict');
+const fs = require('fs');
+const path = require('path');
 const {setup} = require('./fixtures/interaction');
 const drafts = require('../miniprogram/utils/capture-draft');
 
@@ -11,6 +13,26 @@ require('../miniprogram/components/item-fields/index');
 
 assert.equal(drafts.fromParsed([{content:'喝牛奶',planned_at:null,scene:null,routine:true}],{daily:false})[0].routine,true);
 assert.equal(drafts.fromParsed([{content:'买牛奶',planned_at:null,scene:null}],{daily:false})[0].routine,false);
+
+const captureWxml = fs.readFileSync(path.join(__dirname, '../miniprogram/components/capture-sheet/index.wxml'), 'utf8');
+assert.ok(captureWxml.includes('fail-header'));
+assert.ok(captureWxml.includes('original-card'));
+assert.ok(captureWxml.includes('original-input'));
+assert.ok(captureWxml.includes('failed-dock'));
+assert.ok(captureWxml.includes('按原话记下'));
+assert.ok(captureWxml.includes('按住说话'));
+assert.ok(captureWxml.includes('<voice-capture'));
+assert.ok(captureWxml.includes('edit-results'));
+assert.ok(captureWxml.includes('保存修改'));
+assert.ok(captureWxml.includes('processingTitle'));
+assert.ok(captureWxml.includes('progress-dots'));
+assert.strictEqual(captureWxml.includes('你刚才记的内容 · 可编辑'), false);
+const fieldsWxml = fs.readFileSync(path.join(__dirname, '../miniprogram/components/item-fields/index.wxml'), 'utf8');
+assert.ok(fieldsWxml.includes('time-controls'));
+assert.ok(fieldsWxml.includes('aria-label="清除时间"'));
+assert.ok(fieldsWxml.includes('mode="date"'));
+assert.ok(fieldsWxml.includes('mode="time"'));
+assert.strictEqual(fieldsWxml.includes('class="pickers"'), false);
 
 function instance(definition, properties = {}) {
   const events = [];
@@ -125,8 +147,10 @@ function instance(definition, properties = {}) {
   assert.equal(c2.data.phase,'confirm');
   c2.onSelect({currentTarget:{dataset:{id:c2.data.drafts[0].clientItemId}}});
   assert(c2.data.editingId);
+  assert(c2.data.editingDraft && c2.data.editingDraft.clientItemId===c2.data.editingId);
   c2.close();
   assert(c2.data.visible && c2.data.phase==='confirm' && !c2.data.editingId);
+  assert.equal(c2.data.editingDraft,null);
   assert.equal(c2.data.showOriginal,false);
   c2.toggleOriginal();
   assert.equal(c2.data.showOriginal,true);
@@ -144,6 +168,7 @@ function instance(definition, properties = {}) {
   c.onInput({detail:{value:'明天取快递'}});
   const pending=c.runParse();
   assert.equal(c.data.phase,'processing');
+  assert.equal(c.data.processingTitle,'内容已发送');
   c.close();
   dropParse();
   await pending;

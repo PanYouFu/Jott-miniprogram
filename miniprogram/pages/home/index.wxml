@@ -1,32 +1,32 @@
-<view class="home" style="padding-top:{{navTop}}px"
+<view class="home theme-{{theme}}" style="padding-top:{{navTop}}px"
   capture-bind:touchstart="onVoiceTouchStart" capture-bind:touchmove="onVoiceTouchMove"
   capture-bind:touchend="onVoiceTouchEnd" capture-bind:touchcancel="onVoiceTouchCancel"
   bindtouchend="onVoiceTouchEnd" bindtouchcancel="onVoiceTouchCancel">
   <view class="nav" style="padding-right:{{navRight}}px">
     <text>{{greeting}}</text>
-    <button aria-label="我的" class="profile" bindtap="onTapSettings"><view class="person"></view></button>
+    <button aria-label="我的" class="profile" bindtap="onTapSettings"><jott-icon name="person" size="44" color="secondary"/></button>
   </view>
   <view class="perspectives" wx:if="{{showScenes}}">
     <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="scene-strip">
       <view class="strip-inner">
         <button class="tab {{!sceneId?'selected':''}}" bindtap="onTapScene">现在</button>
-        <button wx:for="{{scenes}}" wx:key="_id" class="tab {{item._id===sceneId?'selected':''}}"
+        <button wx:for="{{sceneTabs}}" wx:key="_id" class="tab {{item._id===sceneId?'selected':''}}"
           data-id="{{item._id}}" bindtap="onTapScene">{{item.name}}</button>
       </view>
     </scroll-view>
-    <button class="add" aria-label="新增场景" bindtap="onManageScenes"><jott-icon name="plus" size="40" color="#504539"/></button>
+    <button class="add" aria-label="新增场景" bindtap="onManageScenes"><jott-icon name="add" size="40" color="secondary"/></button>
   </view>
   <view wx:if="{{sceneId}}" class="modes">
     <button class="{{mode==='bubble'?'active':''}}" data-mode="bubble" bindtap="onMode">气泡</button>
     <button class="{{mode==='list'?'active':''}}" data-mode="list" bindtap="onMode">列表</button>
-    <button class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
+    <button class="all" bindtap="onTapAll">全部 <jott-icon name="chevron_right" size="30"/></button>
   </view>
   <button wx:if="{{error}}" class="retry" bindtap="retry">{{error}}</button>
   <scroll-view class="viewport" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}"
     bindscrolltolower="loadMore" lower-threshold="100">
     <view wx:if="{{loading && !items.length}}" class="waiting">正在读取…</view>
     <view wx:elif="{{empty}}" class="intro">
-      <view class="headline">有什么想记下的？</view>
+      <view class="headline">今天还没有记下的事</view>
       <view>把容易忘的念头放下来，剩下的交给我。</view>
     </view>
     <view wx:elif="{{!items.length && sceneId && !error}}" class="waiting">这里还没有记下的事</view>
@@ -38,17 +38,17 @@
           in-scene="{{!!sceneId}}" highlighted="{{highlighted[item._id]}}" busy="{{completing[item._id]}}"
           bind:detail="onDetail" bind:complete="onComplete"/>
       </view>
-      <button wx:if="{{!sceneId}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
+      <button wx:if="{{!sceneId}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron_right" size="30"/></button>
     </view>
     <button wx:if="{{nextCursor}}" class="retry" bindtap="loadMore">{{loadingMore?'加载中…':moreError?'加载失败，点此重试':'加载更多'}}</button>
   </scroll-view>
   <view class="dock">
     <button class="jot" bindtap="onTapJot" bindlongpress="onLongPressJot" hover-class="pressed">
-      <jott-icon name="pencil" size="38" color="#060606"/><text>记一下</text>
-      <jott-icon name="mic" size="40" color="#060606"/>
+      <jott-icon name="edit_note" size="38" color="on-action"/><text>记一下</text>
+      <jott-icon name="mic" size="40" color="on-action"/>
     </button>
     <button class="routine" bindtap="onDaily"><view class="loop"></view>{{empty?'':'或者，'}}记一下日常</button>
-    <button wx:if="{{empty}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron-right" size="30"/></button>
+    <button wx:if="{{empty}}" class="all" bindtap="onTapAll">全部 <jott-icon name="chevron_right" size="30"/></button>
   </view>
   <voice-capture visible="{{voiceVisible}}" state="{{voiceState}}" duration-text="{{voiceDurationText}}"/>
   <view wx:if="{{undoVisible}}" class="undo" aria-live="polite">

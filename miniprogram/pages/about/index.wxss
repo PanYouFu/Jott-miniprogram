@@ -54,9 +54,9 @@
 .brand-logo {
   width: 144rpx;
   height: 144rpx;
-  border-radius: 48rpx;
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
-  box-shadow: 0 20rpx 48rpx rgba(155, 110, 53, 0.24);
+  box-shadow: 0 20rpx 48rpx rgba(var(--color-shadow-rgb), 0.16);
 }
 
 .brand-name {

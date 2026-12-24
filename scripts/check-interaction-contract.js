@@ -24,7 +24,12 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const save=request('commitReview',{source:'text',items:[{...item,...items[0],created_by:'ai'}]});
   const {taskIds:[taskId],createdSceneIds:[sceneId],revision}=await ok(call(save));
   assert((await ok(call({...save,...metadata}))).idempotent);
-  assert.equal((await ok(call({action:'getHomeView',...metadata}))).total,1);
+  const home=await ok(call({action:'getHomeView',...metadata}));
+  assert.equal(home.total,1);
+  assert.equal(home.sceneCounts[sceneId],1);
+  const sceneView=await ok(call({action:'getSceneView',sceneId,...metadata}));
+  assert.equal(sceneView.total,1);
+  assert.equal(sceneView.sceneCounts[sceneId],1);
   await ok(call({action:'getScenes',...metadata}));
   assert.equal((await ok(call({action:'getProfileStats',...metadata}))).totalCount,1);
   for (const field of ['uid','openid','touser','sent_at','reserved','apiVersion','sceneId']) {

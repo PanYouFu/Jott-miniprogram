@@ -1,16 +1,8 @@
-/**
- * 时间/时区回归 — F2 解析入库 + F6 编辑共用
- *
- * 覆盖：本地 naive ↔ 绝对 ISO、云端无时区按 UTC+8 解析。
- * 运行：node scripts/check-time.js（脚本内已设 TZ=Asia/Shanghai）
- */
 process.env.TZ = 'Asia/Shanghai';
-
 const assert = require('assert');
 const path = require('path');
-
 const ROOT = path.resolve(__dirname, '..');
-const time = require(path.join(ROOT, 'miniprogram/utils/time.js'));
+const { dayKey, untilTomorrow, plannedLabel, displayMode } = require(path.join(ROOT, 'miniprogram/utils/scene-layout.js'));
 const { parseRemindAt } = require(path.join(ROOT, 'cloudfunctions/taskCrud/time.js'));
 
 let passed = 0;
@@ -20,67 +12,30 @@ function ok(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 
-console.log('[check-time] local <-> absolute');
+console.log('[check-time] scene-layout UTC+8');
 
-ok('绝对 Z → 本地 naive', () => {
-  assert.strictEqual(
-    time.toLocalNaive('2026-11-27T12:00:00.000Z'),
-    '2026-11-27T20:00:00'
-  );
+ok('UTC+8 自然日键', () => {
+  assert.strictEqual(dayKey(Date.parse('2026-12-22T16:00:00Z')), '2026-12-23');
+  assert.strictEqual(dayKey(Date.parse('2026-12-23T15:59:59Z')), '2026-12-23');
 });
 
-ok('本地 naive 保持本地墙上时间', () => {
-  assert.strictEqual(
-    time.toLocalNaive('2026-11-27T20:00:00'),
-    '2026-11-27T20:00:00'
-  );
+ok('到 UTC+8 次日零点剩余时间', () => {
+  assert.strictEqual(untilTomorrow(Date.parse('2026-12-22T15:00:00Z')), 3600000);
+  assert.strictEqual(untilTomorrow(Date.parse('2026-12-22T16:00:00Z')), 86400000);
 });
 
-ok('+08:00 绝对时间 → 本地 naive', () => {
-  assert.strictEqual(
-    time.toLocalNaive('2026-11-27T20:00:00+08:00'),
-    '2026-11-27T20:00:00'
-  );
+ok('计划时间标签', () => {
+  const now = Date.parse('2026-12-23T04:00:00Z');
+  assert.strictEqual(plannedLabel('2026-12-23T12:30:00Z', now), '今天 20:30');
+  assert.strictEqual(plannedLabel('2026-12-24T12:30:00Z', now), '明天 20:30');
+  assert.strictEqual(plannedLabel('2026-12-25T12:30:00Z', now), '12月25日 20:30');
+  assert.strictEqual(plannedLabel(null, now), '');
 });
 
-ok('AI 的 Z / +08:00 按墙上时间，不做 UTC 换算', () => {
-  assert.strictEqual(
-    time.toLocalWall('2026-11-27T20:00:00Z'),
-    '2026-11-27T20:00:00'
-  );
-  assert.strictEqual(
-    time.toLocalWall('2026-11-27T12:00:00.000Z'),
-    '2026-11-27T12:00:00'
-  );
-  assert.strictEqual(
-    time.toLocalWall('2026-11-27T20:00:00+08:00'),
-    '2026-11-27T20:00:00'
-  );
-});
-
-ok('本地 naive → 绝对 Z', () => {
-  assert.strictEqual(
-    time.toAbsoluteIso('2026-11-27T20:00:00'),
-    '2026-11-27T12:00:00.000Z'
-  );
-});
-
-ok('绝对 Z / +08:00 原样保留瞬间', () => {
-  assert.strictEqual(
-    time.toAbsoluteIso('2026-11-27T12:00:00.000Z'),
-    '2026-11-27T12:00:00.000Z'
-  );
-  assert.strictEqual(
-    time.toAbsoluteIso('2026-11-27T20:00:00+08:00'),
-    '2026-11-27T12:00:00.000Z'
-  );
-});
-
-ok('buildLocalDateTime 返回绝对 Z', () => {
-  assert.strictEqual(
-    time.buildLocalDateTime('2026-11-27', '20:00'),
-    '2026-11-27T12:00:00.000Z'
-  );
+ok('气泡与列表默认阈值', () => {
+  assert.strictEqual(displayMode(5), 'bubble');
+  assert.strictEqual(displayMode(6), 'list');
+  assert.strictEqual(displayMode(10, 'bubble'), 'bubble');
 });
 
 console.log('[check-time] cloud parseRemindAt');

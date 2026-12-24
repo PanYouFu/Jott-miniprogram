@@ -8,7 +8,7 @@
 
 .profile-row { display:flex; align-items:center; gap:24rpx; min-height:120rpx; padding:8rpx 8rpx 12rpx; box-sizing:border-box; }
 .row-pressed { opacity:.72; }
-.avatar { width:96rpx; height:96rpx; border-radius:50%; background:#FCDDBD; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; color:var(--color-text); font-size:36rpx; font-weight:600; }
+.avatar { width:96rpx; height:96rpx; border-radius:50%; background:var(--color-primary-container); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; color:var(--color-on-primary-container); font-size:36rpx; font-weight:600; }
 .avatar-image { display:block; object-fit:cover; }
 .profile-copy { flex:1; min-width:0; display:flex; flex-direction:column; }
 .profile-name { font-size:36rpx; line-height:50rpx; font-weight:600; color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -20,3 +20,4 @@
 .row-right { display:flex; align-items:center; gap:12rpx; flex-shrink:0; margin-left:auto; }
 .row-label { font-size:30rpx; line-height:42rpx; color:var(--color-text); white-space:nowrap; }
 .row-value { font-size:26rpx; line-height:38rpx; color:var(--color-text-secondary); max-width:320rpx; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row-saving { opacity:.55; }

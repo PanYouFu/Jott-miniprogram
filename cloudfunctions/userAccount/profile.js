@@ -3,6 +3,7 @@
 const { toAuthFailure } = require('./vendor/cloud-auth/errors');
 const {
   validateNickname,
+  validateTheme,
   needsProfileCompletion
 } = require('./vendor/user-profile-rules');
 
@@ -17,6 +18,7 @@ const PROFILE_MESSAGES = Object.freeze({
   INVALID_PROFILE_INPUT: '资料参数无效',
   NICKNAME_INVALID: '昵称需为 1–20 个字符，且不能包含换行或控制字符',
   AVATAR_UPLOAD_INVALID: '头像上传信息无效，请重新选择头像',
+  THEME_INVALID: '主题参数无效',
   PROFILE_UPDATE_FAILED: '资料保存失败，请稍后重试'
 });
 
@@ -101,8 +103,9 @@ function createProfileUpdater(options) {
     const input = event && typeof event === 'object' ? event : {};
     const hasNickname = Object.prototype.hasOwnProperty.call(input, 'nickname');
     const hasAvatar = Object.prototype.hasOwnProperty.call(input, 'avatarFileId');
+    const hasTheme = Object.prototype.hasOwnProperty.call(input, 'theme');
 
-    if (!uid || (!hasNickname && !hasAvatar)) {
+    if (!uid || (!hasNickname && !hasAvatar && !hasTheme)) {
       return profileFailure('INVALID_PROFILE_INPUT');
     }
 
@@ -118,6 +121,13 @@ function createProfileUpdater(options) {
       const parsed = parseAvatarFileId(input.avatarFileId, uid, envId);
       if (!parsed) return profileFailure('AVATAR_UPLOAD_INVALID');
       avatarFileId = parsed.fileID;
+    }
+
+    let theme = null;
+    if (hasTheme) {
+      const validation = validateTheme(input.theme);
+      if (!validation.ok) return profileFailure(validation.code);
+      theme = validation.value;
     }
 
     let currentUser;
@@ -141,8 +151,10 @@ function createProfileUpdater(options) {
     const avatarAlreadyStored = hasAvatar
       && (currentUser.avatar_cloud_path || null) === avatarFileId;
     const avatarChangeRequested = hasAvatar && !avatarAlreadyStored;
+    const themeChangeRequested = hasTheme
+      && (currentUser.theme === 'warm' ? 'warm' : 'morning') !== theme;
 
-    if (!nicknameChangeRequested && !hasAvatar) {
+    if (!nicknameChangeRequested && !hasAvatar && !themeChangeRequested) {
       return { success: true, user: currentUser };
     }
 
@@ -163,10 +175,15 @@ function createProfileUpdater(options) {
           && normalizedNickname !== latest.nickname;
         const applyAvatar = avatarChangeRequested
           && (latest.avatar_cloud_path || null) !== avatarFileId;
+        const applyTheme = themeChangeRequested
+          && (latest.theme === 'warm' ? 'warm' : 'morning') !== theme;
         const finalNickname = applyNickname ? normalizedNickname : latest.nickname;
         const finalAvatar = applyAvatar
           ? avatarFileId
           : (latest.avatar_cloud_path || null);
+        const finalTheme = applyTheme
+          ? theme
+          : (latest.theme === 'warm' ? 'warm' : 'morning');
         const completed = latest.profile_completed_at
           || (needsProfileCompletion(finalNickname, finalAvatar) ? writeTime : null);
         const changes = {};
@@ -174,6 +191,9 @@ function createProfileUpdater(options) {
         if (finalNickname !== latest.nickname) changes.nickname = finalNickname;
         if (finalAvatar !== (latest.avatar_cloud_path || null)) {
           changes.avatar_cloud_path = finalAvatar;
+        }
+        if (finalTheme !== (latest.theme || 'morning')) {
+          changes.theme = finalTheme;
         }
         if ((completed || null) !== (latest.profile_completed_at || null)) {
           changes.profile_completed_at = completed;
@@ -184,7 +204,7 @@ function createProfileUpdater(options) {
         }
 
         return {
-          user: Object.assign({}, latest, changes),
+          user: Object.assign({}, latest, { theme: finalTheme }, changes),
           previousAvatar: latest.avatar_cloud_path || null,
           changed: Object.keys(changes).length > 0
         };

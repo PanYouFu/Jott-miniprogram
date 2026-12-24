@@ -1,10 +1,6 @@
 {
   "pages": [
     "pages/home/index",
-    "pages/text-input/index",
-    "pages/ai-result/index",
-    "pages/scene-empty/index",
-    "pages/scene-checklist/index",
     "pages/all-tasks/index",
     "pages/history/index",
     "pages/feedback/index",
@@ -13,9 +9,9 @@
     "pages/scene-manage/index"
   ],
   "window": {
-    "backgroundColor": "#fff8f3",
+    "backgroundColor": "#faf9f7",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#fff8f3",
+    "navigationBarBackgroundColor": "#faf9f7",
     "navigationBarTitleText": "Jott · 记一下",
     "navigationBarTextStyle": "black",
     "navigationStyle": "custom"
@@ -33,10 +29,6 @@
   },
   "usingComponents": {
     "jott-icon": "/components/jott-icon/index",
-    "bubble-grid": "/components/bubble-grid/index",
-    "card-flow": "/components/card-flow/index",
-    "task-row": "/components/task-row/index",
-    "task-detail-sheet": "/components/task-detail-sheet/index",
     "voice-capture": "/components/voice-capture/index"
   },
   "sitemapLocation": "sitemap.json",

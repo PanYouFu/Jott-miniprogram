@@ -7,7 +7,7 @@
     <view class="sheet-header">
       <text class="sheet-title">编辑资料</text>
       <view class="sheet-close" bindtap="onClose">
-        <jott-icon name="x" size="40" color="#504539" />
+        <jott-icon name="close" size="40" color="secondary" />
       </view>
     </view>
 
@@ -33,7 +33,7 @@
           />
           <view wx:else class="avatar-fallback">{{initial}}</view>
           <view class="avatar-edit">
-            <jott-icon name="pencil" size="26" color="#ffffff" />
+            <jott-icon name="edit" size="26" color="on-primary" />
           </view>
         </button>
         <text class="avatar-hint">点击更换头像</text>

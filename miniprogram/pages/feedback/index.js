@@ -10,9 +10,11 @@ const {
 } = require('../../utils/user-feedback-rules');
 
 const sender = createFeedbackSender();
+const {getTheme,syncPageTheme}=require('../../utils/theme');
 
 Page({
   data: {
+    theme:getTheme(),
     statusBarHeight: 0,
     content: '',
     charCount: 0,
@@ -23,6 +25,7 @@ Page({
   },
 
   onLoad() {
+    syncPageTheme(this);
     const sys = wx.getSystemInfoSync();
     this._unloaded = false;
     this._feedbackId = createFeedbackId();

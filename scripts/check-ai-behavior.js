@@ -1,30 +1,15 @@
-/**
- * 第一层无原文行为事件 — 无头自测
- */
 'use strict';
-
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
-
 const ROOT = path.resolve(__dirname, '..');
 const { setup, UID_A } = require('./fixtures/interaction');
-const aiBehavior = require(path.join(ROOT, 'miniprogram/utils/ai-behavior'));
-
 const SECRET_CONTENT = '极其机密的待办内容';
-
 let passed = 0;
-
-function ok(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`  ✓ ${name}`);
-}
-
-async function okAsync(name, fn) {
-  await fn();
-  passed += 1;
-  console.log(`  ✓ ${name}`);
+function okAsync(name, fn) {
+  return Promise.resolve(fn()).then(() => {
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  });
 }
 
 function assertNoContent(value, secret) {
@@ -40,126 +25,6 @@ function assertNoContent(value, secret) {
 }
 
 async function main() {
-  console.log('[check-ai-behavior] utils');
-
-  ok('输入计数和限制提示按已有文案输出', () => {
-    assert.strictEqual(aiBehavior.MAX_INPUT_CHARS, 1000);
-    assert.deepStrictEqual(aiBehavior.getLimitNotices({}), []);
-    assert.deepStrictEqual(aiBehavior.getLimitNotices({ truncated: true, warnings: [] }), [
-      '内容较多，只整理了前 15 项，请拆分后继续'
-    ]);
-    assert.deepStrictEqual(aiBehavior.getLimitNotices({
-      truncated: true,
-      warnings: ['item_truncated']
-    }), [
-      aiBehavior.ITEM_TRUNCATED_NOTICE
-    ]);
-    assert.deepStrictEqual(aiBehavior.getLimitNotices({
-      truncated: true,
-      warnings: ['output_truncated', 'invalid_fields']
-    }), [
-      '内容较多，只整理了前 15 项，请拆分后继续',
-      '部分时间或分类无法识别，请检查后添加'
-    ]);
-  });
-
-  ok('AI review 只含分类和结果，不含原文', () => {
-    const reviewId = aiBehavior.createReviewId(123456, () => 0.5);
-    assert.match(reviewId, /^[a-z0-9_]+$/);
-    const review = aiBehavior.buildAiReview({
-      reviewId,
-      source: 'voice',
-      sceneId: 'goout',
-      items: [
-        {
-          content: SECRET_CONTENT,
-          _originalContent: '原始 AI 内容',
-          _isAiSuggestion: true,
-          _suggestionIndex: 0,
-          status: 'pending',
-          _edited: false,
-          _originalSceneId: 'goout',
-          _originalIconName: 'package',
-          _originalHasTime: true
-        },
-        {
-          content: SECRET_CONTENT + '拒绝',
-          _isAiSuggestion: true,
-          _suggestionIndex: 1,
-          status: 'rejected',
-          _edited: false,
-          _originalSceneId: 'shop',
-          _originalIconName: 'shopping-basket',
-          _originalHasTime: false
-        },
-        {
-          content: SECRET_CONTENT + '手动',
-          _isAiSuggestion: false,
-          status: 'pending'
-        }
-      ]
-    });
-    assert.deepStrictEqual(review, {
-      reviewId,
-      source: 'voice',
-      sceneId: 'goout',
-      shown: 2,
-      accepted: 1,
-      rejected: 1,
-      edited: 1,
-      manualAdded: 1,
-      items: [
-        {
-          suggestionIndex: 0,
-          outcome: 'accepted_edited',
-          sceneId: 'goout',
-          iconName: 'package',
-          hasTime: true
-        },
-        {
-          suggestionIndex: 1,
-          outcome: 'rejected',
-          sceneId: 'shop',
-          iconName: 'shopping-basket',
-          hasTime: false
-        }
-      ]
-    });
-    assertNoContent(review, SECRET_CONTENT);
-  });
-
-  await okAsync('skip/review 后台调用失败时吞掉异常且不阻断', async () => {
-    const calls = [];
-    const okSkip = await aiBehavior.recordTaskSkip('task-1', async (request) => {
-      calls.push(request);
-      return { result: { success: true } };
-    });
-    assert.strictEqual(okSkip, true);
-    assert.deepStrictEqual(calls[0], {
-      name: 'taskCrud',
-      data: { action: 'recordTaskSkip', taskId: 'task-1' }
-    });
-    const failedSkip = await aiBehavior.recordTaskSkip('task-1', async () => {
-      throw new Error('network');
-    });
-    assert.strictEqual(failedSkip, false);
-    const reviewCalls = [];
-    const review = { reviewId: 'r1', shown: 1 };
-    const okReview = await aiBehavior.recordAiReview(review, async (request) => {
-      reviewCalls.push(request);
-      return { result: { success: true } };
-    });
-    assert.strictEqual(okReview, true);
-    assert.deepStrictEqual(reviewCalls[0], {
-      name: 'taskCrud',
-      data: { action: 'recordAiReview', review }
-    });
-    const failedReview = await aiBehavior.recordAiReview(review, async () => {
-      throw new Error('network');
-    });
-    assert.strictEqual(failedReview, false);
-  });
-
   console.log('[check-ai-behavior] taskCrud');
 
   await okAsync('任务后续动作保留来源且所有日志都不含内容', async () => {
@@ -256,28 +121,10 @@ async function main() {
     assert.equal(db.getCollection('behavior_logs').length,0);
   });
 
-  console.log('[check-ai-behavior] page wiring');
-
-  ok('页面接线只传 ID/匿名元数据', () => {
-    const checklist = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/scene-checklist/index.js'),
-      'utf8'
-    );
-    const result = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/ai-result/index.js'),
-      'utf8'
-    );
-    assert.ok(checklist.includes('recordTaskSkip'));
-    assert.ok(checklist.includes('e.detail.taskId'));
-    assert.ok(result.includes('buildAiReview'));
-    assert.ok(result.includes('recordAiReview'));
-    assert.ok(result.includes('review.shown'));
-  });
-
   console.log(`[check-ai-behavior] ${passed} passed`);
 }
 
 main().catch((error) => {
-  console.error(error && error.stack ? error.stack : error);
+  console.error(error);
   process.exit(1);
 });

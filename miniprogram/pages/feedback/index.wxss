@@ -79,7 +79,7 @@
   gap: var(--space-sm);
   margin-top: var(--space-md);
   padding-top: var(--space-sm);
-  border-top: 1rpx solid rgba(212, 196, 181, 0.3);
+  border-top: 1rpx solid var(--color-outline-variant);
 }
 
 .feedback-tip,

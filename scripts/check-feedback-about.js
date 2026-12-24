@@ -504,11 +504,11 @@ async function main() {
     assert.ok(feedbackJs.includes('createFeedbackSender'));
     assert.ok(feedbackJs.includes('feedbackId'));
     const feedbackRow = settingsWxml.slice(
-      settingsWxml.indexOf('<text class="row-label">反馈建议</text>') - 160,
+      settingsWxml.indexOf('<text class="row-label">反馈建议</text>') - 260,
       settingsWxml.indexOf('<text class="row-label">反馈建议</text>')
     );
     const aboutRow = settingsWxml.slice(
-      settingsWxml.indexOf('<text class="row-label">关于 Jott</text>') - 160,
+      settingsWxml.indexOf('<text class="row-label">关于 Jott</text>') - 260,
       settingsWxml.indexOf('<text class="row-label">关于 Jott</text>')
     );
     assert.ok(feedbackRow.includes('onOpenFeedback'));

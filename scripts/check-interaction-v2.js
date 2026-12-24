@@ -331,9 +331,11 @@ ok('首页取最近 5 条，场景完整，历史只读倒序', () => {
   assert.strictEqual(home.items.length, 5);
   assert.strictEqual(home.total, 6);
   assert.strictEqual(home.items[0]._id, 't5');
+  assert.deepStrictEqual(home.sceneCounts, { s1: 1 });
   const sceneView = taskViews.getSceneView(tasks, 's1', scenes, NOW);
   assert.strictEqual(sceneView.items.length, 1);
   assert.strictEqual(sceneView.items[0].sceneLabel, '出差');
+  assert.deepStrictEqual(sceneView.sceneCounts, { s1: 1 });
   const history = taskViews.getHistoryView(tasks, scenes, NOW);
   assert.deepStrictEqual(history.records.map((r) => r._id), ['newDone', 'oldDone']);
 });

@@ -31,7 +31,7 @@ async function view({db,now},uid,e,dateKey) {
     names.push(['tasks',{_id:e.taskId}],'routines');
   } else if (e.action==='getSceneView') {
     check(typeof e.sceneId==='string' && e.sceneId);
-    names.push(['tasks',{scene_id:e.sceneId,status:'pending'}]);
+    names.push(['tasks',{status:'pending'}]);
   } else if (['getHomeView','getAllView'].includes(e.action)) names.push(['tasks',{status:'pending'}]);
   const {head:version,tasks,scenes,routines} = await snapshot(db,uid,names);
   const {revision,sceneRevision} = version;

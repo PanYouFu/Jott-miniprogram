@@ -59,7 +59,6 @@ async function main() {
   };
 
   const voice = require(path.join(ROOT, 'miniprogram/utils/voice.js'));
-  const parse = require(path.join(ROOT, 'miniprogram/utils/parse-input.js'));
 
   console.log('[check-f3] voice adapter');
 
@@ -455,40 +454,6 @@ async function main() {
     assert.strictEqual(allowed, true);
   });
 
-  console.log('[check-f3] shared parse');
-
-  await okAsync('parseText 成功按文本缓存，语音来源复用', async () => {
-    parse.clearParseCache();
-    let calls = 0;
-    global.wx.cloud.callFunction = () => {
-      calls += 1;
-      return Promise.resolve({
-        result: {
-          success: true,
-          items: [{ content: '买牛奶' }],
-        },
-      });
-    };
-
-    const first = await parse.parseText('买牛奶', { source: 'text' });
-    const second = await parse.parseText('买牛奶', { source: 'voice' });
-    assert.strictEqual(calls, 1);
-    assert.strictEqual(first.items.length, 1);
-    assert.strictEqual(second.source, 'voice');
-  });
-
-  await okAsync('parseText 空结果不缓存', async () => {
-    parse.clearParseCache();
-    let calls = 0;
-    global.wx.cloud.callFunction = () => {
-      calls += 1;
-      return Promise.resolve({ result: { success: true, items: [] } });
-    };
-    await parse.parseText('没有事项', { source: 'text' });
-    await parse.parseText('没有事项', { source: 'text' });
-    assert.strictEqual(calls, 2);
-  });
-
   console.log('[check-f3] app and page wiring');
 
   ok('app.json 声明 WechatSI、录音权限和语音层组件', () => {
@@ -536,101 +501,27 @@ async function main() {
     assert.strictEqual(home.items.length,5);
   });
 
-  ok('语音层不包含随机波形或离线隐私文案', () => {
+  ok('语音层按 P05a 展示状态、取消区与麦克风底座', () => {
     const wxml = fs.readFileSync(
       path.join(ROOT, 'miniprogram/components/voice-capture/index.wxml'),
       'utf8'
     );
-    assert.strictEqual(wxml.includes('waveform'), false);
+    assert.ok(wxml.includes('state-{{state}}'));
+    assert.ok(wxml.includes('cancel-chip'));
+    assert.ok(wxml.includes('voice-pad'));
+    assert.ok(wxml.includes('pad-bars'));
+    assert.ok(wxml.includes('voice-hints'));
     assert.strictEqual(wxml.includes('离线'), false);
     assert.strictEqual(wxml.includes('partial-text'), false);
-    assert.ok(wxml.includes("state === 'requesting' ? 'is-requesting'"));
     const wxss = fs.readFileSync(
       path.join(ROOT, 'miniprogram/components/voice-capture/index.wxss'),
       'utf8'
     );
     assert.ok(wxss.includes('@keyframes voice-ripple'));
-    assert.ok(wxss.includes('scale(2.35)'));
-    assert.ok(wxss.includes('.voice-particle'));
-    assert.ok(wxss.includes('white-space: nowrap'));
-  });
-
-  ok('文字输入页与场景空状态接入同一语音层', () => {
-    const textWxml = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/text-input/index.wxml'),
-      'utf8'
-    );
-    const sceneWxml = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/scene-empty/index.wxml'),
-      'utf8'
-    );
-    for (const wxml of [textWxml, sceneWxml]) {
-      assert.ok(wxml.includes('bindlongpress='));
-      assert.ok(wxml.includes('capture-bind:touchmove='));
-      assert.ok(wxml.includes('capture-bind:touchend='));
-      assert.ok(wxml.includes('bindtouchend='));
-      assert.ok(wxml.includes('<voice-capture'));
-    }
-    const textWxss = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/text-input/index.wxss'),
-      'utf8'
-    );
-    const sceneWxss = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/scene-empty/index.wxss'),
-      'utf8'
-    );
-    assert.ok(textWxss.includes('min-height: 88rpx'));
-    assert.ok(textWxml.includes('class="action-icon"'));
-    assert.strictEqual(textWxml.includes('partial-text'), false);
-    assert.ok(sceneWxss.includes('padding: 12rpx'));
-    assert.ok(sceneWxml.includes('class="pill-icon"'));
-    assert.strictEqual(sceneWxml.includes('partial-text'), false);
-  });
-
-  ok('AI 结果页移除伪波形并展示静态语音来源', () => {
-    const js = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/ai-result/index.js'),
-      'utf8'
-    );
-    const wxml = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/ai-result/index.wxml'),
-      'utf8'
-    );
-    const wxss = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/ai-result/index.wxss'),
-      'utf8'
-    );
-    assert.strictEqual(js.includes('showWaveform'), false);
-    assert.strictEqual(wxml.includes('waveform'), false);
-    assert.strictEqual(wxss.includes('waveform'), false);
-    assert.ok(wxml.includes('原始语音输入'));
-    assert.ok(wxml.includes('AI 正在整理'));
-    assert.ok(js.includes('_parseVoiceText'));
-  });
-
-  ok('语音 ASR 完成后进入同层记录层，旧页面保留独立链路', () => {
-    const home = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/home/index.js'),
-      'utf8'
-    );
-    const text = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/text-input/index.js'),
-      'utf8'
-    );
-    const scene = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/scene-empty/index.js'),
-      'utf8'
-    );
-    assert.ok(home.includes('capture.receiveVoice(result.text)'));
-    assert.strictEqual(home.includes('pages/ai-result/index'), false);
-    assert.ok(scene.includes('parseOnLoad: true'));
-    assert.ok(text.includes("_navigateToResult([], 'voice', result.text, true)"));
-    for (const source of [text, scene]) {
-      assert.ok(source.includes('ensureRecordPermission'));
-      assert.ok(source.includes('_voiceTouchHeld'));
-    }
-    assert.ok(home.includes('ensureRecordPermission'));
-    assert.ok(home.includes('_voiceTouchHeld'));
+    assert.ok(wxss.includes('.voice-pedestal'));
+    assert.ok(wxss.includes('.pad-bar'));
+    assert.ok(wxss.includes('.reduced-motion'));
+    assert.ok(wxss.includes('white-space:nowrap'));
   });
 
   ok('语音能力明确标记 amplitude=false', async () => {

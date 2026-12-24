@@ -1,1 +1,1 @@
-{"component":true,"usingComponents":{"jott-icon":"/components/jott-icon/index","item-fields":"/components/item-fields/index"}}
+{"component":true,"usingComponents":{"jott-icon":"/components/jott-icon/index","item-fields":"/components/item-fields/index","voice-capture":"/components/voice-capture/index"}}

@@ -20,6 +20,30 @@ const PROFILE_ERROR_MESSAGES = Object.freeze({
   AUTH_UNAVAILABLE: '账号服务暂不可用，请稍后重试'
 });
 
+function startOfLocalDay(value) {
+  const d = value ? new Date(value) : new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** 资料卡第二行：有任务显示记录数量与使用天数，无任务显示「刚刚开始」。 */
+function formatProfileDays(totalCount, firstCreatedAt, now) {
+  const count = Number(totalCount) || 0;
+  if (!count || !firstCreatedAt) {
+    return { totalText: '', daysText: '', line: '刚刚开始' };
+  }
+  const first = new Date(firstCreatedAt);
+  if (isNaN(first.getTime())) {
+    return { totalText: '一起记下了 ' + count + ' 件事', daysText: '', line: '一起记下了 ' + count + ' 件事' };
+  }
+  const today = now ? new Date(now) : new Date();
+  const days = Math.max(1, Math.floor((startOfLocalDay(today) - startOfLocalDay(first)) / 86400000) + 1);
+  return {
+    totalText: '一起记下了 ' + count + ' 件事',
+    daysText: '使用 ' + days + ' 天',
+    line: '一起记下了 ' + count + ' 件事'
+  };
+}
+
 const DISCARD_AVATAR_CODES = new Set(['AVATAR_UPLOAD_INVALID']);
 
 function profileErrorText(code) {
@@ -235,6 +259,7 @@ module.exports = {
   avatarExtensionFromPath,
   buildProfileView,
   createProfileEditor,
+  formatProfileDays,
   generateUploadId,
   profileErrorText,
   profileInitial

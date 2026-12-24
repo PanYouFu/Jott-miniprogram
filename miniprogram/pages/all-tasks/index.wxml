@@ -1,6 +1,6 @@
-<view class="page" style="padding-top:{{navTop}}px">
+<view class="page theme-{{theme}}" style="padding-top:{{navTop}}px">
   <view class="nav">
-    <button bindtap="onBack" aria-label="返回"><jott-icon name="chevron-left" size="40" color="#504539"/></button>
+    <button bindtap="onBack" aria-label="返回"><jott-icon name="arrow_back_ios_new" size="40" color="secondary"/></button>
     <text>全部</text>
   </view>
   <block wx:if="{{tabs.length}}">
@@ -8,10 +8,10 @@
       <text>{{label}}　{{count}}</text>
       <view class="switch">
         <button data-mode="bubble" class="{{mode==='bubble'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='bubble'}}">
-          <jott-icon name="circle-dot" size="30" color="#9B6E35"/>气泡
+          <jott-icon name="bubble_chart" size="30" color="primary"/>气泡
         </button>
         <button data-mode="list" class="{{mode==='list'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='list'}}">
-          <jott-icon name="list" size="30" color="#9B6E35"/>列表
+          <jott-icon name="format_list_bulleted" size="30" color="primary"/>列表
         </button>
       </view>
     </view>
@@ -49,7 +49,7 @@
       <text wx:if="{{digestError}}" class="digest-error" aria-live="polite">{{digestError}}</text>
     </view>
     <button class="digest-action" disabled="{{digestBusy || digestBooked}}" bindtap="onDigestReserve">
-      <jott-icon name="{{digestBooked?'circle-check-big':'bell'}}" size="32" color="#9B6E35"/>{{digestBusy?'正在预约…':digestActionLabel}}
+      <jott-icon name="{{digestBooked?'check':'notifications_none'}}" size="32" color="primary"/>{{digestBusy?'正在预约…':digestActionLabel}}
     </button>
   </view>
   <view wx:if="{{undoVisible}}" class="undo {{fromDailyReview?'with-digest':''}}" aria-live="polite">

@@ -4,6 +4,7 @@ const api = require('../../utils/interaction-api');
 const {createCompletion,completionData} = require('../../utils/item-completion');
 const {bubbleLayout, displayMode, plannedLabel, untilTomorrow} = require('../../utils/scene-layout');
 const {createVoiceSession, ensureRecordPermission, formatDuration, showVoiceError} = require('../../utils/voice');
+const {getTheme,syncPageTheme}=require('../../utils/theme');
 
 function currentUid() {
   return app.globalData.currentUser && app.globalData.currentUser.uid || '';
@@ -11,10 +12,15 @@ function currentUid() {
 
 function initialView() {
   return {
-    scenes:[], items:[], slots:[], sceneId:'', total:0, mode:'list', showScenes:false,
+    theme:getTheme(), scenes:[], sceneTabs:[], items:[], slots:[], sceneId:'', total:0, mode:'list', showScenes:false,
     empty:false, loaded:false, loading:false, error:'', nextCursor:null,
     loadingMore:false, moreError:false, canvasHeight:0, scrollTop:0
   };
+}
+
+function sceneTabs(scenes, counts) {
+  if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return scenes;
+  return scenes.filter(scene => Number(counts[scene._id]) > 0);
 }
 
 function preference(uid, sceneId) {
@@ -30,6 +36,7 @@ Page({
   },
 
   onLoad() {
+    syncPageTheme(this);
     this._sequence = 0;
     this._uid = currentUid();
     this._metrics();
@@ -57,6 +64,7 @@ Page({
   },
 
   onShow() {
+    syncPageTheme(this);
     this._visible = true;
     if (this._voiceUsed && this._voiceSession) this._voiceSession.release();
     this.scheduleRefresh();
@@ -149,12 +157,27 @@ Page({
         }
         if (!this._accept(sequence)) return;
         if (view.sceneRevision!==catalog.sceneRevision) continue;
+        if (target && view.sceneCounts && !(Number(view.sceneCounts[target]) > 0)) {
+          return this.refresh('');
+        }
+        const mode=this._mode(target,view.total);
+        const rows=this._decorate(view.items);
+        let rect=null;
+        if (mode==='bubble' && rows.length) {
+          rect=await this._viewportRect();
+          if (!this._accept(sequence)) return;
+          if (rect) { this._width=rect.width; this._height=rect.height; }
+        }
+        const layout=mode==='bubble' && rows.length
+          ? bubbleLayout(rows.length,this._width,this._height)
+          : {slots:[],height:0};
         this.setData({
-          loaded:true,loading:false,scenes:catalog.scenes,sceneId:target,
+          loaded:true,loading:false,scenes:catalog.scenes,
+          sceneTabs:sceneTabs(catalog.scenes,view.sceneCounts),sceneId:target,
           showScenes:Boolean(target || view.total),empty:!target && !view.total,
-          mode:this._mode(target,view.total),total:view.total,slots:[],
-          nextCursor:view.nextCursor || null,items:this._decorate(view.items)
-        },()=>this.measure());
+          mode,total:view.total,slots:layout.slots,canvasHeight:layout.height,
+          nextCursor:view.nextCursor || null,items:rows
+        },()=>{ if (!rect) this.measure(); });
         return;
       }
       throw new Error('场景已变化');
@@ -175,8 +198,12 @@ Page({
     try {
       const page = await api.task('getSceneView',{sceneId,cursor:nextCursor});
       if (!this._accept(sequence)) return;
-      this.setData({items:items.concat(this._decorate(page.items)),nextCursor:page.nextCursor,
-        loadingMore:false},()=>this.measure());
+      const next=items.concat(this._decorate(page.items));
+      const layout=this.data.mode==='bubble'
+        ? bubbleLayout(next.length,this._width,this._height)
+        : {slots:[],height:0};
+      this.setData({items:next,nextCursor:page.nextCursor,loadingMore:false,
+        slots:layout.slots,canvasHeight:layout.height},()=>this.measure());
     } catch (err) {
       if (!this._accept(sequence)) return;
       if (/^AUTH_/.test(err.code)) {
@@ -193,13 +220,26 @@ Page({
     return rows.map(t=>({...t,timeText:t.planned_at ? plannedLabel(t.planned_at) : ''}));
   },
 
+  _viewportRect() {
+    return new Promise(resolve=>{
+      if (!this.createSelectorQuery) { resolve(null); return; }
+      this.createSelectorQuery().select('.viewport').boundingClientRect(rect=>{
+        resolve(rect && rect.width>0 && rect.height>0
+          ? {width:rect.width,height:rect.height} : null);
+      }).exec();
+    });
+  },
+
   measure() {
     if (!this._visible || this.data.mode!=='bubble' || !this.data.items.length) return;
     const sequence = this._sequence;
     const layout = rect=>{
       if (!this._accept(sequence) || this.data.mode!=='bubble') return;
-      const {slots,height} = bubbleLayout(this.data.items.length,
-        rect && rect.width || this._width,rect && rect.height || this._height);
+      if (rect && rect.width>0 && rect.height>0) {
+        this._width=rect.width;
+        this._height=rect.height;
+      }
+      const {slots,height} = bubbleLayout(this.data.items.length,this._width,this._height);
       this.setData({slots,canvasHeight:height});
     };
     if (!this.createSelectorQuery) return layout();
@@ -211,10 +251,18 @@ Page({
     if (id!==this.data.sceneId) return this.refresh(id);
   },
 
-  onMode(e) {
+  async onMode(e) {
     const mode = e.currentTarget.dataset.mode;
     if (!this.data.sceneId || !['list','bubble'].includes(mode)) return;
     try { if (this._uid) wx.setStorageSync(preference(this._uid,this.data.sceneId),mode); } catch {}
+    if (mode==='bubble' && this.data.items.length) {
+      const rect=await this._viewportRect();
+      if (!this._visible) return;
+      if (rect) { this._width=rect.width; this._height=rect.height; }
+      const layout=bubbleLayout(this.data.items.length,this._width,this._height);
+      this.setData({mode,scrollTop:0,slots:layout.slots,canvasHeight:layout.height},()=>this.measure());
+      return;
+    }
     this.setData({mode,scrollTop:0},()=>this.measure());
   },
 
@@ -274,6 +322,23 @@ Page({
     this.setData({detailVisible:false,detailTaskId:''});
     this._completion.accept(e.detail);
     return this.refresh();
+  },
+  _removeForCompletion(taskId) {
+    const items=this.data.items || [];
+    const index=items.findIndex(item=>item._id===taskId);
+    if (index<0) return null;
+    const snapshot={taskId,item:items[index],index,total:this.data.total};
+    const next=items.slice();
+    next.splice(index,1);
+    this.setData({items:next,total:Math.max(0,(this.data.total||1)-1)},()=>this.measure());
+    return snapshot;
+  },
+  _restoreCompletedItem(snapshot) {
+    if (!snapshot) return;
+    const items=(this.data.items || []).slice();
+    if (items.some(item=>item._id===snapshot.taskId)) return;
+    items.splice(Math.min(snapshot.index,items.length),0,snapshot.item);
+    this.setData({items,total:Math.max(this.data.total||0,snapshot.total||0)},()=>this.measure());
   },
   onComplete(e) { return this._completion.complete(e.detail.taskId); },
   onUndo() { return this._completion.undo(); },

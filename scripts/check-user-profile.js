@@ -574,6 +574,73 @@ async function testRuntimeUpdateProfileAuthAndTrustedEvent() {
   assert.strictEqual(db.getDocument('users', UID).avatar_cloud_path, ownAvatar);
 }
 
+async function testThemePreference() {
+  const db = new FakeDb();
+  db.setDocument('users', UID, userRecord());
+  const updater = makeUpdater({ db, storage: new FakeStorage() });
+
+  const changed = await updater.update(context(), { theme: 'warm' });
+  assert.strictEqual(changed.success, true);
+  assert.strictEqual(changed.user.theme, 'warm');
+  assert.strictEqual(changed.user.profile_completed_at, null);
+  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+
+  const calls = db.runTransactionCalls;
+  const repeated = await updater.update(context(), { theme: 'warm' });
+  assert.strictEqual(repeated.success, true);
+  assert.strictEqual(repeated.user.theme, 'warm');
+  assert.strictEqual(db.runTransactionCalls, calls, '同主题重放不重复写库');
+
+  for (const theme of [null, '', 'dark', 'blue', {}]) {
+    const invalid = await updater.update(context(), { theme });
+    assert.strictEqual(invalid.success, false);
+    assert.strictEqual(invalid.code, 'THEME_INVALID');
+    assert.strictEqual(invalid.retryable, false);
+  }
+  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+
+  const combined = await updater.update(context(), {
+    nickname: '晨光用户',
+    theme: 'morning'
+  });
+  assert.strictEqual(combined.success, true);
+  assert.strictEqual(combined.user.theme, 'morning');
+  assert.strictEqual(combined.user.nickname, '晨光用户');
+  assert.strictEqual(combined.user.profile_completed_at.toISOString(), FIXED_NOW.toISOString());
+}
+
+async function testThemeRuntimeAndCrossDeviceRead() {
+  const db = new FakeDb();
+  const { identityDocumentId, toPublicUser } = require(path.join(ROOT, 'shared/cloud-auth'));
+  db.setDocument('users', UID, userRecord());
+  db.setDocument('user_identities', identityDocumentId({
+    provider: 'wechat_mp',
+    appId: 'wx-app', subject: 'openid-test'
+  }), {
+    uid: UID, provider: 'wechat_mp', subject: 'openid-test',
+    app_id: 'wx-app', status: 'active'
+  });
+  const makeAccount = () => createUserAccount({
+    db,
+    logger,
+    now: () => FIXED_NOW,
+    cloud: { getWXContext: () => ({ APPID: 'wx-app', OPENID: 'openid-test' }) }
+  });
+
+  const legacy = await makeAccount().main({ action: 'ensureUser' });
+  assert.strictEqual(legacy.user.theme, 'morning');
+  assert.strictEqual('theme' in db.getDocument('users', UID), false, '读取旧用户不补写迁移');
+  assert.strictEqual(toPublicUser({ _id: UID, theme: 'unknown' }).theme, 'morning');
+
+  const updated = await makeAccount().main({ action: 'updateProfile', theme: 'warm' });
+  assert.strictEqual(updated.success, true);
+  assert.strictEqual(updated.user.theme, 'warm');
+  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+
+  const anotherDevice = await makeAccount().main({ action: 'ensureUser' });
+  assert.strictEqual(anotherDevice.user.theme, 'warm', '另一设备读取同一账号主题');
+}
+
 async function testClientServerRoundTrip() {
   const db = new FakeDb();
   db.setDocument('users', UID, userRecord());
@@ -653,10 +720,12 @@ async function main() {
   await testDatabaseFailureKeepsUploadedFileForRetry();
   await testOldAvatarCleanupBoundaryAndFailure();
   await testRuntimeUpdateProfileAuthAndTrustedEvent();
+  await testThemePreference();
+  await testThemeRuntimeAndCrossDeviceRead();
   await testClientServerRoundTrip();
   testConfigNeedsNoOpenApiPermission();
   console.log(
-    'User profile checks passed: 昵称规则、头像归属、事务、幂等、清理、鉴权与零 OpenAPI 权限'
+    'User profile checks passed: 昵称规则、头像归属、主题偏好、事务、幂等、清理、鉴权与零 OpenAPI 权限'
   );
 }
 

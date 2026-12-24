@@ -48,53 +48,103 @@
 /* ========================================================================
    设计 Token（定义在 page 上，全局可用）
    ======================================================================== */
-page {
-  /* --- 主色系 ---
-     主色用于核心操作（「记一下」按钮、确认按钮、选中态）
-     渐变方向 135deg 给按钮增加微妙的"质感"，不是纯色块
-  */
-  --color-primary: #9B6E35;
-  --color-primary-light: #F59E0B;
-  --color-primary-gradient: linear-gradient(135deg, #9B6E35, #F59E0B);
+/* 默认晨光；主题只覆盖颜色变量，圆角与几何尺寸不参与切换。 */
+page, .theme-morning {
+  --color-bg: #faf9f7;
+  --color-bg-rgb: 250, 249, 247;
+  --color-surface: #f5f3f1;
+  --color-surface-low: #efeeeb;
+  --color-card: #ffffff;
+  --color-text: #1b1c1b;
+  --color-text-secondary: #424844;
+  --color-text-muted: #727974;
+  --color-primary: #465d50;
+  --color-primary-rgb: 70, 93, 80;
+  --color-primary-light: #ddf7e6;
+  --color-primary-container: #ddf7e6;
+  --color-on-primary-container: #1f3529;
+  --color-action: #ddf7e6;
+  --color-on-action: #1f3529;
+  --color-on-action-rgb: 31, 53, 41;
+  --color-ai: #465d50;
+  --color-ai-light: #e9f3eb;
+  --color-danger: #ba1a1a;
+  --color-danger-light: #ffedea;
+  --color-danger-container: #ffedea;
+  --color-on-danger-container: #690005;
+  --color-success: #465d50;
+  --color-success-light: #ddf7e6;
+  --color-outline-variant: #dde2de;
+  --color-bubble: #f5efe8;
+  --color-bubble-rgb: 245, 239, 232;
+  --color-bubble-text: #1b1c1b;
+  --color-bubble-time-bg: #465d50;
+  --color-bubble-time-text: #ffffff;
+  --color-undo-bg: #1f3529;
+  --color-undo-text: #faf9f7;
+  --color-undo-action: #ddf7e6;
+  --color-shadow-rgb: 27, 28, 27;
+  --shadow-soft: 0 4rpx 24rpx rgba(var(--color-shadow-rgb), 0.06);
+  --shadow-bubble: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-sheet: 0 -16rpx 56rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-card: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.04);
+  --shadow-action: 0 12rpx 36rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-undo: 0 4rpx 16rpx rgba(var(--color-shadow-rgb), 0.16);
+  --color-scrim-soft: rgba(var(--color-shadow-rgb), 0.24);
+  --color-scrim: rgba(var(--color-shadow-rgb), 0.35);
+}
 
-  /* --- 表面色系（Tonal Layers）---
-     从背景到卡片，四层深度：
-     bg(最底) → surface → surface-low → card(最浮)
-     用色差代替阴影来表达层级关系
-  */
+.theme-warm {
   --color-bg: #fff8f3;
+  --color-bg-rgb: 255, 248, 243;
   --color-surface: #fdf2e7;
   --color-surface-low: #f7ece1;
   --color-card: #ffffff;
-
-  /* --- 文字色系 ---
-     三层信息层级：
-     text(正文) → secondary(辅助) → muted(最淡，placeholder/提示)
-  */
   --color-text: #201b14;
   --color-text-secondary: #504539;
   --color-text-muted: #827568;
-
-  /* --- 语义色 ---
-     success: 完成确认、进度环
-     ai:      AI 建议标签（橄榄绿，柔和提示）
-     danger:  删除、退出登录
-  */
+  --color-primary: #9b6e35;
+  --color-primary-rgb: 155, 110, 53;
+  --color-primary-light: #f59e0b;
+  --color-primary-container: #fcddbd;
+  --color-on-primary-container: #201b14;
+  --color-action: #9b6e35;
+  --color-on-action: #060606;
+  --color-on-action-rgb: 6, 6, 6;
+  --color-ai: #5b6230;
+  --color-ai-light: #f1f3e6;
+  --color-danger: #ba1a1a;
+  --color-danger-light: #ffedea;
+  --color-danger-container: #ffedea;
+  --color-on-danger-container: #690005;
   --color-success: #006d4a;
   --color-success-light: #69f6b8;
-  --color-ai: #5b6230;
-  --color-ai-light: #e0e8a8;
-  --color-danger: #a73b21;
-  --color-danger-light: #fd795a;
-
-  /* --- 描边色（进度点、卡片细边）--- */
   --color-outline-variant: #d4c4b5;
-
-  /* --- 气泡（暖杏 secondary-fixed + 深色文字）--- */
-  --color-bubble: #FCDDBD;
+  --color-bubble: #fcddbd;
+  --color-bubble-rgb: 252, 221, 189;
   --color-bubble-text: #281805;
-  --color-bubble-time-bg: #7F561F;
-  --color-bubble-time-text: #FFFFFF;
+  --color-bubble-time-bg: #7f561f;
+  --color-bubble-time-text: #ffffff;
+  --color-undo-bg: #393125;
+  --color-undo-text: #fff8f3;
+  --color-undo-action: #fcddbd;
+  --color-shadow-rgb: 32, 27, 20;
+  --shadow-soft: 0 4rpx 24rpx rgba(var(--color-shadow-rgb), 0.06);
+  --shadow-bubble: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-sheet: 0 -16rpx 56rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-card: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.04);
+  --shadow-action: 0 12rpx 36rpx rgba(155, 110, 53, 0.16);
+  --shadow-undo: 0 4rpx 16rpx rgba(32, 27, 20, 0.16);
+  --color-scrim-soft: rgba(32, 27, 20, 0.24);
+  --color-scrim: rgba(32, 27, 20, 0.35);
+}
+
+.theme-morning, .theme-warm {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+page {
 
   /* --- 间距（基于 4px 网格系统）---
      rpx 是小程序的响应式像素单位（750rpx = 屏幕宽度）
@@ -113,15 +163,8 @@ page {
   --radius-sm: 8rpx;
   --radius-md: 16rpx;
   --radius-lg: 24rpx;
-  --radius-xl: 32rpx;
+  --radius-xl: 40rpx;
   --radius-full: 9999rpx;
-
-  /* --- 阴影（极克制地使用）---
-     soft:   场景块、文字输入区 — 极淡，几乎看不出
-     bubble: 浮动气泡 — 稍有深度，表达"可点"的质感
-  */
-  --shadow-soft: 0 4rpx 24rpx rgba(32, 27, 20, 0.06);
-  --shadow-bubble: 0 8rpx 32rpx rgba(32, 27, 20, 0.08);
 
   /* --- 字体栈 ---
      小程序无法加载外部字体（Inter），用各平台最优系统字体近似。

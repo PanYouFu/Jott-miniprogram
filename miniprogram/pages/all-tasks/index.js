@@ -5,11 +5,12 @@ const {createCompletion,completionData}=require('../../utils/item-completion');
 const {createView,decorate}=require('../../utils/all-tasks-view');
 const {bubbleLayout,displayMode,untilTomorrow}=require('../../utils/scene-layout');
 const {createDailyReviewClient,describeReview,digestBar}=require('../../utils/daily-review');
+const {getTheme,syncPageTheme}=require('../../utils/theme');
 
 const currentUid=()=>app.globalData.currentUser?.uid || '';
 const preference=uid=>'jott.all.mode.'+uid;
 function initial() {
-  return {tabs:[],active:'',label:'',count:'',mode:'',items:[],slots:[],canvasHeight:0,
+  return {theme:getTheme(),tabs:[],active:'',label:'',count:'',mode:'',items:[],slots:[],canvasHeight:0,
     loading:true,more:false,loadingMore:false,error:false,moreError:false,empty:false,
     detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,
     digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',...completionData()};
@@ -17,11 +18,13 @@ function initial() {
 Page({
   data:{navTop:44,fromDailyReview:false,...initial()},
   onLoad(options={}) {
+    syncPageTheme(this);
     let from='';
     try { from=decodeURIComponent((options&&options.from)||''); } catch {}
     this._fromDailyReview=from==='dailyReview';
     this._digestClient=createDailyReviewClient();
     this._digestToken=0;
+    this._hiddenCompletionIds=new Set();
     this.setData({fromDailyReview:this._fromDailyReview});
     this._completion=createCompletion(this,currentUid);
     this._uid=currentUid();
@@ -36,11 +39,24 @@ Page({
     this._height=info.windowHeight-navTop-208;
   },
   onResize() { this._metrics(); this.measure(); },
-  onShow() {
+  async onShow() {
+    syncPageTheme(this);
     this._visible=true;
     this._schedule();
     if (this._fromDailyReview) this._loadDigest();
+    const rect=await this._measureViewport();
+    if (!this._visible) return;
+    if (rect) { this._width=rect.width; this._height=rect.height; }
     return this.refresh();
+  },
+  _measureViewport() {
+    return new Promise(resolve=>{
+      if (!this.createSelectorQuery) { resolve(null); return; }
+      this.createSelectorQuery().select('.viewport').boundingClientRect(rect=>{
+        resolve(rect && rect.width>0 && rect.height>0
+          ? {width:rect.width,height:rect.height} : null);
+      }).exec();
+    });
   },
   _schedule() {
     clearTimeout(this._midnight);
@@ -66,6 +82,7 @@ Page({
     this._uid=uid;
     this._scroll=0;
     this._completion.reset();
+    if (this._hiddenCompletionIds) this._hiddenCompletionIds.clear();
     if (this._digestClient) this._digestClient.reset();
     this.setData(initial());
   },
@@ -138,7 +155,8 @@ Page({
   },
   _render(view) {
     const group=view.select(this.data.active);
-    const items=group.items.map(row=>decorate(row,group.key));
+    const hidden=this._hiddenCompletionIds || new Set();
+    const items=group.items.filter(row=>!hidden.has(row._id)).map(row=>decorate(row,group.key));
     let mode=this.data.mode;
     if (!mode) {
       let choice;
@@ -205,6 +223,29 @@ Page({
   onDetailCompleted(e) {
     this._completion.accept(e.detail);
     return this.onChange();
+  },
+  _removeForCompletion(taskId) {
+    const items=this.data.items || [];
+    const index=items.findIndex(item=>item._id===taskId);
+    if (index<0) return null;
+    if (!this._hiddenCompletionIds) this._hiddenCompletionIds=new Set();
+    this._hiddenCompletionIds.add(taskId);
+    const snapshot={taskId,index,item:items[index]};
+    if (this._view) this._render(this._view);
+    else this.setData({items:items.filter(item=>item._id!==taskId)});
+    return snapshot;
+  },
+  _restoreCompletedItem(snapshot) {
+    if (!snapshot) return;
+    if (this._hiddenCompletionIds) this._hiddenCompletionIds.delete(snapshot.taskId);
+    if (this._view) this._render(this._view);
+    else {
+      const items=(this.data.items || []).slice();
+      if (!items.some(item=>item._id===snapshot.taskId)) {
+        items.splice(Math.min(snapshot.index,items.length),0,snapshot.item);
+        this.setData({items},()=>this.measure());
+      }
+    }
   },
   onComplete(e) { return this._completion.complete(e.detail.taskId); },
   onUndo() { return this._completion.undo(); },

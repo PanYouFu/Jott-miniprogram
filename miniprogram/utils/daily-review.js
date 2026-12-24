@@ -2,7 +2,8 @@
 
 const api = require('./interaction-api');
 const {newRequestId} = require('./capture-draft');
-const {TEMPLATE_ID} = require('./reminder');
+
+const TEMPLATE_ID = 'LPRr2vYacRme6jsQCSItnSSX2D5plRX5zWygsmVNlO8';
 
 const DAY = 86400000;
 const OFFSET = 8 * 3600000;
