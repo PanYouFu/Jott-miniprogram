@@ -1,0 +1,167 @@
+/* Jott — 历史记录 */
+
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+}
+
+.nav-btn-pressed {
+  background: var(--color-surface-low);
+}
+
+.nav-btn-ghost {
+  visibility: hidden;
+}
+
+.nav-title {
+  flex: 1;
+  color: var(--color-text);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.history-body {
+  padding: 0 20px calc(44px + env(safe-area-inset-bottom));
+}
+
+.group {
+  margin-top: 24px;
+}
+
+.group:first-child {
+  margin-top: 4px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 0 4px;
+  margin-bottom: 8px;
+}
+
+.group-title {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.history-list { background:var(--color-surface-low); border-radius:var(--radius-lg); padding:6px 0; }
+.history-row {
+  display:flex;
+  gap:6px 12px;
+  align-items:center;
+  min-height:54px;
+  padding:10px 16px;
+  box-sizing:border-box;
+  overflow-wrap: anywhere;
+}
+.history-content { min-width:0; flex:1; font-size:16px; line-height:26px; white-space:pre-wrap; }
+.history-meta { max-width:48%; color:var(--color-text-secondary); font-size:13px; text-align:right; }
+.history-tag { margin-left:4px; }
+.history-date { white-space:nowrap; }
+.state-screen {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: 0 var(--space-lg);
+}
+
+.state-title {
+  color: var(--color-text-secondary);
+  font-size: 28rpx;
+}
+
+.state-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 160rpx;
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 26rpx;
+}
+
+.state-btn-pressed {
+  opacity: 0.7;
+}
+
+.skeleton-list {
+  padding: var(--space-xs) var(--space-lg) 0;
+}
+
+.skeleton-group {
+  margin-bottom: var(--space-lg);
+}
+
+.skeleton-heading {
+  width: 180rpx;
+  height: 28rpx;
+  margin: var(--space-sm) var(--space-xs) var(--space-lg);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-low);
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150rpx;
+  gap: var(--space-md);
+  align-items: center;
+  min-height: 96rpx;
+  padding: var(--space-md) var(--space-xs);
+}
+
+.skeleton-content {
+  width: 72%;
+  height: 28rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-low);
+}
+
+.skeleton-meta {
+  width: 150rpx;
+  height: 22rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-low);
+}
+
+.load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 112rpx;
+  color: var(--color-text-secondary);
+}
+
+.load-more-text,
+.load-more-retry {
+  font-size: 24rpx;
+}
+
+.load-more-retry {
+  color: var(--color-primary);
+}

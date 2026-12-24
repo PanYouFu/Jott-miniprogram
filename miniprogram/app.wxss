@@ -1,27 +1,232 @@
-/**app.wxss**/
-.container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-sizing: border-box;
-} 
+/**
+ * Jott · 记一下 — 全局样式 & 设计 Token
+ *
+ * ============================================================================
+ * 设计系统来源
+ * ============================================================================
+ * Stitch 设计项目：15847866826445414294
+ * 设计系统 Asset：assets/15300943720534063151
+ * 详细规范见：docs/Jott-design-doc.md 第 7 章
+ *
+ * ============================================================================
+ * 品牌调性
+ * ============================================================================
+ * 温暖、亲切、极度轻量。像一个贴心的随身小助手，不是效率工具。
+ * 关键词：轻盈、呼吸感、无压迫、一眼就够、用完即走。
+ *
+ * ============================================================================
+ * 视觉禁令（设计系统硬约束）
+ * ============================================================================
+ * ❌ 不用任何 1px 分割线（用间距和留白代替）
+ * ❌ 不用阴影卡片（气泡的微阴影除外）
+ * ❌ 不用底部 Tab Bar
+ * ❌ 不用徽章数字
+ * ❌ 不用传统表格/列表
+ * ❌ 不用 emoji 做功能性图标（场景标识用 emoji 可以，属于装饰性用途）
+ *
+ * ============================================================================
+ * 颜色 Token 命名规范
+ * ============================================================================
+ * --color-{角色}         主色、语义色（primary / success / danger / ai）
+ * --color-{角色}-light    浅色变体（标签背景、高亮区）
+ * --color-{表面}          背景层级（bg > surface > surface-low > card）
+ * --color-text{-变体}     文字层级（text > secondary > muted）
+ * --space-{尺寸}          间距（xs=8rpx, sm=16rpx, md=24rpx, lg=40rpx, xl=64rpx）
+ * --radius-{尺寸}         圆角（sm=8rpx, md=16rpx, lg=24rpx, xl=32rpx, full=9999rpx）
+ * --shadow-{用途}          阴影（soft=通用, bubble=气泡专用）
+ *
+ * ============================================================================
+ * 使用方式
+ * ============================================================================
+ * 页面/组件中直接使用 var() 引用：
+ *   background: var(--color-bg);
+ *   color: var(--color-text);
+ *   padding: var(--space-md);
+ *   border-radius: var(--radius-lg);
+ */
 
-button {
-  background: initial;
+/* ========================================================================
+   设计 Token（定义在 page 上，全局可用）
+   ======================================================================== */
+/* 默认暖纸；晨光仅覆盖颜色变量，圆角与几何尺寸不参与切换。 */
+.theme-morning {
+  --color-bg: #faf9f7;
+  --color-bg-rgb: 250, 249, 247;
+  --color-surface: #f5f3f1;
+  --color-surface-low: #efeeeb;
+  --color-card: #ffffff;
+  --color-text: #1b1c1b;
+  --color-text-secondary: #424844;
+  --color-text-muted: #727974;
+  --color-primary: #465d50;
+  --color-primary-rgb: 70, 93, 80;
+  --color-primary-light: #ddf7e6;
+  --color-primary-container: #ddf7e6;
+  --color-on-primary-container: #1f3529;
+  --color-action: #ddf7e6;
+  --color-on-action: #1f3529;
+  --color-on-action-rgb: 31, 53, 41;
+  --color-ai: #465d50;
+  --color-ai-light: #e9f3eb;
+  --color-danger: #ba1a1a;
+  --color-danger-light: #ffedea;
+  --color-danger-container: #ffedea;
+  --color-on-danger-container: #690005;
+  --color-success: #465d50;
+  --color-success-light: #ddf7e6;
+  --color-outline-variant: #dde2de;
+  --color-bubble: #f5efe8;
+  --color-bubble-rgb: 245, 239, 232;
+  --color-bubble-text: #1b1c1b;
+  --color-bubble-time-bg: #465d50;
+  --color-bubble-time-text: #ffffff;
+  --color-undo-bg: #1f3529;
+  --color-undo-text: #faf9f7;
+  --color-undo-action: #ddf7e6;
+  --color-shadow-rgb: 27, 28, 27;
+  --shadow-soft: 0 4rpx 24rpx rgba(var(--color-shadow-rgb), 0.06);
+  --shadow-bubble: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-sheet: 0 -16rpx 56rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-card: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.04);
+  --shadow-action: 0 12rpx 36rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-undo: 0 4rpx 16rpx rgba(var(--color-shadow-rgb), 0.16);
+  --color-scrim-soft: rgba(var(--color-shadow-rgb), 0.24);
+  --color-scrim: rgba(var(--color-shadow-rgb), 0.35);
 }
 
-button:focus{
-  outline: 0;
+page, .theme-warm {
+  --color-bg: #fff8f3;
+  --color-bg-rgb: 255, 248, 243;
+  --color-surface: #fdf2e7;
+  --color-surface-low: #f7ece1;
+  --color-card: #ffffff;
+  --color-text: #201b14;
+  --color-text-secondary: #504539;
+  --color-text-muted: #827568;
+  --color-primary: #9b6e35;
+  --color-primary-rgb: 155, 110, 53;
+  --color-primary-light: #f59e0b;
+  --color-primary-container: #fcddbd;
+  --color-on-primary-container: #201b14;
+  --color-action: #9b6e35;
+  --color-on-action: #060606;
+  --color-on-action-rgb: 6, 6, 6;
+  --color-ai: #5b6230;
+  --color-ai-light: #f1f3e6;
+  --color-danger: #ba1a1a;
+  --color-danger-light: #ffedea;
+  --color-danger-container: #ffedea;
+  --color-on-danger-container: #690005;
+  --color-success: #006d4a;
+  --color-success-light: #69f6b8;
+  --color-outline-variant: #d4c4b5;
+  --color-bubble: #fcddbd;
+  --color-bubble-rgb: 252, 221, 189;
+  --color-bubble-text: #281805;
+  --color-bubble-time-bg: #7f561f;
+  --color-bubble-time-text: #ffffff;
+  --color-undo-bg: #393125;
+  --color-undo-text: #fff8f3;
+  --color-undo-action: #fcddbd;
+  --color-shadow-rgb: 32, 27, 20;
+  --shadow-soft: 0 4rpx 24rpx rgba(var(--color-shadow-rgb), 0.06);
+  --shadow-bubble: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-sheet: 0 -16rpx 56rpx rgba(var(--color-shadow-rgb), 0.08);
+  --shadow-card: 0 8rpx 32rpx rgba(var(--color-shadow-rgb), 0.04);
+  --shadow-action: 0 12rpx 36rpx rgba(155, 110, 53, 0.16);
+  --shadow-undo: 0 4rpx 16rpx rgba(32, 27, 20, 0.16);
+  --color-scrim-soft: rgba(32, 27, 20, 0.24);
+  --color-scrim: rgba(32, 27, 20, 0.35);
 }
 
-button::after{
-  border: none;
+.theme-morning, .theme-warm {
+  background: var(--color-bg);
+  color: var(--color-text);
 }
-
 
 page {
-  background: #f6f6f6;
+
+  /* --- 间距（基于 4px 网格系统）---
+     rpx 是小程序的响应式像素单位（750rpx = 屏幕宽度）
+     xs=8, sm=16, md=24, lg=40, xl=64
+  */
+  --space-xs: 8rpx;
+  --space-sm: 16rpx;
+  --space-md: 24rpx;
+  --space-lg: 40rpx;
+  --space-xl: 64rpx;
+
+  /* --- 圆角 ---
+     遵循 Stitch ROUND_EIGHT 基准，但提供完整层级
+     full 用于胶囊型元素（气泡、标签、药丸按钮）
+  */
+  --radius-sm: 8rpx;
+  --radius-md: 16rpx;
+  --radius-lg: 24rpx;
+  --radius-xl: 40rpx;
+  --radius-full: 9999rpx;
+
+  /* --- 字体栈 ---
+     小程序无法加载外部字体（Inter），用各平台最优系统字体近似。
+     iOS:     PingFang SC（苹方，现代几何感，最接近 Inter）
+     Android: HarmonyOS Sans（鸿蒙） > Noto Sans SC（思源）
+     Fallback: system-ui 兜底
+  */
+  --font-sans: -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+
+  /* --- 基础排版 ---
+     基准字号 28rpx（≈14px），行高 1.6 确保舒适阅读
+     页面底色为暖白，给整个应用定调
+  */
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 28rpx;
+  line-height: 1.6;
+  /* 优化文字渲染 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ========================================================================
+   全局 Reset
+   ======================================================================== */
+
+/* 微信小程序 button 默认带边框和伪元素，这里统一清除 */
+button {
+  background: initial;
+  padding: 0;
+  margin: 0;
+  line-height: inherit;
+  font-size: inherit;
+}
+button:focus { outline: 0; }
+button::after { border: none; }
+
+/* ========================================================================
+   通用工具类
+   页面内直接引用，避免重复写 flex 布局
+   ======================================================================== */
+
+/* 水平+垂直居中 */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 垂直排列 */
+.flex-col {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+}
+
+/* 文字层级（直接覆盖颜色） */
+.text-muted {
+  color: var(--color-text-muted);
+}
+.text-secondary {
+  color: var(--color-text-secondary);
 }

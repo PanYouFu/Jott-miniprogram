@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jott · 首页交互对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eee8df;color:#201b14;font:15px/1.55 -apple-system,"PingFang SC",sans-serif}
+main{max-width:1215px;margin:auto;padding:28px 20px 40px}
+h1{font-size:25px;margin:0 0 5px}p{margin:0;color:#615749;font-size:14px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:20px;margin-top:22px}
+article{max-width:390px;width:100%;margin:auto}
+nav{display:flex;gap:3px;align-items:center;margin-bottom:12px}nav b{margin-right:auto;font-size:15px}
+button{font:inherit;cursor:pointer;border:none;background:transparent;font-size:13px;color:#504539;padding:8px 10px;border-radius:8px}
+button[aria-pressed=true]{background:#393125;color:white}
+.phone{height:740px;border-radius:26px;overflow:hidden;position:relative;background:#fff8f3;box-shadow:0 6px 24px #5941220c}
+.base{padding:34px 20px 0}header,.row,.bar,.primary,.heading,.meta{display:flex;align-items:center;gap:12px}
+header{font-size:18px;font-weight:600;margin-bottom:18px}
+.push{margin-left:auto}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.capsule{background:#f7ece1;border-radius:24px;padding:5px 12px;display:flex;gap:18px}
+.bar{height:44px;justify-content:space-between;margin-bottom:24px;color:#504539;gap:5px}
+.bar b{background:#f7ece1;padding:10px 13px;border-radius:6px;display:flex;align-items:center;gap:7px;font-size:14px}
+.bar b:before{content:'';width:6px;height:6px;border-radius:50%;background:#9b6e35}
+.row{background:white;border-radius:12px;padding:16px 20px;margin-bottom:12px;font-size:16px;line-height:24px;overflow-wrap:anywhere}
+.row svg{color:#9b6e35}.row.warm{background:#fdf2e7}
+small,.meta,.daily,.all{font-size:13px;color:#504539;font-weight:400}
+.meta{gap:6px;margin-top:4px;line-height:20px}.meta svg,.daily svg{width:15px;height:15px;color:currentColor}
+.all{text-align:right;margin:16px 8px}
+footer{position:absolute;bottom:25px;left:20px;right:20px}
+.primary{background:#9b6e35;color:#060606;font-size:18px;font-weight:600;justify-content:center;height:56px;padding:0 22px;border-radius:12px}
+.daily{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-top:5px}
+.empty h2{font-size:25px;line-height:1.45;margin:55px 0 12px}
+.mask{position:absolute;inset:0;background:#201b1436}
+.sheet{position:absolute;bottom:0;width:100%;padding:12px 20px 30px;border-radius:20px 20px 0 0;background:#fff8f3}
+.heading{height:44px;margin-bottom:13px}.handle{position:absolute;top:15px;left:calc(50% - 19px);width:38px;height:4px;background:#d4c4b5;border-radius:8px}
+h2{font-size:22px;line-height:30px;margin:0 0 6px}
+.sheet p{margin-bottom:21px}.sheet .row{padding:14px 16px}
+label{display:block;color:#504539;font-size:13px;margin:12px 0 7px}
+.note{padding:16px;background:white;border-radius:12px;min-height:96px;font-size:16px}
+.switch{width:48px;height:28px;padding:3px;background:#9b6e35;border-radius:24px;margin-left:auto}
+.switch:after{content:'';display:block;border-radius:50%;background:#fff;width:22px;height:22px;margin-left:auto}
+.red{color:#a73b21}.muted{color:#504539}.olive{color:#5b6230}.spacer{height:18px}
+@media(max-width:400px){main{padding:18px 10px}.base,.sheet{padding-left:15px;padding-right:15px}button{padding:8px}.bar b{padding:10px}}
+.scene .base{padding-top:var(--top,44px)}
+.scene header{margin-bottom:10px}
+.scene .bar{margin-bottom:0}
+.mode{display:flex;gap:18px;height:44px;align-items:center;font-size:13px;color:#504539}
+.mode b{color:#9b6e35}
+.scene footer{bottom:calc(var(--safe,24px) + 12px)}
+.field{position:absolute;inset:calc(var(--top,44px) + 142px) 20px calc(135px + var(--safe,24px));overflow:auto}
+.cluster{height:100%;min-height:260px;container-type:size;position:relative}
+.orb{--d:min(140px,39cqmin);position:absolute;border-radius:50%;clip-path:circle(50%);background:white;width:var(--d);height:var(--d);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:15px;line-height:20px;gap:4px}
+.orb strong{font-weight:500;max-width:80%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.orb small{font-size:12px;line-height:16px}
+.orb svg{color:#9b6e35;width:18px;height:18px}
+.orb:nth-child(1){left:0;top:0;background:#fcddbd}
+.orb:nth-child(2){right:0;top:0}
+.orb:nth-child(3){left:50%;top:50%;transform:translate(-50%,-50%);background:#f7ece1}
+.orb:nth-child(4){bottom:0;left:0}
+.orb:nth-child(5){bottom:0;right:0;background:#fdf2e7}
+@container (height < 302px) or (width < 302px){.orb svg{display:none}}
+.solo main,.solo section,.solo article,.solo .phone{margin:0;padding:0;width:100%;height:100dvh;max-width:none;display:block;border-radius:0}
+.solo h1,.solo main>p,.solo nav,.solo article:not(:first-child){display:none}
+</style>
+<main><h1>Jott · 首页主循环</h1><p>点每屏上方的选项对照状态。屏内为静态示例，数据仅用于预览。</p><section></section></main>
+<script>
+const paths={
+ user:'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21v-2q0-5 8-5t8 5v2Z',
+ dots:'M5 12h.2m6.7 0h.2m6.7 0h.2',circle:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+ bag:'M3 7h18v14H3ZM8 7V4h8v3M3 12h18M12 11v3',
+ bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',pill:'M4 12 12 4Q16 0 20 4T20 12L12 20Q8 24 4 20T4 12ZM8 8 16 16',
+ phone:'M3 4 8 3l3 6-3 2q1 3 5 5l2-3 6 3-1 5Q5 20 3 4Z',
+ mic:'M9 6a3 3 0 1 1 6 0v6a3 3 0 0 1-6 0ZM5 11q0 7 7 7t7-7M12 18v4',
+ edit:'M4 6h12M4 11h9M4 16h4m4 4 1-4 7-7 3 3-7 7Z',
+ loop:'M4 12a8 8 0 0 1 13-6l2 2m0-5v5h-5M20 12a8 8 0 0 1-13 6l-2-2m0 5v-5h5',
+ plus:'M5 12h14M12 5v14',close:'M5 5l14 14M19 5 5 19',time:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 6v6l4 2',
+ tag:'M3 3h9l10 10-9 9L3 12ZM8 8h.2'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const row=(i,t,m='',warm='')=>'<div class="row '+warm+'">'+icon(i)+'<div>'+t+(m?'<div class="meta">'+m+'</div>':'')+'</div></div>';
+const primary=t=>'<div class="primary">'+t+'</div>';
+const home=empty=>'<div class="base"><header>下午好<span class="push"></span>'+icon('user')+'<div class="capsule">'+icon('dots')+icon('circle')+'</div></header>'+(empty?'':'<div class="bar"><b>现在</b><span>出差</span><span>居家</span><span>接娃</span>'+icon('plus')+'</div>')+
+(empty?'<div class="empty"><h2>有什么想记下的？</h2><p>把容易忘的念头放下来，剩下的交给我。</p></div>':row('bag','带身份证和充电器','出差 · 明天 08:30')+row('bolt','交电费','居家')+row('pill','吃维生素',icon('loop')+'每天')+row('phone','给妈妈回电话','','warm')+'<div class="all">全部　›</div>')+
+'<footer>'+primary(icon('edit')+'记一下<span class="push"></span>'+icon('mic'))+'<div class="daily">'+icon('loop')+(empty?'':'或者，')+'记一下日常</div>'+(empty?'<div class="daily">全部　›</div>':'')+'</footer></div>';
+const sheet=(title,body)=>home(false)+'<div class="mask"></div><div class="sheet"><div class="handle"></div><div class="heading">'+title+'<span class="push"></span>'+(title==='取消'?'':icon('close'))+'</div>'+body+'</div>';
+const capture=failed=>sheet('重写',failed?'<h2>暂时没整理出来，原话还在</h2><p>可以直接按原话记下，或者先改一改。</p><label>你刚才记的内容 · 可编辑</label><div class="note">明天出差带身份证和电脑充电器，记得订酒店，还有周三下午要交电费。</div><div class="spacer"></div>'+primary('按原话记下')+'<div class="daily">重新整理</div>':
+'<h2>帮你理好了</h2><p>轻点任意一条可改</p>'+row('bag','带身份证','<span class="olive">新场景 · 旅行</span>　明天 08:30')+row('bolt','带电脑充电器','出差')+row('pill','吃维生素','未归类　'+icon('loop')+'每天')+'<div class="daily">查看原话　⌄</div><div class="spacer"></div>'+primary('都记下'));
+const detail=dirty=>sheet(dirty?'取消':'','<label>事项内容</label><div class="note">'+(dirty?'早餐后吃维生素':'吃维生素')+'</div><label>计划时间</label>'+row('time',dirty?'每天 08:30':'未设置')+'<label>场景</label>'+row('tag','未归类')+'<div class="row"><div>每天重复<br><small>完成后明天会再出现</small></div><div class="switch"></div></div><div class="spacer"></div>'+primary(dirty?'保存修改':'完成')+(dirty?'':'<div class="daily red">删除</div>'));
+function scene(){
+ const cards=[['bag','带身份证','明天 08:30'],['bolt','带电脑充电器',''],['time','订酒店','今晚 19:00'],['phone','联系接机司机',''],['edit','打印行程单','明天 09:00']];
+ const orbs=cards.map(([i,t,m])=>'<div class="orb">'+icon(i)+'<strong>'+t+'</strong>'+(m?'<small>'+m+'</small>':'')+'</div>').join('');
+ return '<div class="scene">'+home(false).replace('<b>现在</b><span>出差</span>','<span>现在</span><b>出差</b>').replace(/<div class="row.*?<footer>/,'<div class="mode"><b>气泡</b>列表<span class="push">全部　›</span></div><div class="field"><div class="cluster">'+orbs+'</div></div><footer>')+'</div>';
+}
+for(const [name,choices,render] of [['首页',['有记录','空首页','五条气泡'],i=>i===2?scene():home(i)],['记录层',['整理成功','整理失败'],capture],['事项详情',['查看','已修改'],detail]]){
+ const article=document.createElement('article');
+ article.innerHTML='<nav><b>'+name+'</b></nav><div class="phone"></div>';
+ const buttons=choices.map((c,i)=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{buttons.forEach(v=>v.setAttribute('aria-pressed',v===b));article.lastChild.innerHTML=render(i)};article.firstChild.append(b);return b});
+ document.querySelector('section').append(article);buttons[name==="首页"?1:0].click();
+}
+const screenMode=new URLSearchParams(location.search).get('screen');
+if(['home','empty','scene'].includes(screenMode)){
+ document.body.classList.add('solo');
+ document.querySelectorAll('article:first-child button')[['home','empty','scene'].indexOf(screenMode)].click();
+}
+</script></html>

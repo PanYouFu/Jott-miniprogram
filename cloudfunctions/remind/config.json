@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "openapi": [
+      "subscribeMessage.send"
+    ]
+  },
+  "timeout": 60,
+  "triggers": [
+    {
+      "name": "remindTick",
+      "type": "timer",
+      "config": "0 */5 * * * * *"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+<view class="page theme-{{theme}}">
+  <view style="height: {{statusBarHeight}}px;"></view>
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
+      <jott-icon name="arrow_back_ios_new" size="44" color="secondary" />
+    </view>
+    <text class="nav-title">隐私与数据说明</text>
+    <view class="nav-btn nav-btn-ghost"></view>
+  </view>
+
+  <scroll-view scroll-y class="content">
+    <view class="intro-card">
+      <text class="lead">Jott 只想帮你记下容易忘记的小事。我们会按最少够用的原则处理数据，并尽量少收集与正文无关的信息。</text>
+      <text class="updated">更新日期：{{updatedAt}}</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">我们会处理哪些数据</text>
+      <text class="paragraph">• 微信提供的登录标识，用于建立和识别你的内部账号；业务记录使用随机生成的账号编号关联。</text>
+      <text class="paragraph">• 你主动写下或说出的内容、场景名称、时间、日常安排、完成状态和主题偏好。</text>
+      <text class="paragraph">• 语音先由微信提供的语音服务转换为文字，再进入整理流程；Jott 不保存原始录音。</text>
+      <text class="paragraph">• 你主动选择的头像、填写的昵称，以及反馈建议正文、小程序版本、运行环境和平台信息。</text>
+      <text class="paragraph">• 订阅授权状态、每日回看设置与发送结果，以及保障服务安全所需的额度计数、操作防重和行为统计。行为统计不保存事项正文。</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">这些数据用来做什么</text>
+      <text class="paragraph">用于记录和编辑你的内容、整理事项与场景、生成每日回看、保存个人资料、提交反馈，以及限制异常频繁调用和排查服务故障。我们不会把你的事项正文用于广告，也不会公开展示你的私人清单。</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">第三方处理与保存期限</text>
+      <text class="paragraph">为你把一段话整理成事项时，输入文本和当前场景名称会发送给第三方智能处理服务 DeepSeek，仅用于生成整理建议；不会附带你的微信登录标识。整理结果最多缓存5分钟。微信云开发、腾讯云和微信提供的语音、订阅消息能力用于托管、存储与消息送达，相关处理遵循对应平台规则。</text>
+      <text class="paragraph">账号与记录通常保存至你主动删除或注销。系统自动生成的日常实例和停用模板保留30天后回收；操作回执在24小时后失效；整理结果缓存不超过5分钟。主动注销会立即删除当前账号及相关记录；同一微信再次使用时将建立一个全新的空账号。</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">你可以怎么管理数据</text>
+      <text class="paragraph">你可以随时修改昵称、头像，删除事项、日常和场景，在微信设置中撤回订阅或权限授权。需要注销账号时，可以直接在下方确认操作；其他数据问题可通过反馈建议联系我们。</text>
+      <text class="paragraph">账号注销会立即删除当前账号的资料、事项、场景、日常、每日回看设置、反馈、行为统计、额度记录与头像，无法恢复。为避免误删，操作前会再次请你确认。</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">使用说明</text>
+      <text class="paragraph">整理结果和提醒内容仅用于辅助记忆，可能存在遗漏或识别不准确，请自行核对重要事项。请勿提交违法、侵权或他人的敏感信息。我们可能因维护、安全或规则变化调整服务，并在页面更新本说明。</text>
+    </view>
+
+    <view class="section actions">
+      <text class="section-title">联系与账号注销</text>
+      <text class="paragraph">有疑问或需要人工协助，可以通过反馈建议联系我们。注销操作只针对当前登录账号，提交后立即执行且不能撤销。</text>
+      <button class="secondary" disabled="{{saving}}" bindtap="onOpenFeedback">通过反馈建议联系</button>
+      <button class="danger" disabled="{{saving}}" bindtap="onRequestDeletion">
+        {{saving?'正在注销…':'注销账号并删除全部数据'}}
+      </button>
+    </view>
+  </scroll-view>
+</view>

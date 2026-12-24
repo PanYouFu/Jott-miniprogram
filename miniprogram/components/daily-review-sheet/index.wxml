@@ -1,0 +1,52 @@
+<view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
+  <view class="sheet" role="dialog" aria-label="每日回看">
+    <view class="head">
+      <view class="head-spacer"></view>
+      <view class="handle"></view>
+      <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="close"><jott-icon name="close" size="44" color="secondary"/></button>
+    </view>
+    <scroll-view scroll-y class="body">
+      <view class="title">每日回看</view>
+      <view class="subtitle">在每天固定时间，帮你看一眼今天和明天。</view>
+      <view wx:if="{{loading}}" class="loading">正在读取…</view>
+      <view wx:elif="{{error && !info}}" class="loading">
+        <view>{{error}}</view>
+        <button class="retry" bindtap="retry">重新读取</button>
+      </view>
+      <block wx:else>
+        <picker mode="time" value="{{time}}" disabled="{{saving || info.needsCheck}}" bindchange="onTimePicked">
+          <view class="time-card">
+            <jott-icon name="schedule" size="40" color="primary"/>
+            <view class="time-copy">
+              <text class="time-label">回看时间</text>
+              <text class="time-value">{{time}}</text>
+            </view>
+            <view class="time-edit">
+              <jott-icon name="edit" size="32" color="muted"/>
+              <text>调整时间</text>
+            </view>
+          </view>
+        </picker>
+        <view class="state-row">
+          <jott-icon name="{{info.booked?'check':'notifications_none'}}" size="40" color="secondary"/>
+          <view class="state-copy">
+            <text class="state-text" aria-live="polite">{{info.statusText}}</text>
+            <text class="state-hint">{{info.hint}}</text>
+          </view>
+        </view>
+        <view wx:if="{{error}}" class="error" aria-live="polite">{{error}}</view>
+        <view wx:if="{{info.needsCheck}}" class="unknown-actions">
+          <button class="primary" disabled="{{saving}}" bindtap="onResolveReceived">
+            <jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'已经收到'}}
+          </button>
+          <button class="secondary" disabled="{{saving}}" bindtap="onResolveMissed">
+            没有收到
+          </button>
+        </view>
+        <button wx:else class="primary" disabled="{{saving || loading || !info.canReserve}}" bindtap="onReserve">
+          <jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:info.actionLabel}}
+        </button>
+      </block>
+    </scroll-view>
+  </view>
+</view>

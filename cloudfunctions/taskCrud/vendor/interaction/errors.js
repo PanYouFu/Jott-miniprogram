@@ -1,0 +1,25 @@
+'use strict';
+
+const ERROR_CODES = Object.freeze({
+  INVALID_ARGUMENT: 'INVALID_ARGUMENT',
+  INVALID_DATE_KEY: 'INVALID_DATE_KEY',
+  INVALID_PLANNED_AT: 'INVALID_PLANNED_AT',
+  INVALID_CONTENT: 'INVALID_CONTENT',
+  INVALID_SCENE_NAME: 'INVALID_SCENE_NAME',
+  INVALID_ROUTINE_TIME: 'INVALID_ROUTINE_TIME',
+  INVALID_STATE: 'INVALID_STATE',
+  UNDO_WINDOW_EXPIRED: 'UNDO_WINDOW_EXPIRED',
+  NOT_FOUND: 'NOT_FOUND',
+  INVALID_REORDER: 'INVALID_REORDER',
+  INVALID_MERGE_TARGET: 'INVALID_MERGE_TARGET'
+});
+
+class DomainError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'DomainError';
+    this.code = code;
+  }
+}
+
+module.exports = { ERROR_CODES, DomainError };

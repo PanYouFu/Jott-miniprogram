@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "_comment": "Per-repo facts consumed by workflow-core and frontend/backend/fullstack profiles. Frontend legacy gates may skip an empty optional command; backend/fullstack listed gates are strict and must run.",
+  "repo": {
+    "name": "Jott-miniprogram",
+    "framework": "WeChat 小程序(原生)",
+    "language": "JavaScript / WXML / WXSS",
+    "packageManager": "无(原生小程序;cloudfunctions/* 各自有 package.json)",
+    "paths": {
+      "src": "miniprogram",
+      "routes": "miniprogram/pages",
+      "store": "miniprogram/app.js (globalData)",
+      "api": "cloudfunctions (微信云开发)"
+    },
+    "designSource": "docs/features/f3-voice/design.md"
+  },
+  "commands": {
+    "typecheck": "find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check",
+    "lint": "",
+    "unit": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-user-profile.js && node scripts/check-user-profile-ui.js && node scripts/sync-user-profile-rules.js --check && node scripts/sync-user-feedback-rules.js --check && node scripts/check-feedback-about.js && node scripts/check-account-deletion.js && node scripts/check-business-uid.js && node scripts/check-business-uid-migration.js && node scripts/check-ai-cost.js && node scripts/check-ai-behavior.js && node scripts/check-f3.js && node scripts/check-f7.js && node scripts/check-f8.js && node scripts/check-time.js && node scripts/check-interaction-v2.js && node scripts/sync-interaction.js --check && node scripts/check-operations.js && node scripts/check-capture.js && node scripts/check-item-actions.js && node scripts/check-scene-actions.js && node scripts/check-scene-parse.js && node scripts/check-daily-review.js && node scripts/check-daily-review-client.js && node scripts/check-all-tasks-digest.js && node scripts/check-interaction-contract.js && node scripts/check-home-loop.js && node scripts/check-item-completion.js && node scripts/check-all-tasks-view.js && node scripts/check-capture-sheet.js && node scripts/check-item-sheet.js && node scripts/check-scene-manage.js && node scripts/check-theme.js && node scripts/check-cloud-deps.js && node scripts/check-database-rules.js",
+    "contract": "node scripts/check-user-auth.js && node scripts/sync-cloud-auth.js --check && node scripts/check-user-profile.js && node scripts/sync-user-profile-rules.js --check && node scripts/sync-user-feedback-rules.js --check && node scripts/check-feedback-about.js && node scripts/check-business-uid.js && node scripts/check-business-uid-migration.js && node scripts/check-ai-cost.js && node scripts/check-ai-behavior.js && node scripts/sync-interaction.js --check && node scripts/check-operations.js && node scripts/check-capture.js && node scripts/check-item-actions.js && node scripts/check-scene-actions.js && node scripts/check-scene-parse.js && node scripts/check-daily-review.js && node scripts/check-interaction-contract.js && node scripts/check-database-rules.js",
+    "test": "",
+    "build": "",
+    "dev": ""
+  },
+  "gates": {
+    "p4": [
+      "typecheck"
+    ],
+    "p5": [
+      "typecheck",
+      "lint",
+      "unit"
+    ],
+    "f4": [
+      "typecheck",
+      "unit"
+    ],
+    "f5": [
+      "typecheck",
+      "unit",
+      "contract"
+    ]
+  },
+  "notes": "原生微信小程序,无 npm 级 lint/build。typecheck=全量 node --check(含 cloudfunctions);unit=账号、资料、反馈、AI、语音、时间与交互重构服务端专项 + 新首页、记录层、事项层、全部、历史、场景管理与每日回看的替身检查；旧页面检查已随 Slice 06 清理;contract=前序契约检查 + 反馈/关于 + 三项 AI/行为契约检查。p4/p5 用于前端切片，f4/f5 供 fullstack strict gate 使用。未部署环境不配置 f6，发布需另行授权并补充真实 smoke 命令。"
+}

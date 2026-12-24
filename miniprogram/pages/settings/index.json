@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "jott-icon": "../../components/jott-icon/index",
+    "daily-review-sheet": "../../components/daily-review-sheet/index",
+    "profile-edit-sheet": "../../components/profile-edit-sheet/index"
+  }
+}

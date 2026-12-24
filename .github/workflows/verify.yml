@@ -1,0 +1,26 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  repository-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install cloud function dependencies from lockfiles
+        run: |
+          for function in parseUserInput taskCrud userAccount remind; do
+            npm ci --prefix "cloudfunctions/$function" --ignore-scripts --no-audit --no-fund
+          done
+      - name: Run syntax, contracts, unit and rule checks
+        run: node scripts/verify.js

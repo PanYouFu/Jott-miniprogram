@@ -1,0 +1,86 @@
+<view class="page theme-{{theme}}" style="padding-top: {{statusBarHeight}}px;">
+  <view class="navbar" style="height: {{navHeight}}px; padding-right: {{navRightInset}}px;">
+    <view class="nav-back" bindtap="onBack" hover-class="nav-pressed" aria-label="返回">
+      <jott-icon name="arrow_back_ios_new" size="40" color="secondary" />
+    </view>
+    <text class="nav-title">我的</text>
+  </view>
+  <scroll-view scroll-y class="content" style="height: calc(100vh - {{statusBarHeight + navHeight}}px);">
+    <view class="profile-row" bindtap="onTapProfile" hover-class="row-pressed" aria-role="button" aria-label="编辑个人资料">
+      <image wx:if="{{profile.avatarCloudPath}}" class="avatar avatar-image" src="{{profile.avatarCloudPath}}" mode="aspectFill" binderror="onProfileAvatarError" />
+      <view wx:else class="avatar"><jott-icon name="person" size="44" color="text" /></view>
+      <view class="profile-copy">
+        <text class="profile-name">{{profile.name}}</text>
+        <text class="profile-stats">{{profile.line}}</text>
+      </view>
+      <jott-icon name="edit" size="30" color="muted" />
+    </view>
+    <view class="group">
+      <view class="row {{themeSaving?'row-saving':''}}" bindtap="onSwitchTheme" hover-class="row-pressed" aria-role="button" aria-label="外观风格，当前{{themeLabel}}，点击切换">
+        <view class="row-left">
+          <jott-icon name="palette" size="36" color="primary" />
+          <text class="row-label">外观风格</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">{{themeLabel}}</text>
+          <jott-icon name="autorenew" size="30" color="muted" />
+        </view>
+      </view>
+      <view class="row" bindtap="onOpenDailyReview" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="notifications_none" size="36" color="primary" />
+          <text class="row-label">每日回看</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">{{reviewSummary}}</text>
+          <jott-icon name="chevron_right" size="28" color="muted" />
+        </view>
+      </view>
+      <view class="row" bindtap="onOpenHistory" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="history" size="36" color="primary" />
+          <text class="row-label">历史</text>
+        </view>
+        <view class="row-right"><jott-icon name="chevron_right" size="28" color="muted" /></view>
+      </view>
+      <view class="row" bindtap="onOpenScenes" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="folder_open" size="36" color="primary" />
+          <text class="row-label">场景管理</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">管理</text>
+          <jott-icon name="chevron_right" size="28" color="muted" />
+        </view>
+      </view>
+    </view>
+    <view class="group">
+      <view class="row" bindtap="onOpenPrivacy" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="shield" size="36" color="primary" />
+          <text class="row-label">隐私与数据说明</text>
+        </view>
+        <view class="row-right"><jott-icon name="chevron_right" size="28" color="muted" /></view>
+      </view>
+      <view class="row" bindtap="onOpenFeedback" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="chat_bubble_outline" size="36" color="primary" />
+          <text class="row-label">反馈建议</text>
+        </view>
+        <view class="row-right"><jott-icon name="chevron_right" size="28" color="muted" /></view>
+      </view>
+      <view class="row" bindtap="onOpenAbout" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="info" size="36" color="primary" />
+          <text class="row-label">关于 Jott</text>
+        </view>
+        <view class="row-right">
+          <text class="row-value">{{appVersionLabel}}</text>
+          <jott-icon name="chevron_right" size="28" color="muted" />
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+  <daily-review-sheet visible="{{reviewSheetVisible}}" bind:close="onReviewSheetClose" bind:changed="onReviewChanged" />
+  <profile-edit-sheet visible="{{profileSheetVisible}}" user="{{editingUser}}" saving="{{profileSaving}}" error-message="{{profileError}}" avatar-reset-token="{{profileAvatarResetToken}}" bind:close="onProfileSheetClose" bind:save="onProfileSheetSave" bind:clearerror="onProfileErrorClear" />
+</view>

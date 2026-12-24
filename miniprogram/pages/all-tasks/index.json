@@ -1,0 +1,9 @@
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "jott-icon": "../../components/jott-icon/index",
+    "memory-item": "../../components/memory-item/index",
+    "item-sheet": "../../components/item-sheet/index"
+  }
+}

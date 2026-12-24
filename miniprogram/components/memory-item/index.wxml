@@ -1,0 +1,20 @@
+<view class="shell {{dragging?'dragging':''}} {{leaving?'leaving':''}} {{bubble?'round':''}}">
+  <view class="{{bubble?'behind-ring':'behind'}}" aria-hidden="true"><jott-icon name="check" size="{{bubble?32:36}}" color="ai"/><text wx:if="{{!bubble}}">完成</text></view>
+  <view class="memory {{bubble?'orb':'card'}} {{highlighted?'fresh':''}} {{dragging && offset===0?'pressed':''}}" style="transform:translateX({{offset}}px)"
+    bindtap="open" bindtouchstart="onStart" bindtouchmove="onMove" bindtouchend="onEnd" bindtouchcancel="onCancel"
+    aria-role="button" aria-label="{{item.content}} {{item.timeText}} {{item.kind==='routine'?'每天':''}}，右滑完成">
+  <block wx:if="{{!bubble || diameter>=128}}">
+    <jott-icon wx:if="{{item.icon_name}}" name="{{item.icon_name}}" size="{{bubble?32:40}}" color="primary"/>
+    <text wx:elif="{{item.emoji}}" class="fallback-emoji {{bubble?'bubble-emoji':''}}">{{item.emoji}}</text>
+    <jott-icon wx:else name="description" size="{{bubble?32:40}}" color="primary"/>
+  </block>
+  <view class="copy {{inlineMeta?'inline':''}}">
+    <view class="title">{{item.content}}</view>
+    <view wx:if="{{(!inScene && item.sceneLabel) || item.timeText || item.kind==='routine'}}" class="meta">
+      <text wx:if="{{!inScene && item.sceneLabel}}">{{item.sceneLabel}}</text>
+      <text wx:if="{{item.timeText}}">{{item.timeText}}</text>
+      <view wx:if="{{item.kind==='routine'}}" class="daily"><view class="repeat"></view>每天</view>
+    </view>
+  </view>
+  </view>
+</view>

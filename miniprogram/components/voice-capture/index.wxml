@@ -1,0 +1,34 @@
+<view wx:if="{{visible}}" class="voice-stage state-{{state}} {{reducedMotion?'reduced-motion':''}}" catchtap="onBlock">
+  <view class="voice-sheet-wrap">
+    <view wx:if="{{state !== 'processing'}}" class="cancel-chip {{state === 'cancelArmed' ? 'is-cancel' : ''}}">
+      <jott-icon name="{{state === 'cancelArmed' ? 'close' : 'keyboard_arrow_up'}}" size="30" color="{{state === 'cancelArmed' ? 'danger-strong' : 'secondary'}}"/>
+      <text>{{copy.cancel}}</text>
+    </view>
+    <view class="voice-sheet">
+      <view class="status-pill">
+        <view class="status-dot"></view>
+        <text class="status-text">{{copy.status}}</text>
+      </view>
+      <text wx:if="{{state !== 'processing'}}" class="voice-timer">{{durationText}}</text>
+      <view class="voice-pedestal">
+        <view class="ring-outer"></view>
+        <view class="ring-inner"></view>
+        <view class="voice-pad">
+          <view wx:if="{{state === 'listening' || state === 'requesting'}}" class="pad-bars" aria-hidden="true">
+            <view class="pad-bar bar-1"></view>
+            <view class="pad-bar bar-2"></view>
+            <view class="pad-bar bar-3"></view>
+            <view class="pad-bar bar-4"></view>
+            <view class="pad-bar bar-5"></view>
+          </view>
+          <jott-icon wx:else name="{{state === 'processing' ? 'auto_awesome' : 'close'}}" size="44" color="{{state === 'processing' ? 'on-action' : 'secondary'}}"/>
+          <text class="pad-label">{{copy.pad}}</text>
+        </view>
+      </view>
+      <view class="voice-hints">
+        <text class="hint-primary">{{copy.primary}}</text>
+        <text wx:if="{{copy.secondary}}" class="hint-secondary">{{copy.secondary}}</text>
+      </view>
+    </view>
+  </view>
+</view>

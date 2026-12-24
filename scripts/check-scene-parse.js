@@ -1,0 +1,56 @@
+'use strict';
+const assert = require('assert/strict');
+const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixtures/interaction');
+const policy = require('../cloudfunctions/parseUserInput/policy');
+(async () => {
+  const normalize = (items, now = new Date('2026-12-23T04:00:00Z')) => policy.normalizeModelOutput({items}, now, []);
+  assert.equal(normalize([{content:'每天喝牛奶'}]).items[0].content, '喝牛奶');
+  assert.equal(normalize([{content:'每天喝牛奶'}]).items[0].routine, true);
+  assert.equal(normalize([{content:'每日吃药'}]).items[0].routine, true);
+  assert.equal(normalize([{content:'喝牛奶',routine:false}]).items[0].routine, false);
+  assert.equal(normalize([{content:'喝水',routine:true}]).items[0].routine, true);
+  assert.equal(normalize([{content:'提醒我每天喝牛奶'}]).items[0].content, '提醒我每天喝牛奶');
+  assert.equal(normalize([{content:'提醒我每天喝牛奶'}]).items[0].routine, false);
+
+  const { db, task, item, request, advance, options, now } = setup();
+  const call = task();
+  const other = task(OPENID_B);
+  const {createParseRuntime} = require('../cloudfunctions/parseUserInput/runtime');
+  const sceneId = (await call(request('createScene',{name:'出差'}))).data.scene._id;
+  let calls=0, during;
+  const parse = createParseRuntime({...options,env:{DEEPSEEK_API_KEY:'fixture',AI_USER_MINUTE_LIMIT:'15'},fetchImpl:async(url,o)=>{
+    calls++;
+    const context=JSON.parse(JSON.parse(o.body).messages[1].content);
+    assert.equal(context.text,'出差带电脑');
+    if (calls===1) assert.equal(context.scenes[0].id,sceneId);
+    if (during) await during();
+    const items=[{content:'电脑',scene:{id:sceneId}},{content:'包',scene:{id:'foreign'}},
+      {content:'伞',scene:{proposalId:'p',name:'下雨',icon:null}}];
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({items})}}]})};
+  }}).main;
+  const e={action:'parse',text:'出差带电脑'};
+  const result=await parse(e);
+  assert(result.success, JSON.stringify(result));
+  assert.deepEqual(result.data.items[0].scene,{id:sceneId});
+  assert.equal(result.data.items[1].scene,null);
+  assert(result.data.warnings.length);
+  assert.equal(result.data.items[2].scene.name,'下雨');
+  await parse(e);
+  assert.equal(calls,1);
+  await call(request('updateScene',{sceneId,name:'旅行'}));
+  await parse(e);
+  assert.equal(calls,2);
+  assert.equal(db.getCollection('scenes').length,1);
+  await parse({...e,sceneId});
+  assert.equal(calls,3);
+  const targetId=(await call(request('createScene',{name:'远行'}))).data.scene._id;
+  const pair = {sourceId:sceneId,targetId};
+  const {sceneRevision,previewKey} = (await call({action:'getSceneMergePreview',...pair})).data;
+  assert((await call(request('mergeScene',{...pair,sceneRevision,previewKey}))).success);
+  assert.equal((await parse(e)).data.items[0].scene,null);
+  assert.equal(calls,4);
+  during=()=>call(request('deleteScene',{sceneId:targetId,sceneRevision:4}));
+  assert.equal((await parse({...e,sceneId:targetId})).code,'CONFLICT');
+  assert.equal((await parse({...e,sceneId:targetId})).code,'NOT_FOUND');
+  console.log('scene-parse passed');
+})();

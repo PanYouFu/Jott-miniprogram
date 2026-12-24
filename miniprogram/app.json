@@ -1,16 +1,37 @@
 {
   "pages": [
-    "pages/index/index",
-    "pages/example/index"
+    "pages/home/index",
+    "pages/all-tasks/index",
+    "pages/history/index",
+    "pages/feedback/index",
+    "pages/about/index",
+    "pages/settings/index",
+    "pages/scene-manage/index",
+    "pages/privacy/index"
   ],
   "window": {
-    "backgroundColor": "#F6F6F6",
+    "backgroundColor": "#fff8f3",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F6F6F6",
-    "navigationBarTitleText": "云开发 QuickStart",
-    "navigationBarTextStyle": "black"
+    "navigationBarBackgroundColor": "#fff8f3",
+    "navigationBarTitleText": "Jott · 记一下",
+    "navigationBarTextStyle": "black",
+    "navigationStyle": "custom"
+  },
+  "plugins": {
+    "WechatSI": {
+      "version": "0.0.7",
+      "provider": "wx069ba97219f66d99"
+    }
+  },
+  "permission": {
+    "scope.record": {
+      "desc": "用于将你的语音转换为待办文字"
+    }
+  },
+  "usingComponents": {
+    "jott-icon": "/components/jott-icon/index",
+    "voice-capture": "/components/voice-capture/index"
   },
   "sitemapLocation": "sitemap.json",
-  "style": "v2",
   "lazyCodeLoading": "requiredComponents"
 }

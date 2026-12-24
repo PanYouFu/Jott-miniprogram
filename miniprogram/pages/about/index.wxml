@@ -1,0 +1,29 @@
+<view class="page theme-{{theme}}">
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
+      <jott-icon name="arrow_back_ios_new" size="44" color="secondary" />
+    </view>
+    <text class="nav-title">关于 Jott</text>
+    <view class="nav-btn nav-btn-ghost"></view>
+  </view>
+
+  <view class="content">
+    <view class="brand-card">
+      <image class="brand-logo" src="/images/jott_logo.png" mode="aspectFit" />
+      <text class="brand-name">Jott（记一下）</text>
+      <text class="version-badge">{{versionLabel}}</text>
+    </view>
+
+    <view class="intro-card">
+      <text class="intro-title">把担心忘记的小事，随手记下</text>
+      <text class="intro-text" user-select="{{true}}">{{description}}</text>
+    </view>
+    <view class="privacy-link" bindtap="onOpenPrivacy" aria-role="link">
+      <jott-icon name="shield" size="34" color="primary" />
+      <text>隐私与数据说明</text>
+      <jott-icon name="chevron_right" size="28" color="muted" />
+    </view>
+  </view>
+</view>

@@ -1,0 +1,4 @@
+{
+  "usingComponents": {"jott-icon":"../../components/jott-icon/index"},
+  "navigationStyle": "custom"
+}

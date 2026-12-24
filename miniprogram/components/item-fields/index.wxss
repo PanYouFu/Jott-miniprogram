@@ -1,0 +1,43 @@
+.fields { display:flex; flex-direction:column; gap:24rpx; color:var(--color-text); }
+
+/* 正文：干净的纸张排版，而不是带框输入框 */
+.content-row { display:flex; align-items:flex-start; gap:16rpx; padding:8rpx; }
+.content { flex:1; min-height:64rpx; max-height:320rpx; background:transparent; padding:0; font-size:44rpx; line-height:60rpx; font-weight:600; }
+.content-row jott-icon { padding-top:8rpx; }
+
+.hint { font-size:24rpx; line-height:34rpx; color:var(--color-text-muted); margin-top:-12rpx; }
+.hint.error { color:var(--color-danger); }
+.hint.count { text-align:right; }
+
+/* 计划时间与场景：白色圆角卡片行 */
+.field-row { width:100%; min-height:112rpx; box-sizing:border-box; display:flex; align-items:center; gap:24rpx;
+  background:var(--color-card); border-radius:24rpx; padding:24rpx 32rpx; text-align:left;
+  box-shadow:var(--shadow-card); }
+.field-row:active { background:var(--color-surface-low); }
+.field-name { font-size:30rpx; color:var(--color-text); }
+.field-value { margin-left:auto; display:flex; align-items:center; gap:8rpx; min-width:0; }
+.field-value text { font-size:32rpx; font-weight:500; color:var(--color-text); max-width:320rpx; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.field-value .muted { color:var(--color-text-secondary); }
+
+.time-controls { margin-left:auto; display:flex; align-items:center; gap:10rpx; min-width:0; }
+.time-set { display:flex; align-items:center; gap:4rpx; min-height:64rpx; color:var(--color-text-secondary); font-size:30rpx; }
+.time-chip { display:flex; align-items:center; min-height:64rpx; padding:0 14rpx; border-radius:16rpx;
+  background:var(--color-surface-low); color:var(--color-text); font-size:28rpx; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.time-clear { min-width:56rpx; min-height:64rpx; display:flex; align-items:center; justify-content:center; padding:0; background:transparent; }
+
+.proposal { display:flex; flex-direction:column; gap:8rpx; background:var(--color-surface-low); border-radius:24rpx; padding:24rpx 32rpx; }
+.proposal-input { font-size:30rpx; line-height:44rpx; min-height:44rpx; }
+.proposal text { font-size:24rpx; color:var(--color-text-muted); }
+
+/* 每天重复：白色圆角卡片行 + 稿子里的胶囊开关 */
+.repeat-row { display:flex; align-items:center; gap:24rpx; min-height:112rpx; box-sizing:border-box;
+  background:var(--color-card); border-radius:24rpx; padding:24rpx 32rpx;
+  box-shadow:var(--shadow-card); }
+.repeat-copy { flex:1; min-width:0; }
+.repeat-title { font-size:32rpx; line-height:48rpx; font-weight:500; color:var(--color-text); }
+.repeat-hint { font-size:26rpx; line-height:40rpx; color:var(--color-text-secondary); }
+.switch { position:relative; flex:none; width:96rpx; height:56rpx; border-radius:999rpx; background:var(--color-surface-low); transition:background 120ms ease; }
+.switch.on { background:var(--color-primary); }
+.knob { position:absolute; top:8rpx; left:4rpx; width:40rpx; height:40rpx; border-radius:50%; background:var(--color-card); transition:transform 120ms ease; }
+.switch.on .knob { transform:translateX(48rpx); }
+

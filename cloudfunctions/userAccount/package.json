@@ -1,0 +1,13 @@
+{
+  "name": "userAccount",
+  "version": "1.0.0",
+  "description": "Jott 统一用户身份、资料与账号入口",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "4.0.2",
+    "sax": "1.6.1"
+  },
+  "overrides": {
+    "sax": "1.6.1"
+  }
+}

@@ -1,0 +1,23 @@
+/* Jott — 「我的」页 P13 */
+.page { display:flex; flex-direction:column; height:100vh; background:var(--color-bg); box-sizing:border-box; }
+.navbar { display:flex; align-items:center; flex-shrink:0; padding-left:24rpx; box-sizing:border-box; }
+.nav-back { display:flex; align-items:center; justify-content:center; width:88rpx; height:88rpx; border-radius:50%; flex-shrink:0; }
+.nav-pressed { opacity:.55; }
+.nav-title { flex:1; margin-left:4rpx; font-size:44rpx; line-height:60rpx; font-weight:600; color:var(--color-text); }
+.content { flex:1; min-height:0; box-sizing:border-box; padding:8rpx 40rpx calc(96rpx + env(safe-area-inset-bottom)); }
+
+.profile-row { display:flex; align-items:center; gap:24rpx; min-height:120rpx; padding:8rpx 8rpx 12rpx; box-sizing:border-box; }
+.row-pressed { opacity:.72; }
+.avatar { width:96rpx; height:96rpx; border-radius:50%; background:var(--color-primary-container); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; color:var(--color-on-primary-container); font-size:36rpx; font-weight:600; }
+.avatar-image { display:block; object-fit:cover; }
+.profile-copy { flex:1; min-width:0; display:flex; flex-direction:column; }
+.profile-name { font-size:36rpx; line-height:50rpx; font-weight:600; color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.profile-stats { font-size:26rpx; line-height:40rpx; color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.group { display:flex; flex-direction:column; margin-top:48rpx; padding:12rpx 0; background:var(--color-surface-low); border-radius:24rpx; }
+.row { display:flex; align-items:center; justify-content:space-between; gap:24rpx; min-height:104rpx; padding:16rpx 32rpx; box-sizing:border-box; border-radius:16rpx; }
+.row-left { display:flex; align-items:center; gap:24rpx; min-width:0; }
+.row-right { display:flex; align-items:center; gap:12rpx; flex-shrink:0; margin-left:auto; }
+.row-label { font-size:30rpx; line-height:42rpx; color:var(--color-text); white-space:nowrap; }
+.row-value { font-size:26rpx; line-height:38rpx; color:var(--color-text-secondary); max-width:320rpx; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row-saving { opacity:.55; }

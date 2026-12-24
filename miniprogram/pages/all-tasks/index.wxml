@@ -1,0 +1,65 @@
+<view class="page theme-{{theme}}" style="padding-top:{{navTop}}px">
+  <view class="nav">
+    <button bindtap="onBack" aria-label="返回"><jott-icon name="arrow_back_ios_new" size="40" color="secondary"/></button>
+    <text>全部</text>
+  </view>
+  <block wx:if="{{tabs.length}}">
+    <view class="tools">
+      <text>{{label}}　{{count}}</text>
+      <view class="switch">
+        <button data-mode="bubble" class="{{mode==='bubble'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='bubble'}}">
+          <jott-icon name="bubble_chart" size="30" color="primary"/>气泡
+        </button>
+        <button data-mode="list" class="{{mode==='list'?'selected':''}}" bindtap="onMode" aria-pressed="{{mode==='list'}}">
+          <jott-icon name="format_list_bulleted" size="30" color="primary"/>列表
+        </button>
+      </view>
+    </view>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="key" class="time-tab {{active===item.key?'current':''}}"
+        data-key="{{item.key}}" bindtap="onGroup" aria-pressed="{{active===item.key}}">{{item.label}}</button>
+    </view>
+  </block>
+  <button wx:if="{{error}}" class="retry" bindtap="retry">暂时没能读取，点此重试</button>
+  <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="viewport" scroll-top="{{scrollTop}}"
+    bindscroll="onScroll" bindscrolltolower="loadMore" lower-threshold="110">
+    <view wx:if="{{gestureHint && items.length}}" class="gesture-hint">
+      <text>轻点看详情 · 向右滑完成</text>
+      <button bindtap="dismissGestureHint">知道了</button>
+    </view>
+    <view wx:if="{{loading && !items.length}}" class="state">正在读取…</view>
+    <view wx:elif="{{!items.length && !error}}" class="state">
+      <block wx:if="{{empty}}"><view class="title">暂时没有要记的事</view>想起什么，回首页记一下。</block>
+      <block wx:else>这里暂时没有事项</block>
+    </view>
+    <block wx:elif="{{items.length}}">
+      <view class="{{mode==='bubble'?'cluster':'list'}}" style="{{mode==='bubble'?'height:'+canvasHeight+'px':''}}">
+        <view wx:for="{{items}}" wx:key="_id" class="{{mode==='bubble'?'ball':'line'}}"
+          style="{{mode==='bubble'?'left:'+slots[index].x+'px;top:'+slots[index].y+'px;width:'+slots[index].size+'px;height:'+slots[index].size+'px':''}}">
+          <memory-item item="{{item}}" bubble="{{mode==='bubble'}}" inline-meta="{{mode==='list'}}"
+            diameter="{{mode==='bubble'?slots[index].size:0}}" busy="{{error || completing[item._id]}}"
+            bind:detail="onDetail" bind:complete="onComplete"/>
+        </view>
+      </view>
+      <button wx:if="{{more || moreError}}" class="retry" disabled="{{loadingMore}}" bindtap="retryMore">
+        {{loadingMore?'加载中…':moreError?'加载失败，点此重试':'加载更多'}}
+      </button>
+      <view wx:if="{{undoVisible}}" style="height:72px"></view>
+    </block>
+  </scroll-view>
+  <view wx:if="{{fromDailyReview}}" class="digest-bar">
+    <view class="digest-copy">
+      <text class="digest-status">{{digestStatusText}}</text>
+      <text wx:if="{{digestError}}" class="digest-error" aria-live="polite">{{digestError}}</text>
+    </view>
+    <button class="digest-action" disabled="{{digestBusy || digestBooked || digestNeedsCheck}}" bindtap="onDigestReserve">
+      <jott-icon name="{{digestBooked?'check':'notifications_none'}}" size="32" color="primary"/>{{digestBusy?'正在预约…':digestActionLabel}}
+    </button>
+  </view>
+  <view wx:if="{{undoVisible}}" class="undo {{fromDailyReview?'with-digest':''}}" aria-live="polite">
+    <text class="undo-text">已完成「{{undoText}}」</text>
+    <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
+  </view>
+  <item-sheet visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose"
+    bind:saved="onChange" bind:deleted="onChange" bind:completed="onDetailCompleted" bind:missing="onChange"/>
+</view>

@@ -1,0 +1,49 @@
+<view class="page theme-{{theme}}">
+  <view style="height: {{statusBarHeight}}px;"></view>
+
+  <view class="navbar">
+    <view class="nav-btn" bindtap="onBack" hover-class="nav-btn-pressed" aria-label="返回">
+      <jott-icon name="arrow_back_ios_new" size="44" color="secondary" />
+    </view>
+    <text class="nav-title">反馈建议</text>
+    <view class="nav-btn nav-btn-ghost"></view>
+  </view>
+
+  <view class="content">
+    <text class="feedback-guide">遇到问题或有建议，都可以告诉我们。</text>
+
+    <view class="editor-card">
+      <textarea
+        class="feedback-textarea"
+        value="{{content}}"
+        placeholder="告诉我们哪里不好用，或者你希望 Jott 增加什么…"
+        placeholder-class="feedback-placeholder"
+        maxlength="{{maxLength}}"
+        auto-height="{{true}}"
+        cursor-spacing="24"
+        show-confirm-bar="{{false}}"
+        disable-default-padding="{{true}}"
+        bindinput="onInput"
+      />
+      <view class="editor-footer">
+        <text wx:if="{{errorMessage}}" class="feedback-error">{{errorMessage}}</text>
+        <text wx:else class="feedback-tip">你的反馈会帮助我们做得更好</text>
+        <text class="feedback-count {{charCount >= maxLength ? 'feedback-count-limit' : ''}}">
+          {{charCount}}/{{maxLength}}
+        </text>
+      </view>
+    </view>
+  </view>
+
+  <view class="submit-footer">
+    <view
+      class="submit-btn {{canSubmit && !submitting ? '' : 'submit-btn-disabled'}}"
+      bindtap="onSubmit"
+      hover-class="{{canSubmit && !submitting ? 'submit-btn-pressed' : ''}}"
+      aria-role="button"
+      aria-label="提交反馈"
+    >
+      <text class="submit-btn-text">{{submitting ? '提交中...' : '提交反馈'}}</text>
+    </view>
+  </view>
+</view>

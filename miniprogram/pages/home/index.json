@@ -1,0 +1,9 @@
+{
+  "usingComponents": {
+    "memory-item": "../../components/memory-item/index",
+    "capture-sheet": "../../components/capture-sheet/index",
+    "item-sheet": "../../components/item-sheet/index"
+  },
+  "navigationStyle": "custom",
+  "disableScroll": true
+}
