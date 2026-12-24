@@ -149,6 +149,18 @@ class FakeDb {
       version: previous ? previous.version + 1 : 1
     });
   }
+
+  collection(name) {
+    return {
+      doc: id => ({
+        get: async () => {
+          const rows = this.documents(name, id);
+          if (!rows.length) throw new Error(`document.get:fail document with _id ${id} does not exist`);
+          return { data: rows[0] };
+        }
+      })
+    };
+  }
 }
 
 const FIXED_NOW = new Date('2026-12-15T02:00:00.000Z');
@@ -281,7 +293,7 @@ async function testFirstAndRepeatedEnsureUser() {
   assert.strictEqual(second.user.theme, 'warm');
   assert.strictEqual(db.documents('users').length, 1);
   assert.strictEqual(db.documents('user_identities').length, 1);
-  assert.strictEqual(db.runTransactionCalls, before + 1, '每个请求只解析一次');
+  assert.strictEqual(db.runTransactionCalls, before, '已有身份走只读解析，不重复开启事务');
 }
 
 async function testConcurrentCreation() {

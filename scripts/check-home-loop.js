@@ -2,6 +2,7 @@
 const assert = require('assert/strict');
 const {setup, UID_A, UID_B, OPENID_B} = require('./fixtures/interaction');
 const {bubbleLayout, displayMode, dayKey} = require('../miniprogram/utils/scene-layout');
+const {resolveSwipe} = require('../miniprogram/utils/swipe-navigation');
 
 function checkScreens() {
   for (const [width,height,top,safe] of [
@@ -27,6 +28,11 @@ function checkScreens() {
   assert.equal(displayMode(6),'list');
   assert.equal(displayMode(10,'bubble'),'bubble');
   assert.equal(dayKey(Date.parse('2026-12-22T16:00:00Z')),'2026-12-23');
+  assert.equal(resolveSwipe({dx:-90,dy:8,onCard:true}),'next','卡片左滑切换下一个');
+  assert.equal(resolveSwipe({dx:90,dy:8,onCard:false}),'previous','空白右滑返回上一个');
+  assert.equal(resolveSwipe({dx:90,dy:8,onCard:true}),'','卡片右滑保留给完成，不切换');
+  assert.equal(resolveSwipe({dx:90,dy:100,onCard:false}),'','纵向滚动不误触切换');
+  assert.equal(resolveSwipe({dx:30,dy:2,onCard:false}),'','未到阈值不切换');
 }
 
 (async()=>{
@@ -81,6 +87,10 @@ function checkScreens() {
     assert.deepEqual(page.data.scenes.map(scene=>scene._id),[a,b]);
     assert.equal(page.data.items.length,5);
     assert.equal(page.data.gestureHint,true,'首次出现事项时展示手势提示');
+    await page._switchSceneBySwipe(1);
+    assert.equal(page.data.sceneId,a,'左滑进入下一个场景');
+    await page._switchSceneBySwipe(-1);
+    assert.equal(page.data.sceneId,'','空白右滑回到现在');
     const choose=id=>page.onTapScene({currentTarget:{dataset:{id}}});
     await choose(a);
     assert.equal(page.data.mode,'bubble');
@@ -214,7 +224,7 @@ function checkScreens() {
     memory.onStart({touches:[{clientX:20,clientY:10}]});
     memory.onMove({touches:[{clientX:40,clientY:12}]});
     memory.onEnd();
-    assert.equal(memory.events.length,0);
+    assert(!memory.events.some(event=>['complete','detail','next'].includes(event.name)),'未到完成阈值的拖动不触发动作');
     memory.onStart({touches:[{clientX:20,clientY:10}]});
     memory.onEnd();
     memory.open();
@@ -226,6 +236,16 @@ function checkScreens() {
     assert.equal(memory.events.at(-1).name,'complete');
     memory.open();
     assert.equal(memory.events.at(-1).name,'complete');
+    const leftItem={data:{offset:0,item:{_id:'y'}},properties:{item:{_id:'y'},bubble:false,busy:false,diameter:0},events:[],
+      setData(patch){Object.assign(this.data,patch);},triggerEvent(name,detail){this.events.push({name,detail});}};
+    Object.assign(leftItem,memoryDef.methods);
+    leftItem.onStart({touches:[{clientX:220,clientY:10}]});
+    leftItem.onMove({touches:[{clientX:60,clientY:14}]});
+    leftItem.onEnd();
+    assert.equal(leftItem.events.filter(event=>event.name==='next').length,1,'左滑只切下一个，不触发完成');
+    assert(!leftItem.events.some(event=>event.name==='complete'));
+    leftItem.open();
+    assert(!leftItem.events.some(event=>event.name==='detail'),'左滑切换后不误开详情');
     clearTimeout(memory._leaveTimer);
     console.log('home-loop passed');
   } finally { Date.now=realNow; page.onUnload(); }

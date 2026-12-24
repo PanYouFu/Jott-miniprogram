@@ -59,6 +59,11 @@ async function main() {
   };
 
   const voice = require(path.join(ROOT, 'miniprogram/utils/voice.js'));
+  const createVoiceSession = voice.createVoiceSession;
+  voice.createVoiceSession = (callbacks, options = {}) => createVoiceSession(callbacks, {
+    stopGraceMs: 0,
+    ...options,
+  });
 
   console.log('[check-f3] voice adapter');
 
@@ -345,6 +350,37 @@ async function main() {
     session.stop();
     assert.strictEqual(finalResult.text, '关空调，带钥匙');
     assert.strictEqual(finalResult.provider, 'wechat_si');
+    session.destroy();
+  });
+
+  await okAsync('松手后保留短暂收尾时间，接住最后几个字', async () => {
+    const manager = makeManager({ result: '' });
+    global.requirePlugin = () => ({ getRecordRecognitionManager: () => manager });
+    let finalResult = null;
+    const session = voice.createVoiceSession({
+      onFinal: (value) => { finalResult = value; },
+    }, { stopGraceMs: 30, partialFallbackMs: 100, processingTimeoutMs: 300 });
+    session.start();
+    manager.onRecognize({ result: '明天带伞' });
+    session.stop();
+    assert.strictEqual(manager.stopCalls, 0, '松手后尚未截断音频');
+    manager.onRecognize({ result: '明天带伞别忘了' });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.strictEqual(manager.stopCalls, 1);
+    assert.strictEqual(finalResult.text, '明天带伞别忘了');
+    session.destroy();
+  });
+
+  await okAsync('最终结果比中间结果短时保留完整的尾句', async () => {
+    const manager = makeManager({ autoStop: false });
+    global.requirePlugin = () => ({ getRecordRecognitionManager: () => manager });
+    let finalResult = null;
+    const session = voice.createVoiceSession({ onFinal: value => { finalResult = value; } });
+    session.start();
+    manager.onRecognize({ result: '明天带伞别忘了' });
+    session.stop();
+    manager.onStop({ duration: 1200, result: '明天带伞。' });
+    assert.strictEqual(finalResult.text, '明天带伞别忘了');
     session.destroy();
   });
 

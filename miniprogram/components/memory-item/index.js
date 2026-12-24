@@ -1,3 +1,5 @@
+const {resolveSwipe}=require('../../utils/swipe-navigation');
+
 Component({
   options: {styleIsolation:'apply-shared'},
   properties: {
@@ -28,8 +30,9 @@ Component({
       this._didSwipe = false;
       if (this.properties.busy || !e.touches || !e.touches[0]) return;
       const touch=e.touches[0];
-      this._gesture={x:touch.clientX,y:touch.clientY,axis:'',dx:0};
+      this._gesture={x:touch.clientX,y:touch.clientY,axis:'',dx:0,rawDx:0,rawDy:0};
       this.setData({offset:0,dragging:true,leaving:false});
+      this.triggerEvent('gesturestart',{});
     },
     onMove(e) {
       const gesture=this._gesture;
@@ -41,13 +44,21 @@ Component({
         gesture.axis=Math.abs(dy)>=Math.abs(dx)?'y':'x';
       }
       if (gesture.axis!=='x') return;
+      gesture.rawDx=dx;
+      gesture.rawDy=dy;
       gesture.dx=Math.max(0,dx);
-      this.setData({offset:Math.min(gesture.dx,Math.max(this.width(),88))});
+      this.setData({offset:dx>0?Math.min(gesture.dx,Math.max(this.width(),88)):0});
     },
     onEnd() {
       const gesture=this._gesture;
       this._gesture=null;
       if (gesture && gesture.axis) this._didSwipe=true;
+      if (gesture) this.triggerEvent('gestureend',{});
+      if (gesture && resolveSwipe({dx:gesture.rawDx,dy:gesture.rawDy,onCard:true})==='next') {
+        this.triggerEvent('next',{});
+        this.reset();
+        return;
+      }
       if (!gesture || gesture.axis!=='x' || gesture.dx<=0 || this.properties.busy) {
         this.reset();
         return;
@@ -64,7 +75,7 @@ Component({
         this.setData({offset:0,leaving:false});
       },this.properties.bubble?200:220);
     },
-    onCancel() { this.reset(); },
+    onCancel() { this.triggerEvent('gestureend',{}); this.reset(); },
     open() {
       if (this._didSwipe) return;
       this._didSwipe=false;

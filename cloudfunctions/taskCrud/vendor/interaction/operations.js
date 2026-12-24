@@ -49,11 +49,12 @@ async function head(db,uid) {
   return data || { type:'head', uid, revision:0, sceneRevision:0, undo:null };
 }
 async function snapshot(db,uid,names) {
-  const state = { head:await head(db,uid) };
-  await Promise.all(names.map(async spec => {
+  const [stateHead,rows] = await Promise.all([head(db,uid),Promise.all(names.map(async spec => {
     const [name,filter] = typeof spec === 'string' ? [spec,{}] : spec;
-    state[name] = await scan(db,name,{...filter,uid});
-  }));
+    return [name, await scan(db,name,{...filter,uid})];
+  }))]);
+  const state = { head:stateHead };
+  for (const [name,scanned] of rows) state[name] = scanned;
   return state;
 }
 async function put(ref,row) {

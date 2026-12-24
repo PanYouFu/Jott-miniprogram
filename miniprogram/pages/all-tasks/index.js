@@ -7,6 +7,7 @@ const {bubbleLayout,displayMode,untilTomorrow}=require('../../utils/scene-layout
 const {createDailyReviewClient,describeReview,digestBar}=require('../../utils/daily-review');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
+const {resolveSwipe}=require('../../utils/swipe-navigation');
 
 const currentUid=()=>app.globalData.currentUser?.uid || '';
 const preference=uid=>'jott.all.mode.'+uid;
@@ -15,7 +16,7 @@ function initial() {
     loading:true,more:false,loadingMore:false,error:false,moreError:false,empty:false,
     detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,digestNeedsCheck:false,
     digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',
-    gestureHint:false,...completionData()};
+    gestureHint:false,gestureHintText:'左右滑换分组 · 向右滑完成',...completionData()};
 }
 Page({
   data:{navTop:44,fromDailyReview:false,...initial()},
@@ -183,7 +184,10 @@ Page({
     }).exec();
   },
   onGroup(e) {
-    const active=e.currentTarget.dataset.key,view=this._view;
+    return this._selectGroup(e.currentTarget.dataset.key);
+  },
+  _selectGroup(active) {
+    const view=this._view;
     if (!view?.tabs.length || this.data.active===active || !this._valid(view)) return;
     this._depth=1;
     this._resetScroll();
@@ -191,6 +195,36 @@ Page({
     this._render(view);
     if (this._needsPage(view)) return this._load(view);
   },
+  _switchGroupBySwipe(delta) {
+    const tabs=this.data.tabs || [];
+    const index=tabs.findIndex(tab=>tab.key===this.data.active);
+    const next=index+delta;
+    if (index<0 || next<0 || next>=tabs.length) return;
+    return this._selectGroup(tabs[next].key);
+  },
+  onViewportTouchStart(e) {
+    const touch=e.touches && e.touches[0];
+    if (!touch || this.data.tabs.length<2 || this._cardTouching) return;
+    this._navSwipe={x:touch.clientX,y:touch.clientY,lastX:touch.clientX,lastY:touch.clientY,
+      onCard:false};
+  },
+  onViewportTouchMove(e) {
+    const touch=e.touches && e.touches[0];
+    if (!this._navSwipe || !touch) return;
+    this._navSwipe.lastX=touch.clientX;
+    this._navSwipe.lastY=touch.clientY;
+  },
+  onViewportTouchEnd() {
+    const gesture=this._navSwipe;
+    this._navSwipe=null;
+    if (!gesture) return;
+    const action=resolveSwipe({dx:gesture.lastX-gesture.x,dy:gesture.lastY-gesture.y,onCard:gesture.onCard});
+    if (action) return this._switchGroupBySwipe(action==='next'?1:-1);
+  },
+  onViewportTouchCancel() { this._navSwipe=null; },
+  onCardGestureStart() { this._cardTouching=true; this._navSwipe=null; },
+  onCardGestureEnd() { this._cardTouching=false; },
+  onSwipeNext() { return this._switchGroupBySwipe(1); },
   onMode(e) {
     const mode=e.currentTarget.dataset.mode;
     if (!['bubble','list'].includes(mode) || !this._view?.tabs.length || !this._valid(this._view)) return;

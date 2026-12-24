@@ -61,7 +61,8 @@ const CANCEL_THRESHOLD_RPX = 96;
 const MIN_DURATION_MS = 500;
 const MAX_DURATION_MS = 60000;
 const TIMER_INTERVAL_MS = 200;
-const PARTIAL_FALLBACK_MS = 1200;
+const STOP_GRACE_MS = 180;
+const PARTIAL_FALLBACK_MS = 2600;
 const PROCESSING_TIMEOUT_MS = 5000;
 const BUSY_RETRY_DELAYS_MS = [250, 500, 900, 1500];
 const RECORD_SCOPE = 'scope.record';
@@ -72,6 +73,18 @@ function formatDuration(ms) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function preferredTranscript(finalText, partialText) {
+  const finalValue = String(finalText || '').trim();
+  const partialValue = String(partialText || '').trim();
+  if (!finalValue) return partialValue;
+  if (!partialValue) return finalValue;
+  const normalize = value => value.replace(/[\s，。！？、,.!?；;：:]/g, '');
+  const finalKey = normalize(finalValue);
+  const partialKey = normalize(partialValue);
+  if (partialKey.length > finalKey.length && partialKey.startsWith(finalKey)) return partialValue;
+  return finalValue;
 }
 
 function errorFromCode(code, detail) {
@@ -258,6 +271,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
   let durationTimer = null;
   let partialFallbackTimer = null;
   let processingTimeoutTimer = null;
+  let stopGraceTimer = null;
   let busyRetryTimer = null;
   let busyRetryCount = 0;
   let pendingStartCleanupTimer = null;
@@ -278,6 +292,8 @@ function createVoiceSession(callbacks = {}, options = {}) {
     : BUSY_RETRY_DELAYS_MS;
   const pendingCleanupMs = Number(options.pendingCleanupMs) || 350;
   const deferredStartMs = Number(options.deferredStartMs) || 120;
+  const stopGraceMs = options.stopGraceMs === undefined
+    ? STOP_GRACE_MS : Math.max(0, Number(options.stopGraceMs) || 0);
 
   function emit(extra = {}) {
     if (typeof callbacks.onState !== 'function') return;
@@ -298,6 +314,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
     lastIdleAt = Date.now();
     clearDurationTimer();
     clearProcessingTimers();
+    clearStopGrace();
     if (
       options.awaitStartCleanup === true
       && failedSession
@@ -338,6 +355,13 @@ function createVoiceSession(callbacks = {}, options = {}) {
     if (processingTimeoutTimer) {
       clearTimeout(processingTimeoutTimer);
       processingTimeoutTimer = null;
+    }
+  }
+
+  function clearStopGrace() {
+    if (stopGraceTimer) {
+      clearTimeout(stopGraceTimer);
+      stopGraceTimer = null;
     }
   }
 
@@ -398,6 +422,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
   function reset() {
     clearDurationTimer();
     clearProcessingTimers();
+    clearStopGrace();
     clearBusyRetry();
     clearDeferredStart();
     manager = manager || null;
@@ -463,11 +488,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
         state = 'processing';
         clearDurationTimer();
         emit();
-        try {
-          manager.stop();
-        } catch (err) {
-          fail(mapPluginError(err));
-        }
+        scheduleGracefulStop(activeSession);
         return;
       }
       state = 'listening';
@@ -593,6 +614,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
       pendingStop: false,
       busyCleanupPending: false,
       busyError: null,
+      stopGraceMs,
     };
     state = 'listening';
     lightHaptic();
@@ -648,11 +670,22 @@ function createVoiceSession(callbacks = {}, options = {}) {
     session.stopAt = Date.now();
     scheduleProcessingTimers(session.id);
     emit();
-    try {
-      manager.stop();
-    } catch (err) {
-      fail(mapPluginError(err));
-    }
+    scheduleGracefulStop(session);
+  }
+
+  function scheduleGracefulStop(session) {
+    if (!manager || !session || session.canceled || session.resultHandled || stopGraceTimer) return;
+    const runStop = () => {
+      stopGraceTimer = null;
+      if (!manager || activeSession !== session || session.canceled || session.resultHandled) return;
+      try {
+        manager.stop();
+      } catch (err) {
+        fail(mapPluginError(err));
+      }
+    };
+    if (session.stopGraceMs > 0) stopGraceTimer = setTimeout(runStop, session.stopGraceMs);
+    else runStop();
   }
 
   function cancel(reason = 'manual') {
@@ -675,6 +708,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
     startY = null;
     clearDurationTimer();
     clearProcessingTimers();
+    clearStopGrace();
     clearBusyRetry();
     state = 'idle';
     lastIdleAt = Date.now();
@@ -699,9 +733,10 @@ function createVoiceSession(callbacks = {}, options = {}) {
     if (!activeSession || activeSession.canceled || activeSession.resultHandled) return;
     if (!activeSession.started) return;
     clearProcessingTimers();
+    clearStopGrace();
 
     const duration = Number(res && res.duration) || (Date.now() - activeSession.startedAt);
-    const text = String((res && res.result) || '').trim();
+    const text = preferredTranscript(res && res.result, activeSession.partialText);
 
     clearDurationTimer();
     lastIdleAt = Date.now();
@@ -734,6 +769,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
     session.resultHandled = true;
     clearDurationTimer();
     clearProcessingTimers();
+    clearStopGrace();
     lastIdleAt = Date.now();
     state = 'processing';
     emit();
@@ -896,6 +932,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
   function destroy() {
     clearDurationTimer();
     clearProcessingTimers();
+    clearStopGrace();
     clearBusyRetry();
     clearDeferredStart();
     if (manager) {

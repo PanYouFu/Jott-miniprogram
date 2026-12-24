@@ -175,6 +175,18 @@ class FakeDb {
     const records = this.collections.get(name);
     return records ? [...records.values()].map((record) => clone(record.value)) : [];
   }
+
+  collection(name) {
+    return {
+      doc: id => ({
+        get: async () => {
+          const value = this.getDocument(name, id);
+          if (!value) throw new Error(`document.get:fail document with _id ${id} does not exist`);
+          return { data: value };
+        }
+      })
+    };
+  }
 }
 
 function seedIdentity(db, uid, openid) {

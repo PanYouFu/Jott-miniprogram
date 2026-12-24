@@ -6,6 +6,7 @@ const {bubbleLayout, displayMode, plannedLabel, untilTomorrow} = require('../../
 const {createVoiceSession, ensureRecordPermission, formatDuration, showVoiceError} = require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
+const {resolveSwipe}=require('../../utils/swipe-navigation');
 
 function currentUid() {
   return app.globalData.currentUser && app.globalData.currentUser.uid || '';
@@ -15,6 +16,7 @@ function initialView() {
   return {
     theme:getTheme(), scenes:[], sceneTabs:[], items:[], slots:[], sceneId:'', total:0, mode:'list', showScenes:false,
     empty:false, loaded:false, loading:false, error:'', nextCursor:null, gestureHint:false,
+    gestureHintText:'左右滑换场景 · 向右滑完成',
     loadingMore:false, moreError:false, canvasHeight:0, scrollTop:0
   };
 }
@@ -248,6 +250,36 @@ Page({
   onTapScene(e) {
     const id = e.currentTarget.dataset.id || '';
     if (id!==this.data.sceneId) return this.refresh(id);
+  },
+  onViewportTouchStart(e) {
+    const touch=e.touches && e.touches[0];
+    if (!touch || !this.data.showScenes || this._cardTouching) return;
+    this._navSwipe={x:touch.clientX,y:touch.clientY,lastX:touch.clientX,lastY:touch.clientY,
+      onCard:false};
+  },
+  onViewportTouchMove(e) {
+    const touch=e.touches && e.touches[0];
+    if (!this._navSwipe || !touch) return;
+    this._navSwipe.lastX=touch.clientX;
+    this._navSwipe.lastY=touch.clientY;
+  },
+  onViewportTouchEnd() {
+    const gesture=this._navSwipe;
+    this._navSwipe=null;
+    if (!gesture) return;
+    const action=resolveSwipe({dx:gesture.lastX-gesture.x,dy:gesture.lastY-gesture.y,onCard:gesture.onCard});
+    if (action) return this._switchSceneBySwipe(action==='next'?1:-1);
+  },
+  onViewportTouchCancel() { this._navSwipe=null; },
+  onCardGestureStart() { this._cardTouching=true; this._navSwipe=null; },
+  onCardGestureEnd() { this._cardTouching=false; },
+  onSwipeNext() { return this._switchSceneBySwipe(1); },
+  _switchSceneBySwipe(delta) {
+    const ids=['',...this.data.sceneTabs.map(scene=>scene._id)];
+    const index=ids.indexOf(this.data.sceneId);
+    const next=index+delta;
+    if (index<0 || next<0 || next>=ids.length || ids[next]===this.data.sceneId) return;
+    return this.refresh(ids[next]);
   },
 
   async onMode(e) {

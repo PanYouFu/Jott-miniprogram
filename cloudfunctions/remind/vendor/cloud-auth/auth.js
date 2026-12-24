@@ -48,6 +48,15 @@ function failureForStatus(status) {
   return new AuthError('AUTH_ACCOUNT_UNAVAILABLE');
 }
 
+function existingResolution(storedIdentity, user) {
+  return {
+    uid: user._id || storedIdentity.uid,
+    user,
+    identity: storedIdentity,
+    created: false
+  };
+}
+
 /**
  * 创建一次云函数实例内共享的鉴权器。
  *
@@ -69,6 +78,17 @@ function createAuthenticator(options) {
     const identityId = identityDocumentId(identity);
     const candidateUid = makeUid();
 
+    // 已登录用户的映射是只读查询，不占用事务；只有首次建立映射才需要并发事务。
+    const stored = await readOptional(db.collection('user_identities').doc(identityId));
+    if (stored) {
+      if (!storedIdentityMatches(stored, identity) || !stored.uid) {
+        throw new AuthError('AUTH_UNAVAILABLE');
+      }
+      const user = await readOptional(db.collection('users').doc(stored.uid));
+      if (!user) throw new AuthError('AUTH_UNAVAILABLE');
+      return existingResolution(stored, user);
+    }
+
     return db.runTransaction(async (transaction) => {
       const identities = transaction.collection('user_identities');
       const users = transaction.collection('users');
@@ -84,12 +104,7 @@ function createAuthenticator(options) {
           throw new AuthError('AUTH_UNAVAILABLE');
         }
 
-        return {
-          uid: user._id || storedIdentity.uid,
-          user,
-          identity: storedIdentity,
-          created: false
-        };
+        return existingResolution(storedIdentity, user);
       }
 
       const createdAt = now();
