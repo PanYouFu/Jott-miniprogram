@@ -60,19 +60,16 @@ function createTaskCrud(config) {
   return {main};
 }
 async function getProfileStats(uid, db) {
-  const totalRes = await db.collection('tasks')
-    .where({ uid: uid })
-    .count();
-
-  const firstRes = await db.collection('tasks')
-    .where({ uid: uid })
-    .orderBy('created_at', 'asc')
-    .limit(1)
-    .get();
+  const [totalRes, autoRes, userRes] = await Promise.all([
+    db.collection('tasks').where({ uid }).count(),
+    db.collection('tasks').where({ uid, created_by: 'routine' }).count(),
+    db.collection('users').doc(uid).get()
+  ]);
 
   return {
-    totalCount: totalRes.total,
-    firstCreatedAt: firstRes.data.length ? firstRes.data[0].created_at : null,
+    // “记下”只统计用户主动创建或从用户事项转成的记录；系统按天物化的日常实例不算新记录。
+    totalCount: Math.max(0, totalRes.total - autoRes.total),
+    firstCreatedAt: userRes.data && userRes.data.created_at || null,
   };
 }
 module.exports = { createTaskCrud };

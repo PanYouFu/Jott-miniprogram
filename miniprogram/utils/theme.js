@@ -1,7 +1,7 @@
 'use strict';
 
 const THEMES = Object.freeze({ MORNING: 'morning', WARM: 'warm' });
-const DEFAULT_THEME = THEMES.MORNING;
+const DEFAULT_THEME = THEMES.WARM;
 const STORAGE_KEY = 'jott.theme';
 const LABELS = Object.freeze({ morning: '晨光', warm: '暖纸' });
 
@@ -53,7 +53,7 @@ const ICON_TOKENS = Object.freeze({
 });
 
 function normalizeTheme(value) {
-  return value === THEMES.WARM ? THEMES.WARM : DEFAULT_THEME;
+  return value === THEMES.MORNING ? THEMES.MORNING : DEFAULT_THEME;
 }
 
 function readCachedTheme() {

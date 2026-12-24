@@ -37,7 +37,7 @@ function slotWord(ms, now = Date.now()) {
 
 function stateOf(payload) {
   const state = payload && payload.state;
-  return ['idle', 'reserved', 'sent', 'failed'].includes(state) ? state : 'idle';
+  return ['idle', 'reserved', 'sent', 'failed', 'unknown'].includes(state) ? state : 'idle';
 }
 
 /** 将服务端四态转换为「我的」摘要、设置层状态与按钮文案。 */
@@ -53,6 +53,15 @@ function describeReview(payload, now = Date.now()) {
   const word = slotWord(safeUpcoming, now);
   const nextAt = new Date(safeUpcoming).toISOString();
   const lastSentAt = settings.last_sent_at || null;
+  if (state === 'unknown') {
+    return {
+      state, time, nextAt, lastSentAt,
+      summary: '送达待确认', statusText: '上次回看结果待确认',
+      hint: '请确认微信里是否收到上次回看，确认前不会自动重发',
+      actionLabel: '先确认结果',
+      canReserve: false, canEditTime: false, booked: false, needsCheck: true
+    };
+  }
   if (state === 'reserved') {
     return {
       state, time, nextAt, lastSentAt,
@@ -60,7 +69,7 @@ function describeReview(payload, now = Date.now()) {
       statusText: '已预约 · ' + word + ' ' + time,
       hint: '一次预约 · 提醒一次',
       actionLabel: '已约好' + word,
-      canReserve: false, canEditTime: true, booked: true
+      canReserve: false, canEditTime: true, booked: true, needsCheck: false
     };
   }
   if (state === 'sent') {
@@ -68,7 +77,7 @@ function describeReview(payload, now = Date.now()) {
       state, time, nextAt, lastSentAt,
       summary: '已送达', statusText: '已送达', hint: '下一次回看可以继续预约',
       actionLabel: '预约' + word + '回看',
-      canReserve: true, canEditTime: true, booked: false
+      canReserve: true, canEditTime: true, booked: false, needsCheck: false
     };
   }
   if (state === 'failed') {
@@ -76,20 +85,22 @@ function describeReview(payload, now = Date.now()) {
       state, time, nextAt, lastSentAt,
       summary: '发送失败', statusText: '发送失败', hint: '可以重新预约下一次',
       actionLabel: '重新预约',
-      canReserve: true, canEditTime: true, booked: false
+      canReserve: true, canEditTime: true, booked: false, needsCheck: false
     };
   }
   return {
     state: 'idle', time, nextAt, lastSentAt,
     summary: '未预约', statusText: '下一次回看未预约', hint: '一次预约 · 提醒一次',
     actionLabel: '预约' + word + '回看',
-    canReserve: true, canEditTime: true, booked: false
+    canReserve: true, canEditTime: true, booked: false, needsCheck: false
   };
 }
 
 const ERROR_TEXT = {
   ALREADY_RESERVED: '已经预约过了，请查看当前状态',
   IN_FLIGHT: '回看正在发送，请稍后再试',
+  REVIEW_UNKNOWN: '上次回看结果待确认，请先核实是否收到',
+  INVALID_STATE: '当前状态已变化，请重新确认',
   INVALID_REVIEW_TIME: '时间格式不对，请重新选择',
   REQUEST_EXPIRED: '这次请求已过期，请重新操作',
   CONFLICT: '状态有变化，已为你重新读取',
@@ -106,9 +117,12 @@ function friendlyError(err) {
 
 /** 全部页推送续约栏文案：按真实下一次时间和本次送达时间生成，避免固定写「今晚/明晚」。 */
 function digestBar(info, now = Date.now()) {
+  if (info && info.needsCheck) {
+    return {booked:false, needsCheck:true, statusText:'上次回看结果待确认', actionLabel:'待确认'};
+  }
   if (info && info.booked) {
     const word = String(info.actionLabel || '').replace(/^已约好/, '') || '明晚';
-    return {booked:true, statusText: word + '会再轻声提醒你', actionLabel:'已约好' + word};
+    return {booked:true, needsCheck:false, statusText: word + '会再轻声提醒你', actionLabel:'已约好' + word};
   }
   const time = validTime(info && info.time) || '20:30';
   const nextMs = info && info.nextAt ? Date.parse(info.nextAt) : NaN;
@@ -119,7 +133,7 @@ function digestBar(info, now = Date.now()) {
     const hour = Number(new Date(sentMs + OFFSET).toISOString().slice(11, 13));
     seenWord = hour >= 18 ? '今晚' : hour >= 12 ? '今天' : '今早';
   }
-  return {booked:false, statusText:seenWord + '已经看过了', actionLabel:'预约' + word + '回看'};
+  return {booked:false, needsCheck:false, statusText:seenWord + '已经看过了', actionLabel:'预约' + word + '回看'};
 }
 
 function isRetryable(err) {
@@ -200,11 +214,27 @@ function createDailyReviewClient(deps = {}) {
     }
   }
 
+  async function resolveUnknown(received) {
+    if (typeof received !== 'boolean') {
+      return {ok:false, code:'INVALID_ARGUMENT', error:'请选择是否收到上次回看'};
+    }
+    const key = 'resolve:' + received;
+    if (!pending.has(key)) pending.set(key, makeId(now()));
+    try {
+      const payload = await invoke({action:'resolveDailyReviewUnknown',requestId:pending.get(key),received});
+      pending.delete(key);
+      return {ok:true, payload, info:describeReview(payload, now())};
+    } catch (err) {
+      if (!isRetryable(err)) pending.delete(key);
+      return {ok:false, code:err && err.code || '', error:friendlyError(err), retryable:isRetryable(err)};
+    }
+  }
+
   function reset() {
     pending.clear();
   }
 
-  return {getSettings, reserve, changeTime, reset, hasPending: key => pending.has(key)};
+  return {getSettings, reserve, changeTime, resolveUnknown, reset, hasPending: key => pending.has(key)};
 }
 
 module.exports = {

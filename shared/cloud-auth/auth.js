@@ -98,7 +98,8 @@ function createAuthenticator(options) {
         nickname: 'Jott 用户',
         avatar_cloud_path: null,
         status: 'active',
-        theme: 'morning',
+        theme: 'warm',
+        theme_explicit: false,
         profile_completed_at: null,
         created_at: createdAt,
         updated_at: createdAt

@@ -28,14 +28,14 @@ const ERROR_DEFS = Object.freeze({
   INPUT_EMPTY: { message: '请输入内容', retryable: false },
   INPUT_TOO_LONG: { message: '内容太长，请精简到 1000 字以内', retryable: false },
   AI_RATE_LIMITED: { message: '操作有点频繁，请稍后再试', retryable: true },
-  AI_DAILY_LIMIT: { message: '今天的 AI 整理次数已用完，明天再来', retryable: false },
-  AI_GLOBAL_BUSY: { message: 'AI 整理暂时繁忙，请稍后再试', retryable: true },
-  AI_IN_PROGRESS: { message: 'AI 正在整理，请稍候再试', retryable: true },
-  AI_UPSTREAM_TIMEOUT: { message: 'AI 整理超时，请重试', retryable: true },
-  AI_UPSTREAM_ERROR: { message: 'AI 整理失败，请重试', retryable: true },
-  AI_RESPONSE_INVALID: { message: 'AI 暂时没整理出来，请重试', retryable: true },
-  AI_NOT_CONFIGURED: { message: 'AI 服务未配置，请联系管理员', retryable: false },
-  AI_UNAVAILABLE: { message: 'AI 服务暂不可用，请稍后再试', retryable: true }
+  AI_DAILY_LIMIT: { message: '今天的整理次数已用完，明天再来', retryable: false },
+  AI_GLOBAL_BUSY: { message: '整理服务暂时繁忙，请稍后再试', retryable: true },
+  AI_IN_PROGRESS: { message: '内容正在整理，请稍候再试', retryable: true },
+  AI_UPSTREAM_TIMEOUT: { message: '整理超时，请重试', retryable: true },
+  AI_UPSTREAM_ERROR: { message: '整理失败，请重试', retryable: true },
+  AI_RESPONSE_INVALID: { message: '暂时没整理出来，请重试', retryable: true },
+  AI_NOT_CONFIGURED: { message: '整理服务暂不可用，请稍后再试', retryable: true },
+  AI_UNAVAILABLE: { message: '整理服务暂不可用，请稍后再试', retryable: true }
 });
 
 function asDate(value) {

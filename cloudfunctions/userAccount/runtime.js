@@ -3,6 +3,7 @@
 const { createAuthenticator, toPublicUser } = require('./vendor/cloud-auth');
 const { createProfileUpdater, profileFailure } = require('./profile');
 const { createFeedbackSubmitter, feedbackFailure } = require('./feedback');
+const { createAccountDeleter } = require('./account-deletion');
 
 const ENSURE_USER_ALLOWED_STATUSES = Object.freeze(['active', 'pending_deletion']);
 
@@ -31,6 +32,12 @@ function createUserAccount(options) {
   const feedbackSubmitter = createFeedbackSubmitter({
     db,
     now: config.now,
+    logger: config.logger
+  });
+  const accountDeleter = createAccountDeleter({
+    db,
+    deleteFile: config.deleteFile
+      || (typeof cloud.deleteFile === 'function' ? cloud.deleteFile.bind(cloud) : undefined),
     logger: config.logger
   });
 
@@ -92,6 +99,15 @@ function createUserAccount(options) {
     });
   }
 
+  async function deleteAccount() {
+    const trustedContext = getTrustedContext();
+    return authenticator.withAuthenticatedUser({
+      trustedContext,
+      allowedStatuses: ENSURE_USER_ALLOWED_STATUSES,
+      handler: ({ uid, identity }) => accountDeleter.deleteCurrent(uid, identity && identity._id)
+    });
+  }
+
   async function main(event) {
     const input = event && typeof event === 'object' ? event : {};
     if (!input.action) {
@@ -110,6 +126,8 @@ function createUserAccount(options) {
         return updateProfile(input);
       case 'submitFeedback':
         return submitFeedback(input);
+      case 'deleteAccount':
+        return deleteAccount();
       default:
         return {
           success: false,

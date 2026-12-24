@@ -4,8 +4,8 @@ const drafts = require('../../utils/capture-draft');
 const {createVoiceSession,ensureRecordPermission,formatDuration,showVoiceError} = require('../../utils/voice');
 const MAX_INPUT = 1000;
 const PARSE_STAGES = [
-  {at:0, title:'内容已发送', hint:'正在把原话交给 AI 整理'},
-  {at:400, title:'AI 理解中', hint:'正在拆出每件事和时间'},
+  {at:0, title:'内容已发送', hint:'正在把原话交给智能整理服务'},
+  {at:400, title:'正在理解内容', hint:'正在拆出每件事和时间'},
   {at:900, title:'正在编排', hint:'整理事项、时间和每天重复'},
   {at:1500, title:'场景校验', hint:'核对场景、图标和归类'},
   {at:2200, title:'最后整理中', hint:'内容较多时请再稍等片刻'}
@@ -19,7 +19,7 @@ Component({
     editingDraft:null, voiceVisible:false, voiceState:'idle', voiceDurationText:'00:00',
     processingTitle:PARSE_STAGES[0].title, processingHint:PARSE_STAGES[0].hint,
     processingStep:0, processingSteps:[0,1,2,3,4],
-    warnings:[], notice:'', error:'', saving:false, savingText:'', focus:false,
+    warnings:[], notice:'', error:'', saving:false, savingText:'', focus:false, unresolved:false,
     inputLength:0, limit:MAX_INPUT
   },
   lifetimes: {
@@ -53,8 +53,14 @@ Component({
         drafts:[], options:[], editingId:'', editingDraft:null, originalDrafts:[], showOriginal:false,
         voiceVisible:false, voiceState:'idle', voiceDurationText:'00:00',
         processingTitle:PARSE_STAGES[0].title, processingHint:PARSE_STAGES[0].hint, processingStep:0,
-        warnings:[], notice:'', error:'', saving:false, savingText:'', focus:true, inputLength:0
+        warnings:[], notice:'', error:'', saving:false, savingText:'', focus:true, inputLength:0,
+        unresolved:false
       });
+    },
+    _draftLocked() {
+      if (!this._unresolved) return false;
+      this.setData({error:'保存结果暂未确认，请先重试确认，暂时不要修改草稿'});
+      return true;
     },
     close() {
       if (this.data.saving) return;
@@ -172,26 +178,31 @@ Component({
       await this.save([item], []);
     },
     onRewrite() {
+      if (this._draftLocked()) return;
       if (this.data.saving) return;
       this._parseToken++;
       this._stopParseProgress();
       this.setData({phase:'input', focus:true, error:'', inputError:''});
     },
     onAdd() {
+      if (this._draftLocked()) return;
       const item = drafts.newDraft({routine:this._daily, scene:this._sceneId?{id:this._sceneId}:null});
       this.setList(this._drafts.concat(item), {editingId:item.clientItemId, error:'', notice:''});
     },
     onRemove(e) {
+      if (this._draftLocked()) return;
       const id = e.currentTarget.dataset.id;
       const list = this._drafts.filter(item=>item.clientItemId!==id);
       this.setList(list, {editingId:this.data.editingId===id?'':this.data.editingId, error:'', notice:''});
     },
     onSelect(e) {
+      if (this._draftLocked()) return;
       const id = e.currentTarget.dataset.id;
       const editingId=this.data.editingId===id?'':id;
       this.setData({editingId, editingDraft:editingId ? this._drafts.find(item=>item.clientItemId===editingId) || null : null, error:''});
     },
     onChange(e) {
+      if (this._draftLocked()) return;
       this.setList(drafts.patchDrafts(this._drafts, this.data.editingId, e.detail || {}), {error:'', notice:''});
     },
     finishEditing() {
@@ -210,6 +221,11 @@ Component({
       }
       const items = checked.items;
       const signature = JSON.stringify({source:this.data.source,items});
+      if (this._pending && this._pendingSignature!==signature) {
+        this._unresolved = true;
+        this.setData({unresolved:true, error:'上一批保存结果还没确认，请先重试确认，暂时不要修改内容'});
+        return;
+      }
       if (!this._pending || this._pendingSignature!==signature) {
         this._pendingSignature = signature;
         this._pending = {action:'commitReview', requestId:drafts.newRequestId(), source:this.data.source, items};
@@ -224,7 +240,7 @@ Component({
         this._resume = false;
         this._pending = null;
         this._pendingSignature = '';
-        this.setData({saving:false, savingText:'', visible:false, phase:'input'});
+        this.setData({saving:false, savingText:'', visible:false, phase:'input', unresolved:false});
         this.triggerEvent('saved', result || {});
       } catch (err) {
         if (err.code==='NOT_FOUND') {
@@ -243,12 +259,17 @@ Component({
             this._pending=null;this._pendingSignature='';this._unresolved=false;
             this.setList(next,{saving:false,savingText:'',
               editingId:changed?next.find(item=>!item.scene).clientItemId:this.data.editingId,
-              error:'场景有变化，已改为未归类，请重新选择后再保存'});
+              unresolved:false, error:'场景有变化，已改为未归类，请重新选择后再保存'});
             return;
           } catch {}
         }
         this._unresolved = !err.code || err.code==='INTERNAL' || Boolean(err.retryable);
-        this.setData({saving:false, savingText:'', error:this._unresolved?'保存结果暂未确认，请重试':'没有记下：'+err.message});
+        if (!this._unresolved) {
+          this._pending=null;
+          this._pendingSignature='';
+        }
+        this.setData({saving:false, savingText:'', unresolved:this._unresolved,
+          error:this._unresolved?'保存结果暂未确认，请直接重试，暂时不要修改草稿':'没有记下：'+err.message});
       }
     },
     _ensureVoiceSession() {

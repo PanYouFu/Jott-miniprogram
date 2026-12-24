@@ -232,7 +232,7 @@ async function testFirstAndRepeatedEnsureUser() {
   assert.strictEqual(first.user.nickname, 'Jott 用户');
   assert.strictEqual(first.user.avatarCloudPath, null);
   assert.strictEqual(first.user.status, 'active');
-  assert.strictEqual(first.user.theme, 'morning');
+  assert.strictEqual(first.user.theme, 'warm');
   assert.strictEqual(first.user.profileCompletedAt, null);
   assert.strictEqual(first.user.createdAt.toISOString(), FIXED_NOW.toISOString());
   assert.strictEqual('identity' in first, false);
@@ -249,7 +249,8 @@ async function testFirstAndRepeatedEnsureUser() {
     nickname: 'Jott 用户',
     avatar_cloud_path: null,
     status: 'active',
-    theme: 'morning',
+    theme: 'warm',
+    theme_explicit: false,
     profile_completed_at: null,
     created_at: FIXED_NOW,
     updated_at: FIXED_NOW
@@ -277,7 +278,7 @@ async function testFirstAndRepeatedEnsureUser() {
   const second = await account.main({ action: 'ensureUser' });
   assert.strictEqual(second.success, true);
   assert.strictEqual(second.user.uid, first.user.uid);
-  assert.strictEqual(second.user.theme, 'morning');
+  assert.strictEqual(second.user.theme, 'warm');
   assert.strictEqual(db.documents('users').length, 1);
   assert.strictEqual(db.documents('user_identities').length, 1);
   assert.strictEqual(db.runTransactionCalls, before + 1, '每个请求只解析一次');

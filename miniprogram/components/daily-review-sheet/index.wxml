@@ -14,7 +14,7 @@
         <button class="retry" bindtap="retry">重新读取</button>
       </view>
       <block wx:else>
-        <picker mode="time" value="{{time}}" disabled="{{saving}}" bindchange="onTimePicked">
+        <picker mode="time" value="{{time}}" disabled="{{saving || info.needsCheck}}" bindchange="onTimePicked">
           <view class="time-card">
             <jott-icon name="schedule" size="40" color="primary"/>
             <view class="time-copy">
@@ -35,7 +35,15 @@
           </view>
         </view>
         <view wx:if="{{error}}" class="error" aria-live="polite">{{error}}</view>
-        <button class="primary" disabled="{{saving || loading || !info.canReserve}}" bindtap="onReserve">
+        <view wx:if="{{info.needsCheck}}" class="unknown-actions">
+          <button class="primary" disabled="{{saving}}" bindtap="onResolveReceived">
+            <jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'已经收到'}}
+          </button>
+          <button class="secondary" disabled="{{saving}}" bindtap="onResolveMissed">
+            没有收到
+          </button>
+        </view>
+        <button wx:else class="primary" disabled="{{saving || loading || !info.canReserve}}" bindtap="onReserve">
           <jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:info.actionLabel}}
         </button>
       </block>

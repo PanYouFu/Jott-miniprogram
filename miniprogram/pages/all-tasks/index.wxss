@@ -31,3 +31,7 @@ button { justify-content:center; min-height:44px; min-width:44px; font-size:15px
 .digest-error { font-size:12px; line-height:18px; color:var(--color-danger); }
 .digest-action { flex-shrink:0; display:flex; align-items:center; gap:4px; min-height:44px; padding:0 12px 0 10px; border-radius:10px; background:var(--color-card); box-shadow:0 4rpx 16rpx rgba(var(--color-shadow-rgb),.04); color:var(--color-text); font-size:13px; font-weight:500; }
 .digest-action[disabled] { opacity:.62; }
+.gesture-hint { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;
+  padding:0 6px 0 14px; min-height:40px; border-radius:12px; background:var(--color-surface-low);
+  color:var(--color-text-secondary); font-size:13px; }
+.gesture-hint button { min-height:40px; padding:0 8px; color:var(--color-primary); font-size:13px; font-weight:600; }

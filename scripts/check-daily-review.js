@@ -62,8 +62,26 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   await tick();
   await tick();
   assert.equal(attempts,1);
-  assert.equal((await client(request('changeDailyReviewTime',{time:'12:05'}))).code,'IN_FLIGHT');
-  assert.equal(db.getCollection('daily_review_logs').length,4);
+  assert.equal((await settings()).state,'unknown');
+  assert.equal((await client(request('changeDailyReviewTime',{time:'12:05'}))).code,'REVIEW_UNKNOWN');
+  assert.equal((await reserve('12:05')).code,'REVIEW_UNKNOWN');
+  assert.equal(db.getCollection('daily_review_logs').at(-1).status,'unknown');
+  assert.equal((await client(request('resolveDailyReviewUnknown',{received:false}))).data.state,'failed');
+  assert((await reserve('12:05')).success);
+  // 模拟函数在抢占后、调用或回写前被硬杀：超过租约由下一次 tick 转入待核实，且不调用微信。
+  const staleAt=new Date(+now()-3*60000);
+  const reservedRow=db.getCollection('daily_review_settings')[0];
+  db.setDocument('daily_review_settings',UID_A,{...reservedRow,reserved:true,sending_at:staleAt,
+    attemptId:'stale-attempt'});
+  db.setDocument('daily_review_logs','stale-attempt',{uid:UID_A,date:'2026-12-22',status:'sending',
+    task_count:1,summary:'明天 1 件',created_at:staleAt,updated_at:staleAt,sent_at:null});
+  const recovered=await tick();
+  assert.equal(recovered.data.unknown,1);
+  assert.equal(sends.length,1);
+  assert.equal((await settings()).state,'unknown');
+  assert.equal(db.getCollection('daily_review_logs').find(log=>log._id==='stale-attempt').status,'unknown');
+  assert.equal((await client(request('resolveDailyReviewUnknown',{received:true}))).data.state,'sent');
+  assert.equal(db.getCollection('daily_review_logs').length,5);
   const second = setup();
   const debug = createReminder({...second.options,envVersion:'develop'}).main;
   const debugCall = action=>debug(second.request(action));

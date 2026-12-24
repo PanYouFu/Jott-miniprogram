@@ -2,7 +2,7 @@
 
 > 本地路径：`UI/stitch_jott/` | 远程项目：`15847866826445414294`
 >
-> 注：本表保留旧版页面命名对照；交互重构 v2 后旧 text-input、ai-result、scene-empty、scene-checklist 页面已移除。当前形状与布局对照 `UI/UI_v1.1/stitch_jott_ui/p01–p16`（暖纸），默认「晨光」只替换颜色，取色见 `UI/UI_v1.1/stitch_jott_ui 2/jott_design_system.md`；两套稿子圆角统一，不随主题变化。
+> 注：本表保留旧版页面命名对照；交互重构 v2 后旧 text-input、ai-result、scene-empty、scene-checklist 页面已移除。当前默认形状与布局对照 `UI/UI_v1.1/stitch_jott_ui/p01–p16`（暖纸）；用户主动选择「晨光」时只替换颜色，取色见 `UI/UI_v1.1/stitch_jott_ui 2/jott_design_system.md`；两套稿子圆角统一，不随主题变化。
 
 ## 使用优先级
 

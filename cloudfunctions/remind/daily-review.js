@@ -162,6 +162,7 @@ function markReviewSent(input) {
     next_at: null,
     last_sent_at: now,
     last_error: null,
+    delivery_unknown_at: null,
     updated_at: now
   };
   const log = buildDailyReviewLog({
@@ -192,6 +193,7 @@ function markReviewFailed(input) {
     sending_at: null,
     next_at: null,
     last_error: { code: errorCode, message: error, at: now },
+    delivery_unknown_at: null,
     updated_at: now
   };
   const log = buildDailyReviewLog({
@@ -200,6 +202,39 @@ function markReviewFailed(input) {
     attemptAt: current.sending_at,
     attemptId: current.attemptId,
     status: 'failed',
+    taskCount: selection.totalCount || 0,
+    summary: selection.summary || '',
+    errorCode,
+    error
+  });
+  return { settings: nextSettings, log };
+}
+
+function markReviewUnknown(input) {
+  const payload = input || {};
+  const settings = payload.settings || {};
+  const uid = settings.uid || settings._id;
+  const current = normalizeReviewSettings(uid, settings);
+  const now = requireDate(payload.now || new Date(), 'now');
+  const selection = payload.selection || {};
+  validateAttempt(current, selection);
+  const nextSettings = {
+    ...current,
+    reserved: false,
+    sending_at: null,
+    next_at: null,
+    last_error: null,
+    delivery_unknown_at: now,
+    updated_at: now
+  };
+  const errorCode = 'DELIVERY_UNKNOWN';
+  const error = '发送结果待确认';
+  const log = buildDailyReviewLog({
+    uid,
+    now,
+    attemptAt: current.sending_at,
+    attemptId: current.attemptId,
+    status: 'unknown',
     taskCount: selection.totalCount || 0,
     summary: selection.summary || '',
     errorCode,
@@ -218,5 +253,6 @@ module.exports = {
   prepareDailyReview,
   markReviewSent,
   markReviewFailed,
+  markReviewUnknown,
   isDevSendAllowed
 };

@@ -160,7 +160,9 @@ function failure(err) {
   const oversized = /transaction.{0,40}(too large|size limit|too many|exceeds)|too many (writes|operations)/i.test(err?.message);
   const code = err?.business || err?.name==='DomainError' ? err.code : oversized ? 'TRANSACTION_TOO_LARGE' : 'INTERNAL';
   const messages = {TRANSACTION_TOO_LARGE:'本次变更超出单次事务容量，请缩小范围',NOT_FOUND:'记录不存在',CONFLICT:'数据已变化，请刷新',REQUEST_EXPIRED:'请求已过期，请刷新',
-    UNDO_WINDOW_EXPIRED:'撤销时间已过',INTERNAL:'服务暂不可用',IN_FLIGHT:'发送结果待确认'};
+    UNDO_WINDOW_EXPIRED:'撤销时间已过',INTERNAL:'服务暂不可用',IN_FLIGHT:'回看正在发送，请稍后再试',
+    ALREADY_RESERVED:'这次回看已预约，请勿重复消耗授权',REVIEW_UNKNOWN:'上次回看结果待确认，请先核实是否收到',
+    NOT_RESERVED:'当前没有待发送的回看预约',EMPTY_CONTENT:'今天和明天暂时没有可回看的内容',DEV_ONLY:'仅开发版可以立即发送'};
   return {success:false,code,error:messages[code] || '请检查输入或当前状态',retryable:code==='INTERNAL'};
 }
-module.exports = { id,key,check,businessInput,fields,read,scan,head,snapshot,write,success,failure };
+module.exports = { id,key,check,businessInput,fields,read,scan,head,put,snapshot,write,success,failure };

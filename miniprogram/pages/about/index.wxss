@@ -98,3 +98,17 @@
   line-height: 1.85;
   white-space: pre-wrap;
 }
+
+.privacy-link {
+  display:flex;
+  align-items:center;
+  gap:16rpx;
+  min-height:96rpx;
+  padding:0 28rpx;
+  border-radius:var(--radius-xl);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-size:28rpx;
+}
+
+.privacy-link text { flex:1; }

@@ -5,6 +5,7 @@ const {createCompletion,completionData} = require('../../utils/item-completion')
 const {bubbleLayout, displayMode, plannedLabel, untilTomorrow} = require('../../utils/scene-layout');
 const {createVoiceSession, ensureRecordPermission, formatDuration, showVoiceError} = require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
+const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
 
 function currentUid() {
   return app.globalData.currentUser && app.globalData.currentUser.uid || '';
@@ -13,7 +14,7 @@ function currentUid() {
 function initialView() {
   return {
     theme:getTheme(), scenes:[], sceneTabs:[], items:[], slots:[], sceneId:'', total:0, mode:'list', showScenes:false,
-    empty:false, loaded:false, loading:false, error:'', nextCursor:null,
+    empty:false, loaded:false, loading:false, error:'', nextCursor:null, gestureHint:false,
     loadingMore:false, moreError:false, canvasHeight:0, scrollTop:0
   };
 }
@@ -44,6 +45,9 @@ Page({
     this._voiceFinalToken = 0;
     this._completion=createCompletion(this,currentUid);
     this._initVoice();
+    if (app.userReady) Promise.resolve(app.userReady).then(()=>{
+      if (!this._unloaded && !this._uid) this._uid=currentUid();
+    }).catch(()=>{});
   },
 
   _metrics() {
@@ -118,6 +122,7 @@ Page({
 
   _accept(sequence) {
     if (sequence !== this._sequence || !this._visible) return false;
+    if (!this._uid && currentUid()) { this._uid=currentUid(); return true; }
     if (currentUid() !== this._uid) {
       this._resetOwner(currentUid());
       this.refresh();
@@ -136,27 +141,20 @@ Page({
     this.setData({loading:true,error:'',moreError:false,loadingMore:false,
       ...(switching ? {items:[],sceneId:target,nextCursor:null,total:0,scrollTop:0} : {})});
     try {
-      if (!this._uid && app.userReady) {
-        await app.userReady;
-        if (sequence !== this._sequence) return;
-        this._uid = currentUid();
-      }
-      // 首页读取可能补齐日常。场景版本不同或场景被删除时重新取一致的视角。
+      // 不等待账号预热；业务云函数独立鉴权，视图先返回就先显示。
+      // 视图响应同时携带场景目录，一次云函数调用即可完成刷新。
       for (let attempt=0;attempt<2;attempt++) {
-        let view, catalog;
+        let view;
         try {
-          [view,catalog] = await Promise.all([
-            target ? api.task('getSceneView',{sceneId:target}) : api.task('getHomeView'),
-            api.task('getScenes')
-          ]);
+          view=await (target ? api.task('getSceneView',{sceneId:target}) : api.task('getHomeView'));
         } catch (err) {
           if (!this._accept(sequence)) return;
           if (attempt===0 && err.code==='CONFLICT') continue;
           if (target && err.code==='NOT_FOUND') return this.refresh('');
           throw err;
         }
+        if (!this._uid) this._uid = currentUid();
         if (!this._accept(sequence)) return;
-        if (view.sceneRevision!==catalog.sceneRevision) continue;
         if (target && view.sceneCounts && !(Number(view.sceneCounts[target]) > 0)) {
           return this.refresh('');
         }
@@ -172,11 +170,12 @@ Page({
           ? bubbleLayout(rows.length,this._width,this._height)
           : {slots:[],height:0};
         this.setData({
-          loaded:true,loading:false,scenes:catalog.scenes,
-          sceneTabs:sceneTabs(catalog.scenes,view.sceneCounts),sceneId:target,
+          loaded:true,loading:false,scenes:view.scenes || [],
+          sceneTabs:sceneTabs(view.scenes || [],view.sceneCounts),sceneId:target,
           showScenes:Boolean(target || view.total),empty:!target && !view.total,
           mode,total:view.total,slots:layout.slots,canvasHeight:layout.height,
-          nextCursor:view.nextCursor || null,items:rows
+          nextCursor:view.nextCursor || null,items:rows,
+          gestureHint:rows.length>0 && !hasSeenGestureHint()
         },()=>{ if (!rect) this.measure(); });
         return;
       }
@@ -302,6 +301,8 @@ Page({
     return this.refresh();
   },
   onDetail(e) {
+    markGestureHintSeen();
+    if (this.data.gestureHint) this.setData({gestureHint:false});
     this.setData({detailTaskId:e.detail.taskId,detailVisible:true});
   },
   onDetailClose() { this.setData({detailVisible:false,detailTaskId:''}); },
@@ -340,7 +341,15 @@ Page({
     items.splice(Math.min(snapshot.index,items.length),0,snapshot.item);
     this.setData({items,total:Math.max(this.data.total||0,snapshot.total||0)},()=>this.measure());
   },
-  onComplete(e) { return this._completion.complete(e.detail.taskId); },
+  onComplete(e) {
+    markGestureHintSeen();
+    if (this.data.gestureHint) this.setData({gestureHint:false});
+    return this._completion.complete(e.detail.taskId);
+  },
+  dismissGestureHint() {
+    markGestureHintSeen();
+    this.setData({gestureHint:false});
+  },
   onUndo() { return this._completion.undo(); },
 
   _initVoice() {

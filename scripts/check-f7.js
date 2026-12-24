@@ -44,7 +44,7 @@ async function okAsync(name, fn) {
     assert.ok(js.includes('/pages/scene-manage/index'));
   });
 
-  await okAsync('我的页读取每日回看四态摘要，失败不伪装未预约', async () => {
+  await okAsync('我的页读取每日回看状态摘要，失败不伪装未预约', async () => {
     global.wx.cloud.callFunction = async (opts) => {
       assert.equal(opts.name, 'remind');
       assert.equal(opts.data.action, 'getDailyReviewSettings');
@@ -55,6 +55,8 @@ async function okAsync(name, fn) {
     assert.equal(p.data.reviewSummary, '未预约');
     p.onReviewChanged({detail:{payload:{settings:{time:'20:30',next_at:new Date(Date.now()+3600000).toISOString()},state:'reserved'}}});
     assert.ok(p.data.reviewSummary.includes('已预约'));
+    p.onReviewChanged({detail:{payload:{settings:{time:'20:30'},state:'unknown'}}});
+    assert.equal(p.data.reviewSummary,'送达待确认');
     global.wx.cloud.callFunction = async () => ({result:{success:false,code:'INTERNAL'}});
     const failed = makeSettingsPage();
     await failed.loadDailyReview();
@@ -76,7 +78,8 @@ async function okAsync(name, fn) {
     c._client = {
       getSettings: async () => ({settings:{time:'20:30'},state:'idle'}),
       reserve: async () => ({ok:true,payload:{settings:{time:'20:30',next_at:new Date(Date.now()+3600000).toISOString()},state:'reserved'}}),
-      changeTime: async (time) => ({ok:true,payload:{settings:{time,next_at:new Date(Date.now()+3600000).toISOString()},state:'reserved'}})
+      changeTime: async (time) => ({ok:true,payload:{settings:{time,next_at:new Date(Date.now()+3600000).toISOString()},state:'reserved'}}),
+      resolveUnknown: async received => ({ok:true,payload:{settings:{time:'20:30'},state:received?'sent':'failed'}})
     };
     return c;
   }
@@ -93,6 +96,23 @@ async function okAsync(name, fn) {
     assert.equal(c.data.time, '21:00');
     c.close();
     assert.ok(c._events.some(e => e.name === 'close'));
+  });
+  await okAsync('发送结果待确认时可确认收到或未收到，期间不改时和重复预约', async () => {
+    const fs = require('fs');
+    const wxml = fs.readFileSync(path.join(ROOT, 'miniprogram/components/daily-review-sheet/index.wxml'), 'utf8');
+    assert.ok(wxml.includes('onResolveReceived') && wxml.includes('onResolveMissed'));
+    assert.ok(wxml.includes('disabled="{{saving || info.needsCheck}}"'));
+    const c = makeReviewSheet();
+    c._apply({settings:{time:'20:30'},state:'unknown'});
+    assert.equal(c.data.info.summary,'送达待确认');
+    assert.equal(c.data.info.canReserve,false);
+    assert.equal(c.data.info.canEditTime,false);
+    await c.onResolveReceived();
+    assert.equal(c.data.info.state,'sent');
+    c._apply({settings:{time:'20:30'},state:'unknown'});
+    await c.onResolveMissed();
+    assert.equal(c.data.info.state,'failed');
+    assert.equal(c.data.info.canReserve,true);
   });
   await okAsync('无设置返回默认时间，存储异常不伪装成未预约', async () => {
     const {options,db} = require('./fixtures/interaction').setup();

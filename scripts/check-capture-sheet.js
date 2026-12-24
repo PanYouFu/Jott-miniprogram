@@ -24,6 +24,8 @@ assert.ok(captureWxml.includes('按住说话'));
 assert.ok(captureWxml.includes('<voice-capture'));
 assert.ok(captureWxml.includes('edit-results'));
 assert.ok(captureWxml.includes('保存修改'));
+assert.ok(captureWxml.includes('重试确认'));
+assert.ok(captureWxml.includes('重试前不改草稿'));
 assert.ok(captureWxml.includes('processingTitle'));
 assert.ok(captureWxml.includes('progress-dots'));
 assert.strictEqual(captureWxml.includes('你刚才记的内容 · 可编辑'), false);
@@ -110,12 +112,23 @@ function instance(definition, properties = {}) {
   assert.equal(commitCalls.length,0);
   assert(c.data.error.includes('写点内容'));
   c.onChange({detail:{content:'带充电器'}});
+  c.finishEditing();
   parseMode='drop';
   await c.onSave();
   assert.equal(c._pending.source,'text');
   const firstId=c._pending.requestId;
   assert(c._unresolved && c.data.visible && c.data.error.includes('暂未确认'), JSON.stringify({u:c._unresolved,v:c.data.visible,e:c.data.error,dropped,n:commitCalls.length}));
   assert.equal(f.db.getCollection('tasks').length,3);
+  // 结果不明后仍允许重复确认原请求，但草稿编辑入口必须关闭，不能换 payload 生成新回执。
+  const lockedDraft=JSON.stringify(c.data.drafts);
+  const lockedId=c.data.drafts[0].clientItemId;
+  c.onSelect({currentTarget:{dataset:{id:lockedId}}});
+  c.onAdd();
+  c.onChange({detail:{content:'断网后才想到的新内容'}});
+  c.onRemove({currentTarget:{dataset:{id:lockedId}}});
+  assert.equal(c.data.editingId,'');
+  assert.equal(JSON.stringify(c.data.drafts),lockedDraft);
+  assert(c.data.error.includes('暂时不要修改'));
   await c.onSave();
   assert.equal(commitCalls.filter(call=>call.action==='commitReview').at(-1).requestId,firstId);
   assert.equal(f.db.getCollection('tasks').length,3);
@@ -124,6 +137,7 @@ function instance(definition, properties = {}) {
   assert.equal(saved.detail.taskIds.length,3);
   assert.equal(saved.detail.createdSceneIds.length,1);
   assert(!c.data.visible && !c._unresolved);
+  assert.equal(c.data.unresolved,false);
   assert(commitCalls.some(call=>call.action==='recordAiReview'));
 
   const before=commitCalls.filter(call=>call.action==='commitReview').length;

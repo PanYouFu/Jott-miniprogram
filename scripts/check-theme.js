@@ -46,8 +46,8 @@ function files(dir, suffixes) {
 
 async function main() {
   const css = fs.readFileSync(path.join(ROOT, 'miniprogram/app.wxss'), 'utf8');
-  const morningCss = cssBlock(css, 'page, .theme-morning');
-  const warmCss = cssBlock(css, '.theme-warm');
+  const morningCss = cssBlock(css, '.theme-morning');
+  const warmCss = cssBlock(css, 'page, .theme-warm');
 
   const storage = new Map();
   const backgrounds = [];
@@ -60,10 +60,12 @@ async function main() {
   global.getCurrentPages = () => [page];
 
   const theme = require('../miniprogram/utils/theme');
-  assert.equal(theme.DEFAULT_THEME, 'morning');
-  assert.equal(theme.getTheme(), 'morning');
-  assert.equal(theme.getThemeLabel(), '晨光');
-  assert.equal(theme.getNextTheme(), 'warm');
+  assert.equal(theme.DEFAULT_THEME, 'warm');
+  assert.equal(theme.getTheme(), 'warm');
+  assert.equal(theme.getThemeLabel(), '暖纸');
+  assert.equal(theme.getNextTheme(), 'morning');
+  assert.equal(theme.normalizeTheme('morning'), 'morning');
+  assert.equal(theme.normalizeTheme('unknown'), 'warm');
   assert.equal(theme.getThemeLabel('warm'), '暖纸');
 
   for (const name of Object.keys(theme.PALETTES)) {
@@ -136,7 +138,7 @@ async function main() {
     assert.equal(match, null, `发现未收口的旧颜色 ${path.relative(ROOT, file)}: ${match && match[0]}`);
   }
 
-  console.log('theme checks passed: 晨光默认、暖纸覆盖、图标重着色、失败回滚、固定圆角与全页接线');
+  console.log('theme checks passed: 暖纸默认、晨光显式可切、图标重着色、失败回滚、固定圆角与全页接线');
 }
 
 main().catch((error) => {

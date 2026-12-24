@@ -17,8 +17,13 @@
     </view>
 
     <view class="intro-card">
-      <text class="intro-title">关于 Jott</text>
+      <text class="intro-title">把担心忘记的小事，随手记下</text>
       <text class="intro-text" user-select="{{true}}">{{description}}</text>
+    </view>
+    <view class="privacy-link" bindtap="onOpenPrivacy" aria-role="link">
+      <jott-icon name="shield" size="34" color="primary" />
+      <text>隐私与数据说明</text>
+      <jott-icon name="chevron_right" size="28" color="muted" />
     </view>
   </view>
 </view>

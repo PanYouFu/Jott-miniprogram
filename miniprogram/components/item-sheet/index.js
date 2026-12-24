@@ -31,10 +31,9 @@ Component({
       const token=this._token;
       this.setData({loading:true,error:'',confirmingDelete:false,saving:false,conflictNotice:''});
       try {
-        const [item,catalog]=await Promise.all([
-          api.task('getItem',{taskId}),api.task('getScenes')
-        ]);
+        const item=await api.task('getItem',{taskId});
         if (token!==this._token || !this.properties.visible) return;
+        const scenes=Array.isArray(item.scenes) ? item.scenes : [];
         if (!item.task || item.task.status!=='pending') {
           throw Object.assign(new Error('这件事项已经完成或不存在'),{code:'NOT_FOUND'});
         }
@@ -43,13 +42,13 @@ Component({
           const draft=clone(preserve.draft);
           this.setData({loading:false,error:'',task:item.task,routine:item.routine || null,
             original,draft,dirty:Object.keys(draftApi.diff(original,draft)).length>0,
-            revision:item.revision,sceneList:catalog.scenes,sceneOptions:detailOptions(catalog.scenes),confirmingDelete:false,saving:false});
+            revision:item.revision,sceneList:scenes,sceneOptions:detailOptions(scenes),confirmingDelete:false,saving:false});
         } else {
           this._pending=null;
           this._pendingSignature='';
           this.setData({loading:false,error:'',task:item.task,routine:item.routine || null,
             original,draft:clone(original),dirty:false,revision:item.revision,
-            sceneList:catalog.scenes,sceneOptions:detailOptions(catalog.scenes),confirmingDelete:false,saving:false,savingText:'',conflictNotice:''});
+            sceneList:scenes,sceneOptions:detailOptions(scenes),confirmingDelete:false,saving:false,savingText:'',conflictNotice:''});
         }
       } catch (err) {
         if (token!==this._token || !this.properties.visible) return;

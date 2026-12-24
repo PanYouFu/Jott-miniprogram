@@ -6,12 +6,13 @@
     "pages/feedback/index",
     "pages/about/index",
     "pages/settings/index",
-    "pages/scene-manage/index"
+    "pages/scene-manage/index",
+    "pages/privacy/index"
   ],
   "window": {
-    "backgroundColor": "#faf9f7",
+    "backgroundColor": "#fff8f3",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#faf9f7",
+    "navigationBarBackgroundColor": "#fff8f3",
     "navigationBarTitleText": "Jott · 记一下",
     "navigationBarTextStyle": "black",
     "navigationStyle": "custom"

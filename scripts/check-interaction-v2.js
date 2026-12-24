@@ -503,6 +503,31 @@ ok('空数据保留授权并顺延，一次授权只发送一次', () => {
   assert.strictEqual(retryReserved.reserved, true);
   assert.strictEqual(retryReserved.last_error, null);
   assert.strictEqual(reviewSettings.getReviewState(retryReserved), 'reserved');
+  const unknown = dailyReview.markReviewUnknown({
+    settings: ready.settings, selection: ready.selection, now: TOMORROW_DUE
+  });
+  assert.strictEqual(unknown.settings.reserved, false);
+  assert.strictEqual(unknown.settings.delivery_unknown_at.toISOString(), TOMORROW_DUE.toISOString());
+  assert.strictEqual(reviewSettings.getReviewState(unknown.settings), 'unknown');
+  assert.strictEqual(unknown.log.status, 'unknown');
+  assert.throws(() => reviewSettings.reserveDailyReview({
+    uid: 'u1', settings: unknown.settings, now: TOMORROW_DUE
+  }), { code: 'REVIEW_UNKNOWN' });
+  assert.throws(() => reviewSettings.changeDailyReviewTime({
+    settings: unknown.settings, time: '21:00', now: TOMORROW_DUE
+  }), { code: 'REVIEW_UNKNOWN' });
+  assert.throws(() => reviewSettings.resolveReviewUnknown({
+    settings: unknown.settings, received: 'yes', now: TOMORROW_DUE
+  }), { code: 'INVALID_ARGUMENT' });
+  const confirmed = reviewSettings.resolveReviewUnknown({
+    settings: unknown.settings, received: true, now: new Date(TOMORROW_DUE.getTime() + 1000)
+  });
+  assert.strictEqual(reviewSettings.getReviewState(confirmed), 'sent');
+  assert.strictEqual(confirmed.last_sent_at.toISOString(), TOMORROW_DUE.toISOString());
+  const missed = reviewSettings.resolveReviewUnknown({
+    settings: unknown.settings, received: false, now: new Date(TOMORROW_DUE.getTime() + 1000)
+  });
+  assert.strictEqual(reviewSettings.getReviewState(missed), 'failed');
   assert.strictEqual(dailyReview.isDevSendAllowed('develop'), true);
   assert.strictEqual(dailyReview.isDevSendAllowed('release'), false);
 });

@@ -57,7 +57,7 @@
       <view wx:elif="{{phase==='confirm'}}" class="results">
         <view class="title">帮你理好了</view>
         <view class="head-row">
-          <view class="helper">轻点任意一条可改</view>
+          <view class="helper">{{unresolved?'保存结果待确认，重试前不改草稿':'轻点任意一条可改'}}</view>
           <button class="linkish" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}}{{showOriginal?' ⌃':' ⌄'}}</button>
         </view>
         <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
@@ -80,13 +80,13 @@
             <view wx:else class="edit-cue"><jott-icon name="edit" size="36" color="muted"/></view>
           </view>
         </view>
-        <button class="secondary add" bindtap="onAdd"><jott-icon name="add" size="30" color="secondary"/>补一条</button>
+        <button class="secondary add" disabled="{{unresolved}}" bindtap="onAdd"><jott-icon name="add" size="30" color="secondary"/>补一条</button>
         <view wx:if="{{error}}" class="error" data-id="{{editingId}}" catchtap="onSelect">{{error}}</view>
       </view>
     </scroll-view>
     <view wx:if="{{phase==='confirm' && !editingDraft}}" class="dock">
       <view wx:if="{{error && editingId}}" class="save-hint">{{error}}</view>
-      <button class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:'都记下'}}</button>
+      <button class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:(unresolved?'重试确认':'都记下')}}</button>
     </view>
     <view wx:if="{{phase==='confirm' && editingDraft}}" class="dock edit-dock">
       <button class="primary" disabled="{{saving}}" bindtap="finishEditing"><jott-icon name="check" size="40" color="on-action"/>保存修改</button>

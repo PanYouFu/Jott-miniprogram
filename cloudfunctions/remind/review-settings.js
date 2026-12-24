@@ -9,7 +9,8 @@ const REVIEW_STATES = Object.freeze({
   idle: 'idle',
   reserved: 'reserved',
   sent: 'sent',
-  failed: 'failed'
+  failed: 'failed',
+  unknown: 'unknown'
 });
 
 function isValidReviewTime(value) {
@@ -41,6 +42,7 @@ function defaultReviewSettings(uid) {
     next_at: null,
     last_sent_at: null,
     last_error: null,
+    delivery_unknown_at: null,
     updated_at: null
   };
 }
@@ -75,6 +77,7 @@ function normalizeReviewSettings(uid, raw) {
     next_at: reserved ? toDate(source.next_at) : null,
     last_sent_at: toDate(source.last_sent_at),
     last_error: lastError,
+    delivery_unknown_at: reserved ? null : toDate(source.delivery_unknown_at),
     updated_at: toDate(source.updated_at)
   };
 }
@@ -97,6 +100,12 @@ function reserveDailyReview(input) {
   const payload = input || {};
   const uid = payload.uid || (payload.settings && (payload.settings.uid || payload.settings._id));
   const current = normalizeReviewSettings(uid, payload.settings);
+  if (current.delivery_unknown_at) {
+    throw new DomainError(
+      ERROR_CODES.REVIEW_UNKNOWN,
+      '上次回看结果待确认，请先核实是否收到'
+    );
+  }
   if (current.reserved) {
     throw new DomainError(
       ERROR_CODES.ALREADY_RESERVED,
@@ -115,6 +124,7 @@ function reserveDailyReview(input) {
     reserved_at: now,
     next_at: nextReviewAt(time, now),
     last_error: null,
+    delivery_unknown_at: null,
     updated_at: now
   };
 }
@@ -125,6 +135,9 @@ function changeDailyReviewTime(input) {
   const uid = settings.uid || settings._id;
   const current = normalizeReviewSettings(uid, settings);
   if (current.sending_at) throw new DomainError(ERROR_CODES.IN_FLIGHT, '回看正在发送');
+  if (current.delivery_unknown_at) {
+    throw new DomainError(ERROR_CODES.REVIEW_UNKNOWN, '上次回看结果待确认，请先核实是否收到');
+  }
   const time = requireReviewTime(payload.time);
   const now = requireDate(payload.now || new Date(), 'now');
   return {
@@ -135,9 +148,39 @@ function changeDailyReviewTime(input) {
   };
 }
 
+function resolveReviewUnknown(input) {
+  const payload = input || {};
+  if (typeof payload.received !== 'boolean') {
+    throw new DomainError(ERROR_CODES.INVALID_ARGUMENT, 'received 必须是布尔值');
+  }
+  const settings = payload.settings || {};
+  const uid = settings.uid || settings._id;
+  const current = normalizeReviewSettings(uid, settings);
+  if (!current.delivery_unknown_at) {
+    throw new DomainError(ERROR_CODES.INVALID_STATE, '当前没有待核实的回看');
+  }
+  const now = requireDate(payload.now || new Date(), 'now');
+  if (payload.received === true) {
+    return {
+      ...current,
+      last_sent_at: current.delivery_unknown_at,
+      last_error: null,
+      delivery_unknown_at: null,
+      updated_at: now
+    };
+  }
+  return {
+    ...current,
+    last_error: { code: 'NOT_RECEIVED', message: '未收到上次回看', at: now },
+    delivery_unknown_at: null,
+    updated_at: now
+  };
+}
+
 function getReviewState(settings) {
   const source = settings || {};
   if (source.reserved === true) return REVIEW_STATES.reserved;
+  if (source.delivery_unknown_at) return REVIEW_STATES.unknown;
   if (source.last_error) return REVIEW_STATES.failed;
   if (source.last_sent_at) return REVIEW_STATES.sent;
   return REVIEW_STATES.idle;
@@ -153,5 +196,6 @@ module.exports = {
   nextReviewAt,
   reserveDailyReview,
   changeDailyReviewTime,
+  resolveReviewUnknown,
   getReviewState
 };

@@ -50,6 +50,7 @@ Component({
     retry() { return this.load(); },
     async onTimePicked(e) {
       const value = e.detail.value;
+      if (this.data.info && this.data.info.needsCheck) return;
       if (this.data.saving || value === this.data.time) return;
       const token = this._token;
       this.setData({saving:true, savingText:'正在调整时间…', error:''});
@@ -82,6 +83,24 @@ Component({
         }
       }
     },
+    async _resolveUnknown(received) {
+      if (this.data.saving || !this.data.info || !this.data.info.needsCheck) return;
+      const token = this._token;
+      const pending = this._client.resolveUnknown(received);
+      this.setData({saving:true, savingText:'正在确认…', error:''});
+      const result = await pending;
+      if (token !== this._token) return;
+      if (result.ok) {
+        this._apply(result.payload);
+        this.setData({saving:false, savingText:''});
+        this.triggerEvent('changed', {payload:result.payload});
+      } else {
+        this.setData({saving:false, savingText:'', error:result.error});
+        if (!result.retryable) this._refreshKeeping(result.error);
+      }
+    },
+    onResolveReceived() { return this._resolveUnknown(true); },
+    onResolveMissed() { return this._resolveUnknown(false); },
     close() {
       if (this.data.saving) return;
       this.triggerEvent('close');

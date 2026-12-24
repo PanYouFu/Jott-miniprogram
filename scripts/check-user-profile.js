@@ -583,7 +583,7 @@ async function testThemePreference() {
   assert.strictEqual(changed.success, true);
   assert.strictEqual(changed.user.theme, 'warm');
   assert.strictEqual(changed.user.profile_completed_at, null);
-  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+  assert.strictEqual(db.getDocument('users', UID).theme, undefined, '旧默认已按暖纸读取，同主题不补写');
 
   const calls = db.runTransactionCalls;
   const repeated = await updater.update(context(), { theme: 'warm' });
@@ -597,7 +597,7 @@ async function testThemePreference() {
     assert.strictEqual(invalid.code, 'THEME_INVALID');
     assert.strictEqual(invalid.retryable, false);
   }
-  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+  assert.strictEqual(db.getDocument('users', UID).theme, undefined);
 
   const combined = await updater.update(context(), {
     nickname: '晨光用户',
@@ -607,6 +607,7 @@ async function testThemePreference() {
   assert.strictEqual(combined.user.theme, 'morning');
   assert.strictEqual(combined.user.nickname, '晨光用户');
   assert.strictEqual(combined.user.profile_completed_at.toISOString(), FIXED_NOW.toISOString());
+  assert.strictEqual(db.getDocument('users', UID).theme_explicit, true);
 }
 
 async function testThemeRuntimeAndCrossDeviceRead() {
@@ -628,17 +629,20 @@ async function testThemeRuntimeAndCrossDeviceRead() {
   });
 
   const legacy = await makeAccount().main({ action: 'ensureUser' });
-  assert.strictEqual(legacy.user.theme, 'morning');
+  assert.strictEqual(legacy.user.theme, 'warm');
   assert.strictEqual('theme' in db.getDocument('users', UID), false, '读取旧用户不补写迁移');
-  assert.strictEqual(toPublicUser({ _id: UID, theme: 'unknown' }).theme, 'morning');
+  assert.strictEqual(toPublicUser({ _id: UID, theme: 'unknown' }).theme, 'warm');
+  assert.strictEqual(toPublicUser({ _id: UID, theme: 'morning' }).theme, 'warm', '旧默认晨光没有显式标记，按新默认读取');
+  assert.strictEqual(toPublicUser({ _id: UID, theme: 'morning', theme_explicit: true }).theme, 'morning');
 
-  const updated = await makeAccount().main({ action: 'updateProfile', theme: 'warm' });
+  const updated = await makeAccount().main({ action: 'updateProfile', theme: 'morning' });
   assert.strictEqual(updated.success, true);
-  assert.strictEqual(updated.user.theme, 'warm');
-  assert.strictEqual(db.getDocument('users', UID).theme, 'warm');
+  assert.strictEqual(updated.user.theme, 'morning');
+  assert.strictEqual(db.getDocument('users', UID).theme, 'morning');
+  assert.strictEqual(db.getDocument('users', UID).theme_explicit, true);
 
   const anotherDevice = await makeAccount().main({ action: 'ensureUser' });
-  assert.strictEqual(anotherDevice.user.theme, 'warm', '另一设备读取同一账号主题');
+  assert.strictEqual(anotherDevice.user.theme, 'morning', '用户主动选择的晨光可跨设备同步');
 }
 
 async function testClientServerRoundTrip() {
@@ -708,7 +712,7 @@ function testConfigNeedsNoOpenApiPermission() {
     fs.readFileSync(path.join(ROOT, 'cloudfunctions/userAccount/config.json'), 'utf8')
   );
   assert.deepStrictEqual(config.permissions.openapi, []);
-  assert.strictEqual(config.timeout, 8);
+  assert.strictEqual(config.timeout, 20, '账号级联注销需要足够执行时间');
 }
 
 async function main() {

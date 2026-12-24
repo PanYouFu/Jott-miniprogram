@@ -77,6 +77,10 @@ function txAuthError(code) {
   return error;
 }
 
+function effectiveUserTheme(user) {
+  return user && user.theme_explicit === true && user.theme === 'morning' ? 'morning' : 'warm';
+}
+
 function createProfileUpdater(options) {
   const config = options || {};
   const db = config.db;
@@ -151,11 +155,10 @@ function createProfileUpdater(options) {
     const avatarAlreadyStored = hasAvatar
       && (currentUser.avatar_cloud_path || null) === avatarFileId;
     const avatarChangeRequested = hasAvatar && !avatarAlreadyStored;
-    const themeChangeRequested = hasTheme
-      && (currentUser.theme === 'warm' ? 'warm' : 'morning') !== theme;
+    const themeChangeRequested = hasTheme && effectiveUserTheme(currentUser) !== theme;
 
     if (!nicknameChangeRequested && !hasAvatar && !themeChangeRequested) {
-      return { success: true, user: currentUser };
+      return { success: true, user: Object.assign({}, currentUser, { theme: effectiveUserTheme(currentUser) }) };
     }
 
     const writeTime = now();
@@ -175,15 +178,12 @@ function createProfileUpdater(options) {
           && normalizedNickname !== latest.nickname;
         const applyAvatar = avatarChangeRequested
           && (latest.avatar_cloud_path || null) !== avatarFileId;
-        const applyTheme = themeChangeRequested
-          && (latest.theme === 'warm' ? 'warm' : 'morning') !== theme;
+        const applyTheme = themeChangeRequested && effectiveUserTheme(latest) !== theme;
         const finalNickname = applyNickname ? normalizedNickname : latest.nickname;
         const finalAvatar = applyAvatar
           ? avatarFileId
           : (latest.avatar_cloud_path || null);
-        const finalTheme = applyTheme
-          ? theme
-          : (latest.theme === 'warm' ? 'warm' : 'morning');
+        const finalTheme = applyTheme ? theme : effectiveUserTheme(latest);
         const completed = latest.profile_completed_at
           || (needsProfileCompletion(finalNickname, finalAvatar) ? writeTime : null);
         const changes = {};
@@ -192,8 +192,9 @@ function createProfileUpdater(options) {
         if (finalAvatar !== (latest.avatar_cloud_path || null)) {
           changes.avatar_cloud_path = finalAvatar;
         }
-        if (finalTheme !== (latest.theme || 'morning')) {
+        if (applyTheme) {
           changes.theme = finalTheme;
+          changes.theme_explicit = true;
         }
         if ((completed || null) !== (latest.profile_completed_at || null)) {
           changes.profile_completed_at = completed;

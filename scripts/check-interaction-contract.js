@@ -64,5 +64,24 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   for (const e of [{action:'batchAdd'},{action:'getHistory',apiVersion:2},{action:'getScenes',uid:UID_A}]) {
     assert.equal((await call(e)).code,'INVALID_ARGUMENT');
   }
+  const statsFixture=setup();
+  const statsTask=statsFixture.task();
+  await ok(statsTask(statsFixture.request('commitReview',{source:'text',items:[
+    {...statsFixture.item,content:'手动记录'},
+    {...statsFixture.item,clientItemId:'b',content:'每天喝牛奶',routine:true}
+  ]})));
+  assert.equal((await ok(statsTask({action:'getProfileStats'}))).totalCount,2);
+  statsFixture.advance(24*60*60*1000);
+  await ok(statsTask({action:'getHomeView'}));
+  assert.equal(statsFixture.db.getCollection('tasks').length,3,'跨日仍会自动物化日常实例');
+  assert.equal((await ok(statsTask({action:'getProfileStats'}))).totalCount,2,'自动日常实例不计入用户记下数量');
+  const oldRoutine=statsFixture.db.getCollection('tasks').find(task=>task.created_by==='routine');
+  statsFixture.db.setDocument('routines','expired-inactive',{uid:UID_A,active:false,
+    updated_at:new Date('2026-10-01T00:00:00.000Z')});
+  statsFixture.advance(31*24*60*60*1000);
+  await ok(statsTask({action:'getHomeView'}));
+  assert.equal(statsFixture.db.getDocument('tasks',oldRoutine._id),null,'超过保留期的自动实例应回收');
+  assert.equal(statsFixture.db.getDocument('routines','expired-inactive'),null,'超过保留期的停用模板应回收');
+  assert.equal((await ok(statsTask({action:'getProfileStats'}))).totalCount,2,'回收不改变用户记下的数量');
   console.log('interaction-contract passed');
 })();

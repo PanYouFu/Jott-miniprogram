@@ -23,6 +23,10 @@
   <button wx:if="{{error}}" class="retry" bindtap="retry">暂时没能读取，点此重试</button>
   <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="viewport" scroll-top="{{scrollTop}}"
     bindscroll="onScroll" bindscrolltolower="loadMore" lower-threshold="110">
+    <view wx:if="{{gestureHint && items.length}}" class="gesture-hint">
+      <text>轻点看详情 · 向右滑完成</text>
+      <button bindtap="dismissGestureHint">知道了</button>
+    </view>
     <view wx:if="{{loading && !items.length}}" class="state">正在读取…</view>
     <view wx:elif="{{!items.length && !error}}" class="state">
       <block wx:if="{{empty}}"><view class="title">暂时没有要记的事</view>想起什么，回首页记一下。</block>
@@ -48,7 +52,7 @@
       <text class="digest-status">{{digestStatusText}}</text>
       <text wx:if="{{digestError}}" class="digest-error" aria-live="polite">{{digestError}}</text>
     </view>
-    <button class="digest-action" disabled="{{digestBusy || digestBooked}}" bindtap="onDigestReserve">
+    <button class="digest-action" disabled="{{digestBusy || digestBooked || digestNeedsCheck}}" bindtap="onDigestReserve">
       <jott-icon name="{{digestBooked?'check':'notifications_none'}}" size="32" color="primary"/>{{digestBusy?'正在预约…':digestActionLabel}}
     </button>
   </view>

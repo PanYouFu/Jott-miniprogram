@@ -384,7 +384,7 @@ async function testSettingsPageIntegration() {
               user: Object.assign({}, currentUser, {
                 nickname: data.nickname || currentUser.nickname,
                 avatarCloudPath: data.avatarFileId || currentUser.avatarCloudPath,
-                theme: data.theme || currentUser.theme || 'morning'
+                theme: data.theme || currentUser.theme || 'warm'
               })
             }
           };
@@ -479,11 +479,11 @@ async function testSettingsPageIntegration() {
   updateResponse = null;
   const switched = await page.onSwitchTheme();
   assert.strictEqual(switched.success, true);
-  assert.strictEqual(page.data.theme, 'warm');
-  assert.strictEqual(page.data.themeLabel, '暖纸');
+  assert.strictEqual(page.data.theme, 'morning');
+  assert.strictEqual(page.data.themeLabel, '晨光');
   assert.strictEqual(page.data.themeSaving, false);
-  assert.strictEqual(app.globalData.currentUser.theme, 'warm');
-  assert.strictEqual(toasts.at(-1), '已切换为暖纸');
+  assert.strictEqual(app.globalData.currentUser.theme, 'morning');
+  assert.strictEqual(toasts.at(-1), '已切换为晨光');
 
   updateResponse = {
     result: {
@@ -495,8 +495,8 @@ async function testSettingsPageIntegration() {
   };
   const failedSwitch = await page.onSwitchTheme();
   assert.strictEqual(failedSwitch.success, false);
-  assert.strictEqual(page.data.theme, 'warm');
-  assert.strictEqual(page.data.themeLabel, '暖纸');
+  assert.strictEqual(page.data.theme, 'morning');
+  assert.strictEqual(page.data.themeLabel, '晨光');
   assert.strictEqual(page.data.themeSaving, false);
   assert.strictEqual(toasts.at(-1), '切换失败，请重试');
 

@@ -313,6 +313,10 @@ Page({
     wx.navigateTo({ url: '/pages/feedback/index' });
   },
 
+  onOpenPrivacy() {
+    wx.navigateTo({ url: '/pages/privacy/index' });
+  },
+
   onOpenAbout() {
     wx.navigateTo({ url: '/pages/about/index' });
   },

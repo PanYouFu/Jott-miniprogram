@@ -2,5 +2,5 @@
   "permissions": {
     "openapi": []
   },
-  "timeout": 8
+  "timeout": 20
 }

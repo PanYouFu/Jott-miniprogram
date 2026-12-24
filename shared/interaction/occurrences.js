@@ -1,8 +1,12 @@
 'use strict';
 
 const { ERROR_CODES, DomainError } = require('./errors');
-const { requireDate, assertDateKey, utc8DateKey, utc8DayStart, utc8Clock } = require('./utc8');
+const { requireDate, assertDateKey, utc8DateKey, addUtc8Days, utc8DayStart, utc8Clock } = require('./utc8');
 const { checkSnapshot } = require('./task-guards');
+
+const ROUTINE_RETENTION_DAYS = 30;
+const PRUNE_BATCH_SIZE = 20;
+const prunedDates = new Map();
 
 function routineOccurrenceId(routineId, dateKey) {
   if (typeof routineId !== 'string' || !routineId) {
@@ -71,14 +75,71 @@ function materializeRoutineOccurrences(input) {
 }
 
 
-const { write, check } = require('./operations');
+const { key, read, head, put, write, check } = require('./operations');
+
+// 自动物化的旧日实例与停用模板保留 30 天供排障；回收在独立事务中限额执行，避免撑大业务提交。
+async function pruneRoutineData(options, uid, dateKey) {
+  const { db } = options;
+  const cutoffKey = addUtc8Days(dateKey, -ROUTINE_RETENTION_DAYS);
+  const cutoffAt = utc8DayStart(cutoffKey);
+  const [oldTasks, oldRoutines] = await Promise.all([
+    db.collection('tasks').where({uid,kind:'routine',created_by:'routine',
+      occurrence_date:db.command.lt(cutoffKey)}).orderBy('_id','asc').limit(PRUNE_BATCH_SIZE).get(),
+    db.collection('routines').where({uid,active:false,
+      updated_at:db.command.lt(cutoffAt)}).orderBy('_id','asc').limit(PRUNE_BATCH_SIZE).get()
+  ]);
+  if (!oldTasks.data.length && !oldRoutines.data.length) return {tasks:0,routines:0};
+  return db.runTransaction(async tx => {
+    const current = await head(tx,uid);
+    const deleted = {tasks:0,routines:0};
+    for (const candidate of oldTasks.data) {
+      const ref = tx.collection('tasks').doc(candidate._id);
+      const latest = await read(ref);
+      if (latest && latest.uid===uid && latest.kind==='routine' && latest.created_by==='routine'
+        && latest.occurrence_date && latest.occurrence_date<cutoffKey) {
+        await ref.remove();
+        deleted.tasks++;
+      }
+    }
+    for (const candidate of oldRoutines.data) {
+      const ref = tx.collection('routines').doc(candidate._id);
+      const latest = await read(ref);
+      if (latest && latest.uid===uid && latest.active===false && latest.updated_at
+        && new Date(latest.updated_at).getTime()<cutoffAt.getTime()) {
+        await ref.remove();
+        deleted.routines++;
+      }
+    }
+    if (deleted.tasks || deleted.routines) {
+      current.revision++;
+      await put(tx.collection('interaction_operations').doc(key('head',uid)),current);
+    }
+    return deleted;
+  });
+}
+
 async function ensureToday(options, uid) {
   const today = utc8DateKey(options.now());
-  return write(options,uid,null,[['routines',{active:true}],['tasks',{kind:'routine',occurrence_date:today}]],
-    (state, now) => {
-      check(today === utc8DateKey(now),'CONFLICT');
-      const {created,tasks} = materializeRoutineOccurrences({...state,dateKey:today,now});
-      return {changes:{tasks},skip:!created.length,data:{dateKey:today,created:created.map(t=>t._id)}};
-    });
+  const active = await options.db.collection('routines').where({uid,active:true}).limit(1).get();
+  const result = active.data.length
+    ? await write(options,uid,null,[['routines',{active:true}],['tasks',{kind:'routine',occurrence_date:today}]],
+      (state, now) => {
+        check(today === utc8DateKey(now),'CONFLICT');
+        const {created,tasks} = materializeRoutineOccurrences({...state,dateKey:today,now});
+        return {changes:{tasks},skip:!created.length,data:{dateKey:today,created:created.map(t=>t._id)}};
+      })
+    : {dateKey:today,created:[]};
+  if (prunedDates.get(uid)!==today) {
+    if (prunedDates.size>1000) prunedDates.clear();
+    prunedDates.set(uid,today);
+    try {
+      await pruneRoutineData(options,uid,today);
+    } catch (error) {
+      if (prunedDates.get(uid)===today) prunedDates.delete(uid);
+      try { options.logger.warn('[occurrences] routine prune failed'); } catch (logError) {}
+    }
+  }
+  return result;
 }
-module.exports = { routineOccurrenceId, plannedAtForDate, materializeRoutineOccurrences, ensureToday };
+module.exports = { ROUTINE_RETENTION_DAYS, routineOccurrenceId, plannedAtForDate,
+  materializeRoutineOccurrences, pruneRoutineData, ensureToday };

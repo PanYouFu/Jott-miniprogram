@@ -1,9 +1,10 @@
 'use strict';
 const {id,check,read,scan,write} = require('./vendor/interaction/operations');
 const {ensureToday} = require('./vendor/interaction/occurrences');
-const {prepareDailyReview,markReviewSent,markReviewFailed} = require('./daily-review');
+const {prepareDailyReview,markReviewSent,markReviewFailed,markReviewUnknown} = require('./daily-review');
 const {utc8DateKey} = require('./utc8');
 const DEFAULT_TEMPLATE_ID = 'LPRr2vYacRme6jsQCSItnSSX2D5plRX5zWygsmVNlO8';
+const UNKNOWN_RECOVERY_MS = 2 * 60 * 1000;
 function utc8(date) {
   return new Date(date.getTime() + 8 * 3600 * 1000);
 }
@@ -44,6 +45,34 @@ async function finish(options,uid,claim,errorCode) {
   });
 }
 
+async function finishUnknown(options,uid,claim) {
+  const {attemptId,reservationId,selection} = claim;
+  return write(options,uid,null,['daily_review_settings',['daily_review_logs',{_id:attemptId}]],(state,now)=>{
+    const settings = state.daily_review_settings[0];
+    const prior = state.daily_review_logs[0];
+    check(settings?.reserved && settings.attemptId===attemptId && settings.reservationId===reservationId
+      && prior?.status==='sending' && +settings.sending_at===selection.attempt,'CONFLICT');
+    const result = markReviewUnknown({settings,selection:{
+      ...selection,
+      totalCount:prior.task_count || selection.totalCount,
+      summary:prior.summary || selection.summary
+    },now});
+    const log = {...result.log,created_at:prior.created_at};
+    return {changes:{daily_review_settings:[result.settings],daily_review_logs:[log]},data:{log}};
+  });
+}
+
+async function recoverUnknown(options,uid,reservationId,cutoff) {
+  const settings = await read(options.db.collection('daily_review_settings').doc(uid));
+  check(settings?.uid===uid && settings.reserved === true && settings.reservationId===reservationId
+    && settings.attemptId && settings.sending_at && +new Date(settings.sending_at)<=+cutoff,'NOT_FOUND');
+  return finishUnknown(options,uid,{
+    attemptId:settings.attemptId,
+    reservationId,
+    selection:{uid,attempt:+new Date(settings.sending_at),totalCount:1,summary:''}
+  });
+}
+
 async function deliver(options,uid,event=null,expected=null) {
   const {db,cloud} = options;
   const touser = await recipient(db,uid,cloud.getWXContext().APPID);
@@ -68,7 +97,7 @@ async function deliver(options,uid,event=null,expected=null) {
         selection:{totalCount,summary,attempt,uid}}};
   });
   if (claim.action!=='send') return claim;
-  // 发送结果不明时保留 sending，不能由下一轮定时器重发。
+  // 发送结果不明时显式进入待核实状态，不自动重发；进程被硬杀时由定时器按租约回收。
   let code;
   try {
     const response = await cloud.openapi.subscribeMessage.send({
@@ -80,7 +109,7 @@ async function deliver(options,uid,event=null,expected=null) {
   } catch (err) {
     if (String(err?.errCode ?? err?.errcode)==='43101') code=43101;
   }
-  check(/^\d{1,8}$/.test(String(code)),'IN_FLIGHT');
+  if (!/^\d{1,8}$/.test(String(code))) return finishUnknown(options,uid,claim);
   return finish(options,uid,claim,Number(code));
 }
-module.exports = {deliver,finish};
+module.exports = {UNKNOWN_RECOVERY_MS,deliver,finish,finishUnknown,recoverUnknown};

@@ -37,14 +37,18 @@ function checkScreens() {
   Date.now=()=>f.now().getTime();
   let call=task();
   const storage = new Map();
-  const app={globalData:{currentUser:{uid:UID_A}}};
+  const app={globalData:{currentUser:null}};
+  let resolveUserReady;
+  app.userReady=new Promise(resolve=>{resolveUserReady=()=>{app.globalData.currentUser={uid:UID_A};resolve({success:true});};});
   global.getApp=()=>app;
   let def;
   let memoryDef;
   global.Page=p=>{def=p;};
   global.Component=value=>{memoryDef=value;};
+  const actions=[];
   const invoke=async ({name,data})=>{
     assert.equal(name,'taskCrud');
+    actions.push(data.action);
     return {result:await call({...data,platformTrace:'test',platformContext:{},userInfo:{openId:OPENID_B,appId:'wx-app'}})};
   };
   global.wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v),
@@ -58,6 +62,11 @@ function checkScreens() {
   try {
     await page.onShow();
     assert(page.data.empty && !page.data.showScenes);
+    assert.deepEqual(actions,['getHomeView'],'首页一次云函数读取同时返回视图和场景目录');
+    assert.equal(page._uid,'','账号预热未返回也不阻塞首页视图');
+    resolveUserReady();
+    await new Promise(done=>setImmediate(done));
+    assert.equal(page._uid,UID_A,'账号预热完成后补齐本页归属');
     const a=(await call(request('createScene',{name:'旅行'}))).data.scene._id;
     const b=(await call(request('createScene',{name:'工作'}))).data.scene._id;
     await page.refresh();
@@ -71,6 +80,7 @@ function checkScreens() {
     assert.deepEqual(page.data.sceneTabs.map(scene=>scene._id),[a]);
     assert.deepEqual(page.data.scenes.map(scene=>scene._id),[a,b]);
     assert.equal(page.data.items.length,5);
+    assert.equal(page.data.gestureHint,true,'首次出现事项时展示手势提示');
     const choose=id=>page.onTapScene({currentTarget:{dataset:{id}}});
     await choose(a);
     assert.equal(page.data.mode,'bubble');
@@ -87,6 +97,8 @@ function checkScreens() {
     assert.equal(voiceText,'明天带身份证');
     page.onDetail({detail:{taskId:page.data.items[0]._id}});
     assert(page.data.detailVisible && page.data.detailTaskId===page.data.items[0]._id);
+    assert.equal(page.data.gestureHint,false,'打开详情后不再重复提示');
+    assert.equal(storage.get('jott.gestureHint.v1'),true);
     page.onDetailClose();
     assert(!page.data.detailVisible);
     const completedId=page.data.items[0]._id;
@@ -180,10 +192,10 @@ function checkScreens() {
     const originalWarn=console.warn;
     console.warn=(...args)=>warnings.push(args);
     try {
-      wx.cloud.callFunction=async opts=>opts.data.action==='getScenes'
+      wx.cloud.callFunction=async opts=>opts.data.action==='getSceneView'
         ? {result:{success:false,code:'INVALID_ARGUMENT',error:'private'}} : invoke(opts);
       await page.refresh();
-      assert.deepEqual(warnings,[['[Jott] 首页读取失败','getScenes','INVALID_ARGUMENT']]);
+      assert.deepEqual(warnings,[['[Jott] 首页读取失败','getSceneView','INVALID_ARGUMENT']]);
       wx.cloud.callFunction=async()=>{throw Error('offline');};
       await page.refresh();
     } finally { console.warn=originalWarn; }

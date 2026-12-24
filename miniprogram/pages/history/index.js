@@ -39,11 +39,9 @@ Page({
       this.setData({loading:true,loadingMore:false,groups:[],empty:false,hasMore:false,loadError:false,loadMoreError:false});
     } else this.setData({loadingMore:true,loadMoreError:false});
     try {
-      if (!currentUid() && app.userReady) await app.userReady;
-      if (token!==this._requestToken) return;
-      const uid=this._uid=currentUid();
       const result=await api.task('getHistory',{skip:this._nextSkip,limit:30});
       if (token!==this._requestToken) return;
+      const uid=this._uid=currentUid();
       if (uid!==currentUid()) return this._loadPage(true);
       if (!reset && result.revision!==this._revision) return this._loadPage(true,false);
       if (!Array.isArray(result.records) || (result.hasMore && !(result.nextSkip>this._nextSkip))) {

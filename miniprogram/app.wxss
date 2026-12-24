@@ -48,8 +48,8 @@
 /* ========================================================================
    设计 Token（定义在 page 上，全局可用）
    ======================================================================== */
-/* 默认晨光；主题只覆盖颜色变量，圆角与几何尺寸不参与切换。 */
-page, .theme-morning {
+/* 默认暖纸；晨光仅覆盖颜色变量，圆角与几何尺寸不参与切换。 */
+.theme-morning {
   --color-bg: #faf9f7;
   --color-bg-rgb: 250, 249, 247;
   --color-surface: #f5f3f1;
@@ -94,7 +94,7 @@ page, .theme-morning {
   --color-scrim: rgba(var(--color-shadow-rgb), 0.35);
 }
 
-.theme-warm {
+page, .theme-warm {
   --color-bg: #fff8f3;
   --color-bg-rgb: 255, 248, 243;
   --color-surface: #fdf2e7;

@@ -55,6 +55,13 @@
       </view>
     </view>
     <view class="group">
+      <view class="row" bindtap="onOpenPrivacy" hover-class="row-pressed">
+        <view class="row-left">
+          <jott-icon name="shield" size="36" color="primary" />
+          <text class="row-label">隐私与数据说明</text>
+        </view>
+        <view class="row-right"><jott-icon name="chevron_right" size="28" color="muted" /></view>
+      </view>
       <view class="row" bindtap="onOpenFeedback" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="chat_bubble_outline" size="36" color="primary" />

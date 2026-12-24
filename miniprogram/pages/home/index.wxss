@@ -37,3 +37,7 @@ button { min-width:44px; min-height:44px; justify-content:center; color:var(--co
 .undo-text { flex:1; min-width:0; font-size:14px; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .undo-action { color:var(--color-undo-action); font-size:14px; font-weight:600; min-width:56px; min-height:44px; padding:0 8px; }
 .undo-action[disabled] { opacity:.5; }
+.gesture-hint { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px;
+  padding:0 6px 0 14px; min-height:40px; border-radius:12px; background:var(--color-surface-low);
+  color:var(--color-text-secondary); font-size:13px; }
+.gesture-hint button { min-height:40px; padding:0 8px; color:var(--color-primary); font-size:13px; font-weight:600; }

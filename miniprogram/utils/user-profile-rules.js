@@ -2,7 +2,7 @@
 
 const DEFAULT_NICKNAME = 'Jott 用户';
 const THEMES = Object.freeze(['morning', 'warm']);
-const DEFAULT_THEME = 'morning';
+const DEFAULT_THEME = 'warm';
 const MAX_NICKNAME_LENGTH = 20;
 const DISALLOWED_NICKNAME_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/u;
 

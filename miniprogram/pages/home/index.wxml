@@ -24,6 +24,10 @@
   <button wx:if="{{error}}" class="retry" bindtap="retry">{{error}}</button>
   <scroll-view class="viewport" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}"
     bindscrolltolower="loadMore" lower-threshold="100">
+    <view wx:if="{{gestureHint && items.length}}" class="gesture-hint">
+      <text>轻点看详情 · 向右滑完成</text>
+      <button bindtap="dismissGestureHint">知道了</button>
+    </view>
     <view wx:if="{{loading && !items.length}}" class="waiting">正在读取…</view>
     <view wx:elif="{{empty}}" class="intro">
       <view class="headline">今天还没有记下的事</view>

@@ -43,15 +43,16 @@ async function view({db,now},uid,e,dateKey) {
   const at = now();
   check(!dateKey || dateKey===utc8DateKey(at),'CONFLICT');
   const base = {revision,sceneRevision};
+  const sceneCatalog = () => scenes.slice().sort((a,b)=>a.order-b.order);
   switch(e.action) {
-    case 'getScenes': return {...base,scenes:scenes.sort((a,b)=>a.order-b.order)};
+    case 'getScenes': return {...base,scenes:sceneCatalog()};
     case 'getItem': {
       const task = tasks[0];
       check(task,'NOT_FOUND');
       return {...base,task:{...task,sceneLabel:resolveSceneLabel(task,scenes)},
-        routine:routines.find(r=>r._id===task.routine_id) || null};
+        routine:routines.find(r=>r._id===task.routine_id) || null,scenes:sceneCatalog()};
     }
-    case 'getHomeView': return {...base,...views.getHomeView(tasks,scenes,at,e.limit)};
+    case 'getHomeView': return {...base,...views.getHomeView(tasks,scenes,at,e.limit),scenes:sceneCatalog()};
   }
   const prefix = [revision,utc8DateKey(at),e.action,e.sceneId || ''].join(':')+':';
   if (e.cursor!=null) check(typeof e.cursor==='string' && e.cursor.startsWith(prefix),'CONFLICT');
@@ -62,7 +63,7 @@ async function view({db,now},uid,e,dateKey) {
   if (e.action==='getSceneView') {
     findSceneOrThrow(scenes,e.sceneId);
     const data = views.getSceneView(tasks,e.sceneId,scenes,at);
-    return {...base,...data,items:data.items.slice(start,end),nextCursor:next(data.total)};
+    return {...base,...data,items:data.items.slice(start,end),nextCursor:next(data.total),scenes:sceneCatalog()};
   }
   const {groups} = views.getAllView(tasks,at,scenes);
   let offset = 0;

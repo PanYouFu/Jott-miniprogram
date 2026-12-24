@@ -494,7 +494,13 @@ async function main() {
     const aboutJs = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/about/index.js'), 'utf8');
     const feedbackWxml = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/feedback/index.wxml'), 'utf8');
     const feedbackJs = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/feedback/index.js'), 'utf8');
-    assert.ok(aboutJs.includes('极简的 AI 场景清单助手'));
+    const privacyWxml = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/privacy/index.wxml'), 'utf8');
+    const privacyJs = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/privacy/index.js'), 'utf8');
+    const privacyCss = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/privacy/index.wxss'), 'utf8');
+    assert.ok(aboutJs.includes('担心忘记的小事') || aboutJs.includes('担心的不是事情本身'));
+    assert.ok(aboutJs.includes('很轻的随手记工具'));
+    assert.ok(aboutJs.includes('先记下，剩下的以后再说'));
+    assert.ok(aboutWxml.includes('把担心忘记的小事，随手记下'));
     assert.ok(aboutWxml.includes('versionLabel'));
     assert.ok(aboutWxml.includes('/images/jott_logo.png'));
     assert.ok(!aboutWxml.includes('envLabel'));
@@ -503,6 +509,22 @@ async function main() {
     assert.ok(feedbackWxml.includes('{{charCount}}/{{maxLength}}'));
     assert.ok(feedbackJs.includes('createFeedbackSender'));
     assert.ok(feedbackJs.includes('feedbackId'));
+    assert.ok(appJson.pages.includes('pages/privacy/index'));
+    assert.ok(settingsWxml.includes('onOpenPrivacy'));
+    assert.ok(settingsJs.includes('/pages/privacy/index'));
+    assert.ok(aboutWxml.includes('onOpenPrivacy'));
+    assert.ok(aboutJs.includes('/pages/privacy/index'));
+    assert.ok(privacyWxml.includes('隐私与数据说明'));
+    assert.ok(privacyWxml.includes('DeepSeek'));
+    assert.ok(privacyWxml.includes('申请注销账号并删除数据') === false);
+    assert.ok(privacyWxml.includes('注销账号并删除全部数据'));
+    assert.ok(privacyJs.includes("action: 'deleteAccount'"));
+    assert.ok(privacyJs.includes('无法恢复'));
+    assert.ok(privacyCss.includes('display:flex; align-items:center; justify-content:center'), '隐私页操作按钮文字必须水平垂直居中');
+    assert.equal(privacyWxml.includes('AI'), false, '用户可见说明避免 AI 字样');
+    const capture = fs.readFileSync(path.join(ROOT, 'miniprogram/components/capture-sheet/index.js'), 'utf8');
+    assert.ok(capture.includes('智能整理服务'));
+    assert.equal(capture.includes('AI 整理') || capture.includes('AI 理解'), false);
     const feedbackRow = settingsWxml.slice(
       settingsWxml.indexOf('<text class="row-label">反馈建议</text>') - 260,
       settingsWxml.indexOf('<text class="row-label">反馈建议</text>')

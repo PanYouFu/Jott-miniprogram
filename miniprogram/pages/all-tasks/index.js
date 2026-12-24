@@ -6,14 +6,16 @@ const {createView,decorate}=require('../../utils/all-tasks-view');
 const {bubbleLayout,displayMode,untilTomorrow}=require('../../utils/scene-layout');
 const {createDailyReviewClient,describeReview,digestBar}=require('../../utils/daily-review');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
+const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
 
 const currentUid=()=>app.globalData.currentUser?.uid || '';
 const preference=uid=>'jott.all.mode.'+uid;
 function initial() {
   return {theme:getTheme(),tabs:[],active:'',label:'',count:'',mode:'',items:[],slots:[],canvasHeight:0,
     loading:true,more:false,loadingMore:false,error:false,moreError:false,empty:false,
-    detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,
-    digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',...completionData()};
+    detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,digestNeedsCheck:false,
+    digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',
+    gestureHint:false,...completionData()};
 }
 Page({
   data:{navTop:44,fromDailyReview:false,...initial()},
@@ -44,9 +46,13 @@ Page({
     this._visible=true;
     this._schedule();
     if (this._fromDailyReview) this._loadDigest();
-    const rect=await this._measureViewport();
-    if (!this._visible) return;
-    if (rect) { this._width=rect.width; this._height=rect.height; }
+    // 视口测量与数据读取并行；测量只校准气泡坐标，不能阻塞首屏请求。
+    this._measureViewport().then(rect=>{
+      if (!this._visible || !rect) return;
+      this._width=rect.width;
+      this._height=rect.height;
+      if (this.data.mode==='bubble') this.measure();
+    });
     return this.refresh();
   },
   _measureViewport() {
@@ -88,6 +94,7 @@ Page({
   },
   _valid(view) {
     if (!this._visible || view!==this._view) return false;
+    if (!this._uid && currentUid()) this._uid=currentUid();
     if (this._uid!==currentUid()) { this.refresh(); return false; }
     return true;
   },
@@ -98,14 +105,6 @@ Page({
     this._inflight=null;
     this._depth=Math.max(1,this.data.items.length);
     this.setData({loading:true,error:false,moreError:false,loadingMore:false,more:false});
-    if (!this._uid && app.userReady) {
-      try { await app.userReady; } catch {
-        if (view===this._view) this.setData({loading:false,error:true});
-        return;
-      }
-      if (view!==this._view) return;
-      this._owner(currentUid());
-    }
     return this._load(view,retry);
   },
   _load(view,retry=true) {
@@ -123,6 +122,7 @@ Page({
         const fields={limit:30};
         if (view.cursor) fields.cursor=view.cursor;
         const page=await api.task('getAllView',fields);
+        if (!this._uid) this._uid=currentUid();
         if (!this._valid(view)) return;
         view.append(page);
         // 刷新已滚动的长列表时先补齐原有深度，避免中途缩短列表导致滚动位置丢失。
@@ -168,7 +168,8 @@ Page({
     this.setData({tabs:view.tabs,active:group.key,label:group.label,count:group.count,
       mode,items,empty:!view.total,loading:waiting&&!items.length,loadingMore:waiting&&!!items.length,
       more:items.length<group.pending,moreError:false,error:false,
-      slots:layout.slots,canvasHeight:layout.height},()=>this.measure());
+      slots:layout.slots,canvasHeight:layout.height,
+      gestureHint:items.length>0&&!hasSeenGestureHint()},()=>this.measure());
   },
   measure() {
     if (!this.createSelectorQuery || this.data.mode!=='bubble' || !this.data.items.length) return;
@@ -217,7 +218,14 @@ Page({
     return this._load(this._view);
   },
   retry() { return this.refresh(); },
-  onDetail(e) { this.setData({detailVisible:true,detailTaskId:e.detail.taskId}); },
+  onDetail(e) {
+    markGestureHintSeen();
+    this.setData({detailVisible:true,detailTaskId:e.detail.taskId,gestureHint:false});
+  },
+  dismissGestureHint() {
+    markGestureHintSeen();
+    this.setData({gestureHint:false});
+  },
   onDetailClose() { this.setData({detailVisible:false,detailTaskId:''}); },
   onChange() { this.onDetailClose(); return this.refresh(); },
   onDetailCompleted(e) {
@@ -247,7 +255,11 @@ Page({
       }
     }
   },
-  onComplete(e) { return this._completion.complete(e.detail.taskId); },
+  onComplete(e) {
+    markGestureHintSeen();
+    if (this.data.gestureHint) this.setData({gestureHint:false});
+    return this._completion.complete(e.detail.taskId);
+  },
   onUndo() { return this._completion.undo(); },
   async _loadDigest() {
     if (!this._fromDailyReview) return;
@@ -260,10 +272,11 @@ Page({
   },
   _applyDigest(info) {
     const bar=digestBar(info);
-    this.setData({digestBooked:bar.booked,digestStatusText:bar.statusText,digestActionLabel:bar.actionLabel});
+    this.setData({digestBooked:bar.booked,digestNeedsCheck:Boolean(bar.needsCheck),
+      digestStatusText:bar.statusText,digestActionLabel:bar.actionLabel});
   },
   async onDigestReserve() {
-    if (!this._fromDailyReview||this.data.digestBusy||this.data.digestBooked) return;
+    if (!this._fromDailyReview||this.data.digestBusy||this.data.digestBooked||this.data.digestNeedsCheck) return;
     const token=++this._digestToken;
     const pending=this._digestClient.reserve();
     this.setData({digestBusy:true,digestError:''});

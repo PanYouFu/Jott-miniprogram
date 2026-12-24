@@ -27,7 +27,14 @@ const {
   assert.equal(reserved.canEditTime, true);
   assert.equal(describeReview({settings:{time:'20:30'}, state:'sent'}, morning).summary, '已送达');
   assert.equal(describeReview({settings:{time:'20:30'}, state:'failed'}, morning).actionLabel, '重新预约');
+  const unknown = describeReview({settings:{time:'20:30'}, state:'unknown'}, morning);
+  assert.equal(unknown.summary, '送达待确认');
+  assert.equal(unknown.needsCheck, true);
+  assert.equal(unknown.canReserve, false);
+  assert.equal(unknown.canEditTime, false);
+  assert.equal(digestBar(unknown, morning).needsCheck, true);
   assert.equal(friendlyError({code:'ALREADY_RESERVED'}), '已经预约过了，请查看当前状态');
+  assert.equal(friendlyError({code:'REVIEW_UNKNOWN'}), '上次回看结果待确认，请先核实是否收到');
 
   const morningNext = new Date(nextReviewAt('08:30', morning)).toISOString();
   const morningBar = digestBar({booked:false,time:'08:30',nextAt:morningNext,lastSentAt:'2026-12-23T00:30:00.000Z'}, morning);
@@ -60,6 +67,9 @@ const {
       if (data.action === 'changeDailyReviewTime') {
         return {settings:{time:data.time, next_at:'2026-12-23T13:00:00.000Z'}, state:'reserved'};
       }
+      if (data.action === 'resolveDailyReviewUnknown') {
+        return {settings:{time:'20:30'}, state:data.received ? 'sent' : 'failed'};
+      }
       return {settings:{time:'20:30'}, state:'idle'};
     }
   });
@@ -91,6 +101,18 @@ const {
   assert.equal(calls.at(-1).action, 'changeDailyReviewTime');
   assert.equal(calls.at(-1).time, '21:00');
   assert.equal(subscriptions.length, 2, '改时间不申请订阅授权');
+
+  failNext = true;
+  const resolveFailed = await client.resolveUnknown(true);
+  assert.equal(resolveFailed.retryable, true);
+  const resolveRequestId = calls.at(-1).requestId;
+  const resolved = await client.resolveUnknown(true);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.info.state, 'sent');
+  assert.equal(calls.at(-1).action, 'resolveDailyReviewUnknown');
+  assert.equal(calls.at(-1).received, true);
+  assert.equal(calls.at(-1).requestId, resolveRequestId, '核实重试复用同一 requestId');
+  assert.equal(subscriptions.length, 2, '核实不重新申请订阅授权');
 
   const unsupported = createDailyReviewClient({subscribe: async () => ({status:'unsupported'}), invoke: async () => { throw Error('should not call'); }});
   assert.equal((await unsupported.reserve()).code, 'UNSUPPORTED');

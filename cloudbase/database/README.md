@@ -1,5 +1,7 @@
 # CloudBase 数据库声明
 
+> 2026-12-24 当前口径：上线配置、13 个活动集合与索引以 [`docs/phase1/04-上线与运维.md`](../../docs/phase1/04-上线与运维.md) 为准。下文保留各次切片的本地声明；其中旧提醒集合、旧索引和“默认规则即可”的表述已被 v2 取代。
+
 本目录记录用户与资料功能需要人工在 CloudBase 控制台配置的数据库事实。仓库目前没有自动部署数据库规则的流水线。
 
 ## 账号集合
@@ -79,6 +81,8 @@
 
 第 2 项客户端拒绝读写与第 3 项真实会话下的 `ensureUser` 幂等，仍需按上节在微信开发者工具中完成运行态验收。
 
-## Slice 02 本地声明（尚未配置云端）
+## 交互 v2 本地声明（2026-12-24）
 
-六个 rules 文件均禁止客户端读写。查询索引见 [07 章](../../docs/phase1/features/07-交互v2数据契约.md#32-查询与索引)。interaction_operations 主键隔离每位用户的 head 和 receipt，仅 receipt 顶层 expiresAt 适用 TTL，24 小时后逻辑拒绝重放。上线前核实 TTL、事务容量和账号清理时删除两类记录。幂等回执用普通 SHA-256 摘要判断请求内容是否一致，不再需要服务端密钥。
+`scenes`、`tasks`、`routines`、`daily_review_settings`、`daily_review_logs`、`interaction_operations` 的仓库规则均禁止客户端读写。2026-12-24 补齐 `behavior_logs.json` 后，13 个活动集合都有显式拒绝规则，并由 `scripts/check-database-rules.js` 检查；目标环境是否已应用仍须回读和实测。
+
+查询索引见 [07 章](../../docs/phase1/features/07-交互v2数据契约.md#32-查询与索引)，目标环境是否已配置需要控制台回读。`daily_review_settings(reserved, sending_at, next_at, _id)` 同时服务到期扫描与两分钟未完成发送的回收。interaction_operations 主键隔离每位用户的 head 和 receipt，仅 receipt 顶层 expiresAt 适用 TTL，24 小时后逻辑拒绝重放。上线前核实 TTL、事务容量和账号清理时删除两类记录。幂等回执用普通 SHA-256 摘要判断请求内容是否一致，不再需要服务端密钥。
