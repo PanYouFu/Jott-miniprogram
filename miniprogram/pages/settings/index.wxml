@@ -1,95 +1,60 @@
 <view class="page" style="padding-top: {{statusBarHeight}}px;">
-  <view
-    class="navbar"
-    style="height: {{navHeight}}px; padding-right: {{navRightInset}}px;"
-  >
-    <view class="nav-back" bindtap="onBack" hover-class="nav-pressed">
+  <view class="navbar" style="height: {{navHeight}}px; padding-right: {{navRightInset}}px;">
+    <view class="nav-back" bindtap="onBack" hover-class="nav-pressed" aria-label="返回">
       <jott-icon name="chevron-left" size="40" color="#504539" />
     </view>
     <text class="nav-title">我的</text>
-    <view class="nav-gear" bindtap="onGear" hover-class="nav-pressed">
-      <jott-icon name="settings" size="40" color="#504539" />
-    </view>
   </view>
-
-  <scroll-view
-    scroll-y
-    class="content"
-    style="height: calc(100vh - {{statusBarHeight + navHeight}}px);"
-  >
-    <view
-      class="profile-card"
-      bindtap="onTapProfile"
-      hover-class="profile-card-pressed"
-      aria-role="button"
-      aria-label="编辑个人资料"
-    >
-      <image
-        wx:if="{{profile.avatarCloudPath}}"
-        class="avatar avatar-image"
-        src="{{profile.avatarCloudPath}}"
-        mode="aspectFill"
-        binderror="onProfileAvatarError"
-      />
-      <view wx:else class="avatar">{{profile.initial}}</view>
+  <scroll-view scroll-y class="content" style="height: calc(100vh - {{statusBarHeight + navHeight}}px);">
+    <view class="profile-row" bindtap="onTapProfile" hover-class="row-pressed" aria-role="button" aria-label="编辑个人资料">
+      <image wx:if="{{profile.avatarCloudPath}}" class="avatar avatar-image" src="{{profile.avatarCloudPath}}" mode="aspectFill" binderror="onProfileAvatarError" />
+      <view wx:else class="avatar"><jott-icon name="person" size="44" color="#201B14" /></view>
       <view class="profile-copy">
         <text class="profile-name">{{profile.name}}</text>
         <text class="profile-stats">{{profile.line}}</text>
       </view>
-      <view class="profile-edit-cue">
-        <jott-icon name="pencil" size="30" color="#827568" />
-      </view>
+      <jott-icon name="pencil" size="30" color="#827568" />
     </view>
-
     <view class="group">
-      <view class="row" bindtap="onOpenReminder" hover-class="row-pressed">
+      <view class="row" bindtap="onOpenDailyReview" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="bell" size="36" color="#9B6E35" />
-          <text class="row-label">提醒设置</text>
+          <text class="row-label">每日回看</text>
         </view>
         <view class="row-right">
-          <text class="row-value">{{timesSummary}}</text>
+          <text class="row-value">{{reviewSummary}}</text>
           <jott-icon name="chevron-right" size="28" color="#827568" />
         </view>
       </view>
-
       <view class="row" bindtap="onOpenHistory" hover-class="row-pressed">
         <view class="row-left">
           <jott-icon name="clock" size="36" color="#9B6E35" />
-          <text class="row-label">历史记录</text>
+          <text class="row-label">历史</text>
         </view>
-        <view class="row-right">
-          <jott-icon name="chevron-right" size="28" color="#827568" />
-        </view>
+        <view class="row-right"><jott-icon name="chevron-right" size="28" color="#827568" /></view>
       </view>
-
       <view class="row" bindtap="onOpenScenes" hover-class="row-pressed">
         <view class="row-left">
-          <jott-icon name="package" size="36" color="#9B6E35" />
+          <jott-icon name="folder" size="36" color="#9B6E35" />
           <text class="row-label">场景管理</text>
         </view>
         <view class="row-right">
-          <text class="row-value">新建、合并与排序</text>
+          <text class="row-value">管理</text>
           <jott-icon name="chevron-right" size="28" color="#827568" />
         </view>
       </view>
-
     </view>
-
     <view class="group">
       <view class="row" bindtap="onOpenFeedback" hover-class="row-pressed">
         <view class="row-left">
-          <jott-icon name="list" size="36" color="#9B6E35" />
+          <jott-icon name="message-circle" size="36" color="#9B6E35" />
           <text class="row-label">反馈建议</text>
         </view>
-        <view class="row-right">
-          <jott-icon name="chevron-right" size="28" color="#827568" />
-        </view>
+        <view class="row-right"><jott-icon name="chevron-right" size="28" color="#827568" /></view>
       </view>
-
       <view class="row" bindtap="onOpenAbout" hover-class="row-pressed">
         <view class="row-left">
-          <jott-icon name="book-open" size="36" color="#9B6E35" />
+          <jott-icon name="info" size="36" color="#9B6E35" />
           <text class="row-label">关于 Jott</text>
         </view>
         <view class="row-right">
@@ -98,27 +63,7 @@
         </view>
       </view>
     </view>
-
   </scroll-view>
-
-  <reminder-sheet
-    visible="{{sheetVisible}}"
-    settings="{{settings}}"
-    saving="{{saving}}"
-    show-test="{{showTest}}"
-    bind:close="onSheetClose"
-    bind:save="onSheetSave"
-    bind:test="onSheetTest"
-  />
-
-  <profile-edit-sheet
-    visible="{{profileSheetVisible}}"
-    user="{{editingUser}}"
-    saving="{{profileSaving}}"
-    error-message="{{profileError}}"
-    avatar-reset-token="{{profileAvatarResetToken}}"
-    bind:close="onProfileSheetClose"
-    bind:save="onProfileSheetSave"
-    bind:clearerror="onProfileErrorClear"
-  />
+  <daily-review-sheet visible="{{reviewSheetVisible}}" bind:close="onReviewSheetClose" bind:changed="onReviewChanged" />
+  <profile-edit-sheet visible="{{profileSheetVisible}}" user="{{editingUser}}" saving="{{profileSaving}}" error-message="{{profileError}}" avatar-reset-token="{{profileAvatarResetToken}}" bind:close="onProfileSheetClose" bind:save="onProfileSheetSave" bind:clearerror="onProfileErrorClear" />
 </view>

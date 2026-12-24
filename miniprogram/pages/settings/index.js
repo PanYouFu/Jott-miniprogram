@@ -4,15 +4,8 @@
  * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置、历史记录、
  * 反馈建议和关于 Jott 已有真实逻辑，场景管理接入动态场景。
  */
-const {
-  TEMPLATE_ID,
-  defaultSettings,
-  normalizeSettings,
-  formatTimesSummary,
-  formatProfileDays,
-  cacheSettings,
-  readCachedSettings,
-} = require('../../utils/reminder');
+const { formatProfileDays } = require('../../utils/reminder');
+const { createDailyReviewClient, describeReview } = require('../../utils/daily-review');
 const { ensureUser } = require('../../utils/user-account');
 const {
   DISCARD_AVATAR_CODES,
@@ -30,8 +23,9 @@ Page({
     navHeight: 44,
     navRightInset: 0,
     loading: true,
-    settings: defaultSettings(),
-    timesSummary: '',
+    reviewSummary: '读取中…',
+    reviewState: '',
+    reviewSheetVisible: false,
     profile: {
       uid: '',
       avatarCloudPath: '',
@@ -40,9 +34,6 @@ Page({
       initial: 'J',
       status: 'active',
     },
-    sheetVisible: false,
-    saving: false,
-    showTest: true,
     profileSheetVisible: false,
     profileSaving: false,
     editingUser: null,
@@ -71,26 +62,19 @@ Page({
       appVersionLabel: getAppInfo().versionLabel,
     });
 
-    const cached = readCachedSettings();
-    if (cached) this._applySettings(cached, false);
-
-    try {
-      const account = wx.getAccountInfoSync();
-      const env = account && account.miniProgram && account.miniProgram.envVersion;
-      this.setData({ showTest: env !== 'release' });
-    } catch (err) {
-      this.setData({ showTest: true });
-    }
+    this._reviewClient = createDailyReviewClient();
+    this.setData({ loading: false });
   },
 
   onShow() {
-    this.loadSettings();
+    this.loadDailyReview();
     this.refreshCurrentUser();
     this.loadProfileStats();
   },
 
   onUnload() {
     this._unloaded = true;
+    this._reviewToken = (this._reviewToken || 0) + 1;
     this._userLoadToken = (this._userLoadToken || 0) + 1;
     this._profileStatsToken = (this._profileStatsToken || 0) + 1;
     const pending = this._pendingAvatarUpload;
@@ -98,40 +82,22 @@ Page({
     if (pending) profileEditor.discardPending(pending);
   },
 
-  _applySettings(settings, cache = true) {
-    const normalized = normalizeSettings(settings);
-    if (cache) cacheSettings(normalized);
-    this.setData({
-      settings: normalized,
-      timesSummary: formatTimesSummary(normalized.times),
-    });
+  _applyReview(payload) {
+    const info = describeReview(payload, Date.now());
+    if (!info) return;
+    this.setData({ reviewSummary: info.summary, reviewState: info.state });
   },
 
-  loadSettings() {
-    wx.cloud.callFunction({
-      name: 'remind',
-      data: { action: 'getSettings' },
-    }).then((res) => {
-      const result = res && res.result;
-      if (!result || !result.success) {
-        if (!this._settingsLoadWarned) {
-          this._settingsLoadWarned = true;
-          wx.showToast({
-            title: (result && result.error) || '设置加载失败',
-            icon: 'none',
-          });
-        }
-        return;
-      }
-      this._applySettings(result);
-    }).catch((err) => {
-      console.error('[settings] loadSettings 失败', err);
-      if (!this._settingsLoadWarned) {
-        this._settingsLoadWarned = true;
-        wx.showToast({ title: '设置加载失败', icon: 'none' });
-      }
-    }).then(() => {
-      this.setData({ loading: false });
+  loadDailyReview() {
+    if (!this._reviewClient) this._reviewClient = createDailyReviewClient();
+    const token = (this._reviewToken || 0) + 1;
+    this._reviewToken = token;
+    return this._reviewClient.getSettings().then((payload) => {
+      if (this._unloaded || token !== this._reviewToken) return;
+      this._applyReview(payload);
+    }).catch(() => {
+      if (this._unloaded || token !== this._reviewToken) return;
+      this.setData({ reviewSummary: '暂不可用', reviewState: '' });
     });
   },
 
@@ -304,19 +270,21 @@ Page({
     }
   },
 
-  onGear() {
-    wx.showToast({ title: '更多设置即将上线', icon: 'none' });
-  },
-
-  onComingSoon() {
-    wx.showToast({ title: '即将上线', icon: 'none' });
-  },
   onOpenScenes() {
     wx.navigateTo({ url: '/pages/scene-manage/index' });
   },
 
-  onOpenReminder() {
-    this.setData({ sheetVisible: true });
+  onOpenDailyReview() {
+    this.setData({ reviewSheetVisible: true });
+  },
+
+  onReviewSheetClose() {
+    this.setData({ reviewSheetVisible: false });
+  },
+
+  onReviewChanged(e) {
+    const payload = e && e.detail && e.detail.payload;
+    if (payload) this._applyReview(payload);
   },
 
   onOpenHistory() {
@@ -331,161 +299,4 @@ Page({
     wx.navigateTo({ url: '/pages/about/index' });
   },
 
-  onSheetClose() {
-    if (this.data.saving) return;
-    this.setData({ sheetVisible: false });
-  },
-
-  /**
-   * 弹窗保存。requestSubscribeMessage 必须在这个 tap 的同步链里先调，
-   * 不能先 await 云函数，否则会失去手势上下文。
-   */
-  onSheetSave(e) {
-    const detail = e.detail || {};
-    const wantEnabled = detail.enabled === true;
-    const times = detail.times || [];
-    const wasEnabled = this.data.settings.enabled === true;
-
-    if (wantEnabled) {
-      if (typeof wx.requestSubscribeMessage !== 'function') {
-        wx.showToast({ title: '当前微信版本不支持订阅消息', icon: 'none' });
-        return;
-      }
-
-      wx.requestSubscribeMessage({
-        tmplIds: [TEMPLATE_ID],
-        success: (res) => {
-          const accepted = !!(res && res[TEMPLATE_ID] === 'accept');
-          this._saveSettings({
-            enabled: accepted ? true : wasEnabled,
-            times,
-            accepted,
-            wasEnabled,
-            wantEnabled: true,
-          });
-        },
-        fail: (err) => {
-          // 技术失败不写 enabled / prompted，弹窗保持打开，让用户重试
-          console.error('[settings] requestSubscribeMessage 失败', err);
-          this.setData({ saving: false });
-          wx.showToast({ title: '订阅授权失败，请重试', icon: 'none' });
-        },
-      });
-      return;
-    }
-
-    this._saveSettings({
-      enabled: false,
-      times,
-      accepted: false,
-      wasEnabled,
-      wantEnabled: false,
-    });
-  },
-
-  _saveSettings({ enabled, times, accepted, wasEnabled, wantEnabled }) {
-    this.setData({ saving: true });
-
-    wx.cloud.callFunction({
-      name: 'remind',
-      data: {
-        action: 'saveSettings',
-        enabled,
-        times,
-        // 只有真正接受授权时才把首次引导标记为已提示；
-        // 关闭总开关/拒绝授权都不应该永久压掉首页卡片。
-        prompted: accepted === true,
-      },
-    }).then((res) => {
-      const result = res && res.result;
-      if (!result || !result.success) {
-        wx.showToast({
-          title: (result && result.error) || '保存失败，请重试',
-          icon: 'none',
-        });
-        return;
-      }
-
-      this._applySettings(result.settings || {
-        enabled,
-        times,
-        prompted_at: accepted === true ? new Date().toISOString() : null,
-      });
-      this.setData({ sheetVisible: false });
-
-      if (!wantEnabled) {
-        wx.showToast({
-          title: wasEnabled ? '提醒已关闭' : '设置已保存',
-          icon: 'none',
-        });
-      } else if (accepted) {
-        wx.showToast({ title: '已保存', icon: 'success' });
-      } else if (wasEnabled && enabled) {
-        wx.showToast({ title: '设置已保存，未补充提醒次数', icon: 'none' });
-      } else {
-        wx.showToast({ title: '未开启提醒，可稍后再试', icon: 'none' });
-      }
-    }).catch((err) => {
-      console.error('[settings] saveSettings 失败', err);
-      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
-    }).then(() => {
-      this.setData({ saving: false });
-    });
-  },
-
-  /**
-   * 发送测试提醒。
-   *
-   * 模板是一次性订阅：每次授权只换一条消息。定时提醒会持续消耗授权额度，
-   * 直接发送几乎必然 43101（user refuse）。因此点击后必须先重新要一次订阅授权，
-   * 授权成功本身就会补充一条发送资格，再调用云函数发送。
-   */
-  onSheetTest() {
-    if (typeof wx.requestSubscribeMessage !== 'function') {
-      wx.showToast({ title: '当前微信版本不支持订阅消息', icon: 'none' });
-      return;
-    }
-
-    wx.requestSubscribeMessage({
-      tmplIds: [TEMPLATE_ID],
-      success: (res) => {
-        const accepted = !!(res && res[TEMPLATE_ID] === 'accept');
-        if (!accepted) {
-          wx.showToast({ title: '需要授权订阅消息才能发送测试提醒', icon: 'none' });
-          return;
-        }
-        this._callSendTest();
-      },
-      fail: () => {
-        wx.showToast({ title: '订阅授权失败，请重试', icon: 'none' });
-      },
-    });
-  },
-
-  _testErrorMessage(result) {
-    if (!result) return '发送失败';
-    const code = result.error_code;
-    if (code === 43101) return '订阅次数已用完，请重新授权后再试';
-    if (code === 47003) return '提醒模板参数异常，请联系开发者';
-    return result.error || result.error_msg || '发送失败';
-  },
-
-  _callSendTest() {
-    wx.cloud.callFunction({
-      name: 'remind',
-      data: { action: 'sendTest' },
-    }).then((res) => {
-      const result = res && res.result;
-      if (result && result.success) {
-        wx.showToast({ title: '测试提醒已发送', icon: 'success' });
-      } else {
-        wx.showToast({
-          title: this._testErrorMessage(result),
-          icon: 'none',
-        });
-      }
-    }).catch(() => {
-      wx.showToast({ title: '发送失败', icon: 'none' });
-    });
-  },
 });

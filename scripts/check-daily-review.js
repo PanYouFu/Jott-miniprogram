@@ -10,7 +10,10 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const sends=[];
   const cloud = cloudFor(null,sends);
   const context = cloud.getWXContext();
-  cloud.getWXContext=()=>({...context,SOURCE:'timer'});
+  // 定时触发上下文不带 APPID，收件人仍需能从用户身份集合解析。
+  const {APPID:_appId,...timerBase}=context;
+  const timerContext=extra=>({...timerBase,...extra});
+  cloud.getWXContext=()=>timerContext({SOURCE:'not_scf'});
   const timer = createReminder({...options,cloud}).main;
   const event = {Type:'Timer',TriggerName:'remindTick'};
   const tick = ()=>timer(event);
@@ -18,6 +21,13 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const settings = async()=> (await client({action:'getDailyReviewSettings'})).data;
   assert.equal((await settings()).settings.time,'20:30');
   assert.equal((await client(event)).success,false);
+  cloud.getWXContext=()=>({...context,OPENID:OPENID_A,SOURCE:'wx_client'});
+  assert.equal((await tick()).code,'FORBIDDEN');
+  cloud.getWXContext=()=>timerContext({SOURCE:'wx_http'});
+  assert.equal((await tick()).code,'FORBIDDEN');
+  cloud.getWXContext=()=>timerContext({SOURCE:'wx_timer'});
+  assert.notEqual((await tick()).code,'FORBIDDEN');
+  cloud.getWXContext=()=>timerContext({SOURCE:'not_scf'});
   assert.equal((await client(request('sendDailyReviewNow'))).code,'DEV_ONLY');
   const save = row=>call(request('commitReview',{source:'text',items:[row]}));
   const [taskId] = (await save({...item,routine:true})).data.taskIds;
@@ -36,6 +46,7 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   await Promise.all([tick(),tick()]);
   assert.equal(sends.length,1);
   assert.equal(sends[0].touser,OPENID_A);
+  assert.equal(sends[0].page,'pages/all-tasks/index?from=dailyReview');
   assert.equal(sends[0].data.thing2.value,'明天 1 件');
   assert.equal((await settings()).state,'sent');
   await reserve('12:03');

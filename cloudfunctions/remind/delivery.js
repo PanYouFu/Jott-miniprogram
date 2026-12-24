@@ -20,10 +20,14 @@ function formatDate4(date) {
 
 async function recipient(db,uid,appId) {
   const user = await read(db.collection('users').doc(uid));
-  check(appId && ['active','pending_deletion'].includes(user?.status),'NOT_FOUND');
-  const identities = await scan(db,'user_identities',{uid,provider:'wechat_mp',status:'active',app_id:appId});
-  check(identities.length===1 && typeof identities[0].subject==='string' && identities[0].subject,'NOT_FOUND');
-  return identities[0].subject;
+  check(['active','pending_deletion'].includes(user?.status),'NOT_FOUND');
+  // 定时触发上下文不保证带 APPID，仍按用户身份集合解析唯一 active 微信身份。
+  const identities = (await scan(db,'user_identities',{uid,provider:'wechat_mp',status:'active'}))
+    .filter(identity => !appId || identity.app_id===appId);
+  const subjects = new Set(identities.map(identity => identity.subject)
+    .filter(subject => typeof subject==='string' && subject));
+  check(subjects.size===1,'NOT_FOUND');
+  return [...subjects][0];
 }
 
 async function finish(options,uid,claim,errorCode) {
@@ -68,7 +72,7 @@ async function deliver(options,uid,event=null,expected=null) {
   let code;
   try {
     const response = await cloud.openapi.subscribeMessage.send({
-      touser,templateId:options.templateId || DEFAULT_TEMPLATE_ID,page:'pages/all-tasks/index',
+      touser,templateId:options.templateId || DEFAULT_TEMPLATE_ID,page:'pages/all-tasks/index?from=dailyReview',
       miniprogramState:event ? 'developer' : options.miniprogramState || process.env.MINIPROGRAM_STATE || 'developer',lang:'zh_CN',
       data:{thing2:{value:claim.selection.summary.slice(0,20)},date4:{value:formatDate4(new Date(claim.selection.attempt))}}
     });

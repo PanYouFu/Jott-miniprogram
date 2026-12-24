@@ -43,7 +43,16 @@
       <view wx:if="{{undoVisible}}" style="height:72px"></view>
     </block>
   </scroll-view>
-  <view wx:if="{{undoVisible}}" class="undo" aria-live="polite">
+  <view wx:if="{{fromDailyReview}}" class="digest-bar">
+    <view class="digest-copy">
+      <text class="digest-status">{{digestStatusText}}</text>
+      <text wx:if="{{digestError}}" class="digest-error" aria-live="polite">{{digestError}}</text>
+    </view>
+    <button class="digest-action" disabled="{{digestBusy || digestBooked}}" bindtap="onDigestReserve">
+      <jott-icon name="{{digestBooked?'circle-check-big':'bell'}}" size="32" color="#9B6E35"/>{{digestBusy?'正在预约…':digestActionLabel}}
+    </button>
+  </view>
+  <view wx:if="{{undoVisible}}" class="undo {{fromDailyReview?'with-digest':''}}" aria-live="polite">
     <text class="undo-text">已完成「{{undoText}}」</text>
     <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
   </view>

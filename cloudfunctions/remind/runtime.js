@@ -44,7 +44,19 @@ function createReminder(config) {
     try {
       const context = cloud.getWXContext();
       if (e.Type==='Timer' || e.TriggerName) {
-        check(!context?.OPENID && context?.SOURCE==='timer' && e.Type==='Timer' && e.TriggerName==='remindTick','FORBIDDEN');
+        // 微信不同环境的定时来源值不统一（已知有 not_scf、wx_timer 等）。
+        // 小程序客户端调用一定带 OPENID 且来源为 wx_client，HTTP 调用为 wx_http。
+        const source=String(context?.SOURCE || '');
+        const blockedSource=['wx_client','wx_devtools','wx_http'].includes(source);
+        const isTimer=String(e.Type || '').toLowerCase()==='timer';
+        if (context?.OPENID || blockedSource || !isTimer) {
+          try {
+            logger.warn('[remind] timer trigger rejected '+JSON.stringify({
+              type:e.Type, trigger:e.TriggerName, hasOpenid:Boolean(context?.OPENID), source
+            }));
+          } catch {}
+          check(false,'FORBIDDEN');
+        }
         const due = await scan(db,'daily_review_settings',{reserved:true,next_at:db.command.lte(now()),sending_at:null});
         const counts = {sent:0,empty:0,failed:0};
         for (const row of due) {
@@ -53,7 +65,14 @@ function createReminder(config) {
             const result = await deliver(options,row.uid,null,row.reservationId);
             if (result.log) counts[result.log.status]++;
             else if (result.action==='empty') counts.empty++;
-          } catch { counts.failed++; }
+          } catch (err) {
+            counts.failed++;
+            try {
+              logger.warn('[remind] timer delivery failed '+JSON.stringify({
+                code:err?.code || 'UNKNOWN'
+              }));
+            } catch {}
+          }
         }
         return success(counts);
       }

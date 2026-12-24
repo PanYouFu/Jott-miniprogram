@@ -4,17 +4,25 @@ const api=require('../../utils/interaction-api');
 const {createCompletion,completionData}=require('../../utils/item-completion');
 const {createView,decorate}=require('../../utils/all-tasks-view');
 const {bubbleLayout,displayMode,untilTomorrow}=require('../../utils/scene-layout');
+const {createDailyReviewClient,describeReview,digestBar}=require('../../utils/daily-review');
 
 const currentUid=()=>app.globalData.currentUser?.uid || '';
 const preference=uid=>'jott.all.mode.'+uid;
 function initial() {
   return {tabs:[],active:'',label:'',count:'',mode:'',items:[],slots:[],canvasHeight:0,
     loading:true,more:false,loadingMore:false,error:false,moreError:false,empty:false,
-    detailVisible:false,detailTaskId:'',scrollTop:0,...completionData()};
+    detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,
+    digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',...completionData()};
 }
 Page({
-  data:{navTop:44,...initial()},
-  onLoad() {
+  data:{navTop:44,fromDailyReview:false,...initial()},
+  onLoad(options={}) {
+    let from='';
+    try { from=decodeURIComponent((options&&options.from)||''); } catch {}
+    this._fromDailyReview=from==='dailyReview';
+    this._digestClient=createDailyReviewClient();
+    this._digestToken=0;
+    this.setData({fromDailyReview:this._fromDailyReview});
     this._completion=createCompletion(this,currentUid);
     this._uid=currentUid();
     this._metrics();
@@ -31,6 +39,7 @@ Page({
   onShow() {
     this._visible=true;
     this._schedule();
+    if (this._fromDailyReview) this._loadDigest();
     return this.refresh();
   },
   _schedule() {
@@ -47,7 +56,7 @@ Page({
     this._view=null;
     this._completion.leave();
   },
-  onUnload() { this.onHide(); this._unloaded=true; },
+  onUnload() { this.onHide(); this._unloaded=true; this._digestToken=(this._digestToken||0)+1; },
   onBack() {
     if (getCurrentPages().length>1) wx.navigateBack();
     else wx.reLaunch({url:'/pages/home/index'});
@@ -57,6 +66,7 @@ Page({
     this._uid=uid;
     this._scroll=0;
     this._completion.reset();
+    if (this._digestClient) this._digestClient.reset();
     this.setData(initial());
   },
   _valid(view) {
@@ -197,5 +207,33 @@ Page({
     return this.onChange();
   },
   onComplete(e) { return this._completion.complete(e.detail.taskId); },
-  onUndo() { return this._completion.undo(); }
+  onUndo() { return this._completion.undo(); },
+  async _loadDigest() {
+    if (!this._fromDailyReview) return;
+    const token=++this._digestToken;
+    try {
+      const payload=await this._digestClient.getSettings();
+      if (token!==this._digestToken||this._unloaded) return;
+      this._applyDigest(describeReview(payload,Date.now()));
+    } catch {}
+  },
+  _applyDigest(info) {
+    const bar=digestBar(info);
+    this.setData({digestBooked:bar.booked,digestStatusText:bar.statusText,digestActionLabel:bar.actionLabel});
+  },
+  async onDigestReserve() {
+    if (!this._fromDailyReview||this.data.digestBusy||this.data.digestBooked) return;
+    const token=++this._digestToken;
+    const pending=this._digestClient.reserve();
+    this.setData({digestBusy:true,digestError:''});
+    const result=await pending;
+    if (token!==this._digestToken||this._unloaded) return;
+    if (result.ok) {
+      this._applyDigest(result.info);
+      this.setData({digestBusy:false});
+    } else {
+      this.setData({digestBusy:false,digestError:result.error});
+      if (['ALREADY_RESERVED','CONFLICT','IN_FLIGHT','REQUEST_EXPIRED'].includes(result.code)) this._loadDigest();
+    }
+  }
 });

@@ -1,0 +1,44 @@
+<view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
+  <view class="sheet" role="dialog" aria-label="每日回看">
+    <view class="head">
+      <view class="head-spacer"></view>
+      <view class="handle"></view>
+      <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="close"><jott-icon name="x" size="44" color="#504539"/></button>
+    </view>
+    <scroll-view scroll-y class="body">
+      <view class="title">每日回看</view>
+      <view class="subtitle">在每天固定时间，帮你看一眼今天和明天。</view>
+      <view wx:if="{{loading}}" class="loading">正在读取…</view>
+      <view wx:elif="{{error && !info}}" class="loading">
+        <view>{{error}}</view>
+        <button class="retry" bindtap="retry">重新读取</button>
+      </view>
+      <block wx:else>
+        <picker mode="time" value="{{time}}" disabled="{{saving}}" bindchange="onTimePicked">
+          <view class="time-card">
+            <jott-icon name="clock" size="40" color="#9B6E35"/>
+            <view class="time-copy">
+              <text class="time-label">回看时间</text>
+              <text class="time-value">{{time}}</text>
+            </view>
+            <view class="time-edit">
+              <jott-icon name="pencil" size="32" color="#827568"/>
+              <text>调整时间</text>
+            </view>
+          </view>
+        </picker>
+        <view class="state-row">
+          <jott-icon name="{{info.booked?'circle-check-big':'bell'}}" size="40" color="#504539"/>
+          <view class="state-copy">
+            <text class="state-text" aria-live="polite">{{info.statusText}}</text>
+            <text class="state-hint">{{info.hint}}</text>
+          </view>
+        </view>
+        <view wx:if="{{error}}" class="error" aria-live="polite">{{error}}</view>
+        <button class="primary" disabled="{{saving || loading || !info.canReserve}}" bindtap="onReserve">
+          <jott-icon name="circle-check-big" size="40" color="#060606"/>{{saving?savingText:info.actionLabel}}
+        </button>
+      </block>
+    </scroll-view>
+  </view>
+</view>
