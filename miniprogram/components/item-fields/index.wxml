@@ -17,15 +17,19 @@
       </block>
       <block wx:elif="{{hasDateOnly}}">
         <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">{{dateLabel}}</view></picker>
-        <button class="time-set" bindtap="onEnableExact">指定时刻</button>
+        <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
         <button class="time-clear" bindtap="onClearTime" aria-label="清除日期"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
       <block wx:elif="{{timeText}}">
         <text class="time-fuzzy">{{timeText}}</text>
-        <button class="time-set" bindtap="onEnableExact">指定时刻</button>
+        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
+        <picker wx:else mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
         <button class="time-clear" bindtap="onClearTime" aria-label="清除模糊时间"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
-      <button wx:else class="time-set" bindtap="onEnableExact">未设置<jott-icon name="chevron_right" size="36" color="muted"/></button>
+      <block wx:else>
+        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
+        <picker wx:else mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
+      </block>
     </view>
   </view>
 

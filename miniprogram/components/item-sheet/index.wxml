@@ -12,6 +12,7 @@
         <view wx:if="{{conflictNotice}}" class="notice">{{conflictNotice}}</view>
         <item-fields value="{{draft}}" bind:change="onChange"/>
         <view wx:if="{{calendar && calendarSupported && !dirty}}" class="calendar-box">
+          <view wx:if="{{savedNotice}}" class="calendar-saved" aria-live="polite">已保存</view>
           <button class="calendar-action" disabled="{{saving || calendarBusy}}" bindtap="onPhoneCalendar" aria-label="{{calendarLabel}}">
             <jott-icon name="event" size="36" color="primary"/><text>{{calendarBusy?'正在打开手机日历…':calendarLabel}}</text>
           </button>

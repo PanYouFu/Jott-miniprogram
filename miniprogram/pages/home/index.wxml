@@ -4,26 +4,33 @@
   bindtouchend="onVoiceTouchEnd" bindtouchcancel="onVoiceTouchCancel">
   <view class="topbar" style="padding-right:{{navRight}}px">
     <view class="topbar-left"><text class="greeting">{{greeting}}</text><button aria-label="我的" class="profile" bindtap="onTapSettings"><jott-icon name="person-outline" size="40" color="secondary"/></button></view>
-    <button class="history-link" bindtap="onTapHistory">历史记录</button>
+    <view class="topbar-right"><button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips"><jott-icon name="help" size="42" color="secondary"/></button><button class="history-link" bindtap="onTapHistory">历史记录</button></view>
   </view>
 
   <view class="seg" role="tablist" aria-label="一级空间切换">
-    <button class="seg-btn {{tab==='now'?'active':''}}" data-tab="now" bindtap="onTab" role="tab" aria-selected="{{tab==='now'}}"><jott-icon name="sun" size="36" color="{{tab==='now'?'primary':'secondary'}}"/><text>现在</text></button>
-    <button class="seg-btn {{tab==='checklists'?'active':''}}" data-tab="checklists" bindtap="onTab" role="tab" aria-selected="{{tab==='checklists'}}"><jott-icon name="format_list_bulleted" size="34" color="{{tab==='checklists'?'primary':'secondary'}}"/><text>清单</text><view wx:if="{{hasActiveChecklist}}" class="status-dot" aria-label="有进行中的核对"></view></button>
+    <button class="seg-btn {{tab==='now'?'active':''}}" data-tab="now" bindtap="onTab" role="tab" aria-selected="{{tab==='now'}}" aria-label="记一下，随手记下要办的事和每天做的事"><jott-icon name="sun" size="36" color="{{tab==='now'?'primary':'secondary'}}"/><text>记一下</text></button>
+    <button class="seg-btn {{tab==='checklists'?'active':''}}" data-tab="checklists" bindtap="onTab" role="tab" aria-selected="{{tab==='checklists'}}" aria-label="清单，存下常带的、常准备的，每次照着核对{{hasActiveChecklist?'，有进行中的核对':''}}"><jott-icon name="format_list_bulleted" size="34" color="{{tab==='checklists'?'primary':'secondary'}}"/><text>清单</text><view wx:if="{{hasActiveChecklist}}" class="status-dot" aria-label="有进行中的核对"></view></button>
+  </view>
+
+  <view wx:if="{{guideTipVisible}}" class="guide-strip" aria-live="polite">
+    <button class="guide-strip-main" bindtap="onNextGuideTip" aria-label="{{guideTip.title}}：{{guideTip.body}} 轻点看下一条">
+      <view class="guide-strip-icon"><jott-icon name="{{guideTip.icon}}" size="32" color="primary"/></view>
+      <view class="guide-strip-copy"><view class="guide-strip-text"><text class="guide-strip-title">{{guideTip.title}}</text><text>：{{guideTip.body}}</text></view><view class="guide-strip-progress" aria-hidden="true"><view wx:for="{{guideDots}}" wx:key="id" class="guide-dot {{item.active?'active':''}}"></view><text class="guide-next-hint">轻点看下一条</text></view></view>
+    </button>
+    <button class="guide-strip-close" bindtap="onCloseGuideTip" aria-label="关闭提示"><jott-icon name="close" size="32" color="muted"/></button>
   </view>
 
   <scroll-view wx:if="{{tab==='now'}}" scroll-y enhanced show-scrollbar="{{false}}" class="viewport">
     <view wx:if="{{nowLoading && !nowItems.length}}" class="waiting">正在读取…</view>
     <button wx:elif="{{nowError}}" class="retry" bindtap="refreshNow">{{nowError}}</button>
-    <view wx:elif="{{!nowItems.length}}" class="now-empty"><view class="headline">今天还没有记下的事</view><view>把容易忘的念头放下来，剩下的交给我。</view><view class="now-guide">点下方「记一下」写一句，或按住麦克风直接说。</view></view>
+    <view wx:elif="{{!nowItems.length}}" class="now-empty {{guideTipVisible?'with-guide':''}}"><view class="headline">今天还没有记下的事</view><view>把容易忘的念头放下来，剩下的交给我。</view><view class="now-guide">点下方「记一下」写一句，或按住麦克风直接说。</view></view>
     <block wx:else>
-      <view wx:if="{{gestureHint}}" class="gesture-hint" aria-live="polite"><text>{{gestureHintText}}</text><button bindtap="dismissGestureHint">知道了</button></view>
       <view wx:for="{{nowGroups}}" wx:key="key" class="now-section">
-        <view class="section-label {{item.key==='anytime'?'muted':''}}">{{item.label}}</view>
+        <view class="section-head"><view class="section-label {{item.key==='anytime'?'muted':''}}">{{item.label}}</view><view wx:if="{{gestureHint && gestureHintGroup===item.key}}" class="gesture-hint-inline" aria-live="polite"><text>{{gestureHintText}}</text><button class="gesture-hint-dismiss" bindtap="dismissGestureHint" aria-label="收起手势提示"><jott-icon name="close" size="24" color="muted"/></button></view></view>
         <view class="section-list">
           <view wx:for="{{item.items}}" wx:for-item="task" wx:key="_id" class="task-shell {{item.key==='anytime'?'soft':''}} {{swipeId===task._id&&swipeDragging?'dragging':''}} {{swipeId===task._id&&swipeLeaving?'leaving':''}}">
             <view class="task-behind" aria-hidden="true"><jott-icon name="check" size="36" color="ai"/><text>完成</text></view>
-            <button class="task-card {{item.key==='anytime'?'soft':''}} {{highlighted[task._id]?'fresh':''}} {{swipeId===task._id&&swipeDragging&&swipeOffset===0?'pressed':''}}" style="transform:translateX({{swipeId===task._id?swipeOffset:0}}px)" data-id="{{task._id}}" bindtap="onHomeTaskTap" bindtouchstart="onTaskTouchStart" bindtouchmove="onTaskTouchMove" bindtouchend="onTaskTouchEnd" bindtouchcancel="onTaskTouchCancel" aria-label="{{task.content}} {{task.timeText}} {{task.kind==='routine'?'每天':''}}，轻点看详情，右滑完成">
+            <button class="task-card {{item.key==='anytime'?'soft':''}} {{highlighted[task._id]?'fresh':''}} {{swipeId===task._id&&swipeDragging&&swipeOffset===0?'pressed':''}}" style="transform:translateX({{swipeId===task._id?swipeOffset:0}}px)" data-id="{{task._id}}" bindtap="onHomeTaskTap" bindtouchstart="onTaskTouchStart" bindtouchmove="onTaskTouchMove" bindtouchend="onTaskTouchEnd" bindtouchcancel="onTaskTouchCancel" aria-label="{{task.content}} {{task.timeText}} {{task.kind==='routine'?'每天':''}}，轻点查看，右滑完成">
               <jott-icon wx:if="{{task.icon_name}}" name="{{task.icon_name}}" size="38" color="primary"/>
               <text wx:elif="{{task.emoji}}" class="task-emoji">{{task.emoji}}</text>
               <text class="task-title">{{task.content}}</text>
@@ -39,7 +46,7 @@
   <scroll-view wx:else scroll-y enhanced show-scrollbar="{{false}}" class="viewport">
     <view wx:if="{{checkLoading && !checklists.length}}" class="waiting">正在读取…</view>
     <button wx:elif="{{checkError}}" class="retry" bindtap="refreshChecklists">{{checkError}}</button>
-    <view wx:elif="{{!checklists.length}}" class="list-empty">
+    <view wx:elif="{{!checklists.length}}" class="list-empty {{guideTipVisible?'with-guide':''}}">
       <view class="headline">把常用的准备留在这里</view>
       <view class="empty-copy">把出门要带、每次要准备的东西存下来，下次照着核对。</view>
       <view class="example">比如对下面说一句：“周末去露营，帮我列个要带帐篷、睡袋、防晒霜和手电的清单”</view>
@@ -65,4 +72,12 @@
   <item-sheet id="itemSheet" visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose" bind:saved="onDetailSaved" bind:deleted="onDetailDeleted" bind:completed="onDetailCompleted" bind:missing="onDetailMissing"/>
   <calendar-result-sheet visible="{{calendarResultVisible}}" candidates="{{calendarCandidates}}" uid="{{uid}}" bind:close="onCalendarResultClose"/>
   <checklist-manage-sheet visible="{{checklistManageVisible}}" checklist-id="{{manageChecklistId}}" bind:close="onManageClose" bind:changed="onManageChanged" bind:deleted="onManageDeleted"/>
+  <view wx:if="{{tipsSheetVisible}}" class="tips-mask" catchtouchmove="noop" bindtap="onCloseTips">
+    <view class="tips-sheet" role="dialog" aria-modal="true" aria-label="使用小贴士" catchtap="noop">
+      <view class="tips-handle"></view>
+      <view class="tips-head"><text class="tips-title">使用小贴士</text><button class="tips-close" bindtap="onCloseTips" aria-label="关闭使用小贴士"><jott-icon name="close" size="40" color="secondary"/></button></view>
+      <view class="tips-list"><view wx:for="{{tips}}" wx:key="id" class="tips-item"><view class="tips-item-icon"><jott-icon name="{{item.icon}}" size="40" color="primary"/></view><view class="tips-item-copy"><view class="tips-item-title">{{item.title}}</view><view class="tips-item-body">{{item.body}}</view></view></view></view>
+      <button class="tips-ok" bindtap="onCloseTips">知道了</button>
+    </view>
+  </view>
 </view>

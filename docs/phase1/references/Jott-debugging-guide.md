@@ -167,7 +167,7 @@ find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -prin
 
 - 首页初次进入：过去先等账号预热，再并行读视图与场景；现在业务视图与账号预热并行，且响应自带场景目录，业务云函数只调一次。
 - 全部与历史：首屏业务读取与账号预热并行，不再串行相加。
-- 2026-12-27 起场景接口退场：首页「现在」只调 `getHomeView`、「清单」调 `getChecklists`；详情只调 `getItem`（含日历能力）；清单页调 `getChecklistRun`。保存结果层日历经 `calendar-result-sheet` 调系统 API，不经云函数。以上为本地实现，云端部署后仍需按真实网络复测。
+- 2026-12-27 起场景接口退场：首页「记一下」只调 `getHomeView`、「清单」调 `getChecklists`；详情只调 `getItem`（含日历能力）；清单页调 `getChecklistRun`。保存结果层日历经 `calendar-result-sheet` 调系统 API，不经云函数。以上为本地实现，云端部署后仍需按真实网络复测。
 - 无启用日常的账号：当天物化跳过事务；自动数据回收按云函数实例、用户、日期节流，避免每次打开都扫两遍清理集合。
 - 全部页视口测量与数据请求并行，测量只校准气泡坐标，不再挡住网络请求。
 - 已有微信身份的业务调用改为直接只读 identity/user，只有首次建号才进入并发事务；此前每次调用都开事务，是剩余等待的重要来源。

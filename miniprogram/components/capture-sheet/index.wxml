@@ -87,7 +87,7 @@
       <view wx:elif="{{phase==='confirm'}}" class="results checklist-results">
         <view class="title">{{confirmKind==='supplement'?'要补充这几项吗？':'帮你理好了'}}</view>
         <view class="helper">{{confirmKind==='supplement'?'已从你刚说的话里理出新条目，可取消不需要的':(convertedFromNow?'清单只保留条目文字，不设置时间 · 轻点可改':'将存为可反复核对的清单 · 轻点可改')}}</view>
-        <view wx:if="{{convertedFromNow}}" class="convert-back" bindtap="onBackToItems"><jott-icon name="arrow_back_ios_new" size="26" color="secondary"/><text>返回「现在」的事项草稿</text></view>
+        <view wx:if="{{convertedFromNow}}" class="convert-back" bindtap="onBackToItems"><jott-icon name="arrow_back_ios_new" size="26" color="secondary"/><text>返回「记一下」的事项草稿</text></view>
         <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
         <view wx:if="{{notice}}" class="notice">{{notice}}</view>
         <view wx:for="{{warnings}}" wx:key="*this" class="notice">{{item}}</view>

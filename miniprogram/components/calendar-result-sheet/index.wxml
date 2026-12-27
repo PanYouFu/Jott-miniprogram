@@ -6,7 +6,7 @@
       <view class="helper">这些事项有明确时间，需要放进手机日历吗？</view>
       <view wx:for="{{rows}}" wx:key="taskId" class="row">
         <view class="row-top"><view class="row-copy"><view class="row-title">{{item.title}}</view><view class="row-time">{{item.timeText}}</view></view>
-          <button wx:if="{{supported}}" class="calendar-btn" disabled="{{item.busy}}" data-id="{{item.taskId}}" bindtap="onAdd"><jott-icon name="event" size="32" color="primary"/><text>{{item.busy?'正在打开…':item.label}}</text></button>
+          <button wx:if="{{supported}}" class="calendar-btn" disabled="{{item.busy || inFlight}}" data-id="{{item.taskId}}" bindtap="onAdd"><jott-icon name="event" size="32" color="primary"/><text>{{item.busy?'正在打开…':item.label}}</text></button>
         </view>
         <view wx:if="{{item.status}}" class="success" aria-live="polite">{{item.status}}</view>
         <view wx:if="{{item.error}}" class="error" aria-live="polite">{{item.error}}</view>

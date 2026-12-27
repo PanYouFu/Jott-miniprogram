@@ -26,9 +26,6 @@ Component({
   methods: {
     change(patch) { this.triggerEvent('change',patch); },
     onContent(e) { this.change({content:e.detail.value}); },
-    onEnableExact() {
-      this.change({planned_at:combine(this.data.dateValue,this.data.timeValue||'09:00'),planned_date:null,time_text:null});
-    },
     onDate(e) { this.change({planned_at:combine(e.detail.value,this.data.timeValue||'09:00'),planned_date:null,time_text:null}); },
     onDateOnly(e) { this.change({planned_at:null,planned_date:e.detail.value,time_text:null}); },
     onTime(e) { this.change({planned_at:combine(this.data.dateValue,e.detail.value),planned_date:null,time_text:null}); },

@@ -18,18 +18,50 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
   function makePage(){const p={...homeDef,data:structuredClone(homeDef.data),setData(patch,cb){Object.assign(this.data,patch);if(cb)cb();}};p._initVoice=()=>{};return p;}
   const page=makePage();page.onLoad();
   try{
-    await ok('空账号也固定显示现在/清单双入口；无场景字段且分别读取两域',async()=>{
+    await ok('空账号固定显示记一下/清单双入口与稿子同款提示条；无事项不出现手势提示',async()=>{
       await page.onShow();assert.equal(page.data.tab,'now');assert.equal(page.data.nowLoaded,true);assert.equal(page.data.checkLoaded,true);assert.equal(page.data.nowItems.length,0);assert.equal(page.data.checklists.length,0);assert.equal(page.data.hasActiveChecklist,false);
-      assert.equal(page.data.gestureHint,false,'空账号不显示没有指向对象的右滑提示');
+      assert.equal(page.data.gestureHint,false,'空账号不显示没有指向对象的右滑提示');assert.equal(storage.get('jott.homeGestureHint.v1'),undefined,'没有事项时不消耗手势提示展示次数');
       assert.equal(Object.hasOwn(page.data,'sceneId'),false);assert.equal(Object.hasOwn(page.data,'showScenes'),false);
-      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');assert.ok(wxml.includes('现在')&&wxml.includes('清单')&&wxml.includes('说一句，生成清单')&&wxml.includes('记一下日常'));assert.equal(wxml.includes('场景'),false);assert.equal(wxml.includes('getSceneView'),false);
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const homeCss=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
+      assert.ok(wxml.includes('<text>记一下</text>')&&wxml.includes('清单')&&wxml.includes('说一句，生成清单')&&wxml.includes('记一下日常'));assert.equal(wxml.includes('现在'),false,'一级入口统一叫「记一下」，不再出现「现在」');assert.equal(wxml.includes('场景'),false);assert.equal(wxml.includes('getSceneView'),false);
       assert.ok(wxml.includes('class="now-guide"')&&wxml.includes('点下方「记一下」写一句，或按住麦克风直接说。'),'空账号给出明确的新手操作指引');
+      assert.ok(wxml.includes('<button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips">')&&wxml.includes('<jott-icon name="help" size="42" color="secondary"/>'),'顶部问号入口打开使用小贴士');
+      assert.ok(require('../miniprogram/components/jott-icon/icons-data').TEMPLATES.help,'提供独立的问号帮助图标');
+      assert.ok(wxml.includes('wx:if="{{guideTipVisible}}" class="guide-strip"')&&wxml.includes('bindtap="onNextGuideTip"'),'单行提示条按稿子可轻点切下一条');
+      assert.ok(wxml.includes('wx:for="{{guideDots}}" wx:key="id" class="guide-dot {{item.active?\'active\':\'\'}}"')&&wxml.includes('<text class="guide-next-hint">轻点看下一条</text>')&&wxml.includes('bindtap="onCloseGuideTip" aria-label="关闭提示"'),'四点进度、轻点看下一条与关闭按钮齐备');
+      assert.ok(homeCss.includes('.guide-strip {')&&homeCss.includes('.guide-dot.active { width:12px; background:var(--color-primary); }')&&homeCss.includes('.guide-strip-close {')&&homeCss.includes('.help-link {'));
+      assert.equal(page.data.guideTipVisible,true,'第1次打开首页展示日历技巧');assert.equal(page.data.guideTip.title,'日历');assert.equal(page.data.guideTip.icon,'event');assert.equal(page.data.guideTip.body,'说清日期和几点，自动识别，保存后可加进手机日历。');
+      assert.deepEqual(page.data.guideDots.map(dot=>dot.active),[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:0,list:0,daily:0},current:'calendar'});
+      assert.equal(page.data.tips.length,4);assert.deepEqual(page.data.tips.map(tip=>tip.title),['日历','语音','清单','日常']);
+      page.onOpenTips();assert.equal(page.data.tipsSheetVisible,true);page.onCloseTips();assert.equal(page.data.tipsSheetVisible,false);assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:1,voice:0,list:0,daily:0},'查看小贴士不消耗引导次数');
+      assert.ok(wxml.includes('wx:if="{{tipsSheetVisible}}" class="tips-mask"')&&wxml.includes('class="tips-sheet" role="dialog" aria-modal="true" aria-label="使用小贴士"')&&wxml.includes('<text class="tips-title">使用小贴士</text>')&&wxml.includes('bindtap="onCloseTips">知道了</button>'),'使用小贴士底部浮层含返回/知道了按钮');
+      assert.ok(homeCss.includes('.tips-mask {')&&homeCss.includes('.tips-sheet {')&&homeCss.includes('.tips-item {')&&homeCss.includes('.tips-ok {'));
     });
 
-    await ok('顶部问候语后是线框“我的”，右侧历史记录文字按钮直达历史页',async()=>{
+    await ok('提示条轻点切下一条并累计每条3次；点关闭只隐藏当次，全部用完后再打开不展示',async()=>{
+      await page.refreshNow();assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:1,voice:0,list:0,daily:0},'同一次打开内刷新不重复计数');
+      const expectTip=(title,icon,active)=>{assert.equal(page.data.guideTipVisible,true);assert.equal(page.data.guideTip.title,title);assert.equal(page.data.guideTip.icon,icon);assert.deepEqual(page.data.guideDots.map(dot=>dot.active),active);};
+      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:0,daily:0},current:'voice'});
+      page.onNextGuideTip();expectTip('清单','format_list_bulleted',[false,false,true,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:1,daily:0},current:'list'});
+      page.onNextGuideTip();expectTip('日常','autorenew',[false,false,false,true]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:1,daily:1},current:'daily'});
+      page.onNextGuideTip();expectTip('日历','event',[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:2,voice:1,list:1,daily:1},'切回日历计第2次');
+      page.onCloseGuideTip();assert.equal(page.data.guideTipVisible,false,'点关闭只隐藏当次');assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:2,voice:1,list:1,daily:1});
+      await page.onShow();expectTip('日历','event',[true,false,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.calendar,3,'再次打开仍展示未用完的当前技巧并累计第3次');
+      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.voice,2);
+      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'清单');assert.equal(storage.get('jott.homeTips.v1').views.list,2);
+      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'日常');assert.equal(storage.get('jott.homeTips.v1').views.daily,2);
+      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.voice,3,'日历已满3次后自动跳过，语音达到第3次');
+      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'清单');assert.equal(storage.get('jott.homeTips.v1').views.list,3);
+      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'日常');assert.equal(storage.get('jott.homeTips.v1').views.daily,3);
+      assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:3,voice:3,list:3,daily:3},'四条技巧各自累计展示3次');
+      page.onNextGuideTip();assert.equal(page.data.guideTipVisible,false,'全部技巧展示满3次后提示条收起');
+      await page.onShow();assert.equal(page.data.guideTipVisible,false,'全部用完后，再打开首页不再展示提示条');assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:3,voice:3,list:3,daily:3},'计数封顶且不再增加');
+    });
+
+    await ok('顶部问候语后是线框“我的”，右侧帮助与历史记录入口可用',async()=>{
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');
       assert.ok(wxml.includes('<view class="topbar-left"><text class="greeting">{{greeting}}</text><button aria-label="我的" class="profile" bindtap="onTapSettings"><jott-icon name="person-outline"'));
-      assert.ok(wxml.includes('<button class="history-link" bindtap="onTapHistory">历史记录</button>'));
+      assert.ok(wxml.includes('<view class="topbar-right"><button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips">')&&wxml.includes('<button class="history-link" bindtap="onTapHistory">历史记录</button>'));
       assert.ok(wxml.indexOf('{{greeting}}')<wxml.indexOf('aria-label="我的"'));
       const icons=require('../miniprogram/components/jott-icon/icons-data').TEMPLATES;
       assert.ok(icons['person-outline']&&icons['person-outline'].includes('fill="none"')&&icons['person-outline'].includes('stroke="{color}"'));
@@ -37,7 +69,7 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       assert.deepEqual(nav.map(o=>o.url),['/pages/settings/index','/pages/history/index']);
     });
 
-    await ok('现在按今天/接下来/还没定时间分组；明确时刻、仅日期、模糊时间保留不同标签',async()=>{
+    await ok('记一下按今天/接下来/还没定时间分组；明确时刻、仅日期、模糊时间保留不同标签',async()=>{
       const base=Date.parse('2026-12-22T04:00:00Z');
       await task()(request('commitReview',{source:'text',items:[
         {clientItemId:'a',content:'交电费',planned_at:new Date(base+3600000).toISOString(),planned_date:null,time_text:null,routine:false},
@@ -47,7 +79,7 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       assert.deepEqual(page.data.nowGroups.map(g=>g.label),['今天','接下来','还没定时间']);
       assert.equal(page.data.nowGroups[0].items[0].timeText,'13:00');assert.equal(page.data.nowGroups[1].items[0].timeText,'明天');assert.equal(page.data.nowGroups[2].items[0].timeText,'周末');
       assert.equal(JSON.stringify(page.data.nowItems).includes('sceneLabel'),false);assert.equal(page.data.nowTotal,3);
-      assert.equal(page.data.gestureHint,true,'首次出现事项时显示操作提示');assert.equal(page.data.gestureHintText,'轻点看详情 · 向右滑完成');
+      assert.equal(page.data.gestureHint,true,'首次出现事项时显示操作提示');assert.equal(page.data.gestureHintText,'轻点查看，右滑完成');assert.equal(page.data.gestureHintGroup,'today','有今天分组时手势提示挂在今天标题右侧，不单独占行');assert.equal(storage.get('jott.homeGestureHint.v1'),1,'出现事项后展示手势提示计1次');
       const first=page.data.nowItems[0]._id;const snap=page._removeForCompletion(first);assert.equal(page.data.nowItems.length,2);page._restoreCompletedItem(snap);assert.equal(page.data.nowItems.length,3);
     });
 
@@ -65,15 +97,28 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       assert.deepEqual(upcoming.items.map(row=>row._id),allUpcoming,'首页接下来与全部对应组拼接后的计划时间顺序一致');
     });
 
-    await ok('首次操作提示可关闭且只记一次；轻点事项打开详情并收起提示',async()=>{
+    await ok('手势提示只在有事项时出现并累计展示3次；收起、点开详情只影响当次',async()=>{
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
-      assert.ok(wxml.includes('wx:if="{{gestureHint}}" class="gesture-hint"')&&wxml.includes('{{gestureHintText}}')&&wxml.includes('bindtap="dismissGestureHint">知道了</button>'));
-      assert.ok(css.includes('.gesture-hint')&&css.includes('.gesture-hint button'));
-      page.dismissGestureHint();assert.equal(page.data.gestureHint,false);assert.equal(storage.get('jott.gestureHint.v1'),true);
-      storage.delete('jott.gestureHint.v1');await page.refreshNow();assert.equal(page.data.gestureHint,true);
+      assert.ok(wxml.includes('<view class="section-head"><view class="section-label {{item.key===\'anytime\'?\'muted\':\'\'}}">{{item.label}}</view><view wx:if="{{gestureHint && gestureHintGroup===item.key}}" class="gesture-hint-inline"')&&wxml.includes('{{gestureHintText}}')&&wxml.includes('bindtap="dismissGestureHint" aria-label="收起手势提示"'));
+      assert.equal(wxml.includes('class="gesture-hint"')||wxml.includes('dismissGestureHint">知道了'),false,'手势提示不再作为独立一行渲染');
+      assert.ok(css.includes('.section-head {')&&css.includes('.gesture-hint-inline {')&&css.includes('.gesture-hint-dismiss {'));
+      assert.equal(page.data.gestureHint,true);assert.equal(page.data.gestureHintGroup,'today');assert.equal(page.data.gestureHintText,'轻点查看，右滑完成');assert.equal(storage.get('jott.homeGestureHint.v1'),1);
+      page.dismissGestureHint();assert.equal(page.data.gestureHint,false);assert.equal(storage.get('jott.homeGestureHint.v1'),1,'收起当次不增加次数，也不取消后续两次');
+      await page.refreshNow();assert.equal(page.data.gestureHint,false,'同一次打开内刷新不重复弹出');assert.equal(storage.get('jott.homeGestureHint.v1'),1);
+      await page.onShow();assert.equal(page.data.gestureHint,true,'第2次打开且有事项继续展示');assert.equal(storage.get('jott.homeGestureHint.v1'),2);
       const target=page.data.nowItems[0];page.onHomeTaskTap({currentTarget:{dataset:{id:target._id}}});
-      assert.equal(page.data.detailVisible,true);assert.equal(page.data.detailTaskId,target._id);assert.equal(page.data.gestureHint,false);assert.equal(storage.get('jott.gestureHint.v1'),true);
-      page.onDetailClose();storage.delete('jott.gestureHint.v1');await page.refreshNow();assert.equal(page.data.gestureHint,true);
+      assert.equal(page.data.detailVisible,true);assert.equal(page.data.detailTaskId,target._id);assert.equal(page.data.gestureHint,false);assert.equal(page.data.gestureHintGroup,'');assert.equal(storage.get('jott.homeGestureHint.v1'),2);
+      page.onDetailClose();await page.refreshNow();assert.equal(page.data.gestureHint,false,'同一次打开点开详情后不重新弹出');
+      await page.onShow();assert.equal(page.data.gestureHint,true,'第3次打开且有事项仍展示');assert.equal(page.data.gestureHintGroup,'today');assert.equal(storage.get('jott.homeGestureHint.v1'),3);
+      page.dismissGestureHint();assert.equal(page.data.gestureHint,false);
+      await page.onShow();assert.equal(page.data.gestureHint,false,'3次展示完成后，再打开不再出现');assert.equal(storage.get('jott.homeGestureHint.v1'),3,'展示次数封顶为3');
+      await page.refreshNow();assert.equal(page.data.gestureHint,false);
+    });
+
+    await ok('详情保存回传 keepOpen 控制是否关闭：时间改动激活日历保持打开，普通保存仍关闭',async()=>{
+      const target=page.data.nowItems[0];page.onHomeTaskTap({currentTarget:{dataset:{id:target._id}}});assert.equal(page.data.detailVisible,true);
+      await page.onDetailSaved({detail:{taskId:target._id,keepOpen:true,calendar:{mode:'once',title:target.content,startAt:new Date(Date.now()+3600000).toISOString(),clock:null}}});assert.equal(page.data.detailVisible,true,'可加日历的时间改动后详情保持打开');assert.equal(page.data.detailTaskId,target._id);
+      await page.onDetailSaved({detail:{taskId:target._id,keepOpen:false}});assert.equal(page.data.detailVisible,false,'普通保存仍关闭详情');assert.equal(page.data.detailTaskId,'');
     });
 
     await ok('首页日常事项保留时间并显示 autorenew 循环图标和每天',async()=>{
@@ -141,7 +186,7 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       page._voiceSession=null; // 后续不再触发语音
     });
 
-    await ok('首页现在卡片跟手右滑完成、3秒可撤销；纵滑/左滑/未过阈值不误完成',async()=>{
+    await ok('首页记一下卡片跟手右滑完成、3秒可撤销；纵滑/左滑/未过阈值不误完成',async()=>{
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
       assert.ok(wxml.includes('class="task-shell ')&&wxml.includes('class="task-behind"')&&wxml.includes('name="check"')&&wxml.includes('<text>完成</text>'));
       assert.ok(wxml.includes('bindtouchstart="onTaskTouchStart"')&&wxml.includes('bindtouchmove="onTaskTouchMove"')&&wxml.includes('bindtouchend="onTaskTouchEnd"')&&wxml.includes('bindtouchcancel="onTaskTouchCancel"'));
@@ -161,7 +206,7 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       page.onTaskTouchStart(touch(100,100));page.onTaskTouchMove({touches:[{clientX:160,clientY:102}]});assert.equal(page.data.swipeOffset,60);page.onTaskTouchCancel();
       assert.equal(page.data.swipeOffset,0);assert.equal(page.data.swipeDragging,false);assert.ok(page.data.nowItems.some(row=>row._id===id));
       page.onTaskTouchStart(touch(100,100));page.onTaskTouchMove({touches:[{clientX:225,clientY:104}]});assert.equal(page._taskGesture.axis,'x');assert.equal(page.data.swipeOffset,125);
-      const pending=page.onTaskTouchEnd();assert.equal(page.data.swipeLeaving,true);assert.equal(page.data.swipeOffset,124);assert.equal(storage.get('jott.gestureHint.v1'),true);assert.equal(page.data.gestureHint,false);
+      const pending=page.onTaskTouchEnd();assert.equal(page.data.swipeLeaving,true);assert.equal(page.data.swipeOffset,124);assert.equal(storage.get('jott.homeGestureHint.v1'),3);assert.equal(storage.get('jott.gestureHint.v1'),undefined);assert.equal(page.data.gestureHint,false);
       await pending;assert.equal(page.data.nowItems.some(row=>row._id===id),false);assert.equal(page.data.nowTotal,before-1);assert.equal(page.data.undoVisible,true);assert.equal(page.data.undoTaskId,id);assert.ok(page.data.undoText.includes('右滑测试'));
       page._resetTaskSwipe();await page.onUndo();assert.equal(page.data.undoVisible,false);assert.ok(page.data.nowItems.some(row=>row._id===id),'撤销恢复原事项');
     });

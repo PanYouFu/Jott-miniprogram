@@ -5,11 +5,12 @@ const {plannedLabel} = require('../../utils/scene-layout');
 Component({
   options:{styleIsolation:'apply-shared'},
   properties:{visible:Boolean,candidates:{type:Array,value:[]},uid:{type:String,value:''}},
-  data:{rows:[],supported:true},
+  data:{rows:[],supported:true,inFlight:false},
   lifetimes:{attached(){this._calendar=createPhoneCalendar();},detached(){this._clearAutoClose();}},
   observers:{'visible, candidates'(visible,candidates){
     this._clearAutoClose();
-    if(!visible) return;
+    this._inFlight=false;
+    if(!visible){ this.setData({inFlight:false}); return; }
     const supported=this._calendar.isSupported();
     const rows=(Array.isArray(candidates)?candidates:[]).map(row=>({
       ...row,timeText:row.mode==='daily'?'每天 '+(row.clock||''):plannedLabel(row.startAt,Date.now()),
@@ -17,7 +18,7 @@ Component({
       label:this._calendar.buttonLabel(supported&&this._calendar.isAdded(this.properties.uid,row)),
       busy:false,status:'',error:''
     }));
-    this.setData({rows,supported});
+    this.setData({rows,supported,inFlight:false});
   }},
   methods:{
     noop(){},
@@ -33,13 +34,14 @@ Component({
     },
     onClose(){ this._clearAutoClose(); if(this.data.rows.some(row=>row.busy)) return; this.triggerEvent('close'); },
     async onAdd(e){
-      if(this._busy) return;
+      if(this._inFlight||this.data.inFlight) return;
       const id=e.currentTarget.dataset.id;
       const index=this.data.rows.findIndex(row=>row.taskId===id);
       if(index<0||this.data.rows[index].busy) return;
       this._clearAutoClose();
+      this._inFlight=true;
       const rows=this.data.rows.map((row,i)=>i===index?{...row,busy:true,status:'',error:''}:row);
-      this.setData({rows});
+      this.setData({rows,inFlight:true});
       const result=await this._calendar.invoke(rows[index],this.properties.uid);
       const nextRows=this.data.rows.map((row,i)=>{
         if(i!==index) return row;
@@ -47,7 +49,8 @@ Component({
         if(result.status==='denied'||result.status==='failed'||result.status==='expired') return {...row,busy:false,error:result.message||'没有添加到手机日历，请重试'};
         return {...row,busy:false};
       });
-      this.setData({rows:nextRows});
+      this._inFlight=false;
+      this.setData({rows:nextRows,inFlight:false});
       if(result.status==='success' && allRowsAdded(nextRows)) this._scheduleAutoClose();
     }
   }

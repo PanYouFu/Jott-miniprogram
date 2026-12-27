@@ -63,5 +63,5 @@
     <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
   </view>
   <item-sheet visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose"
-    bind:saved="onChange" bind:deleted="onChange" bind:completed="onDetailCompleted" bind:missing="onChange"/>
+    bind:saved="onDetailSaved" bind:deleted="onChange" bind:completed="onDetailCompleted" bind:missing="onChange"/>
 </view>

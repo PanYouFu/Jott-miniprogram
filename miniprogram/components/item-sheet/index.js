@@ -11,7 +11,7 @@ Component({
   data: {
     loading:false,error:'',task:null,routine:null,original:null,draft:null,dirty:false,revision:0,
     confirmingDelete:false,saving:false,savingText:'',conflictNotice:'',
-    calendar:null,calendarSupported:false,calendarMarked:false,calendarLabel:'添加到手机日历',calendarBusy:false,calendarStatus:'',calendarError:''
+    calendar:null,calendarSupported:false,calendarMarked:false,calendarLabel:'添加到手机日历',calendarBusy:false,calendarStatus:'',calendarError:'',savedNotice:false
   },
   lifetimes: { attached() { this._phoneCalendar=createPhoneCalendar(); }, detached() { this._unloaded=true; } },
   observers: {
@@ -30,7 +30,7 @@ Component({
     },
     async _load(taskId, preserve) {
       this._token=(this._token||0)+1; const token=this._token;
-      this.setData({loading:true,error:'',confirmingDelete:false,saving:false,conflictNotice:'',calendarStatus:'',calendarError:''});
+      this.setData({loading:true,error:'',confirmingDelete:false,saving:false,conflictNotice:'',calendarStatus:'',calendarError:'',savedNotice:false});
       try {
         const item=await api.task('getItem',{taskId});
         if(token!==this._token || !this.properties.visible) return;
@@ -63,7 +63,7 @@ Component({
       if(patch.planned_at && !('planned_date' in patch)) { draft.planned_date=null; draft.time_text=null; }
       if(patch.planned_date) { draft.planned_at=null; draft.time_text=null; }
       if(patch.time_text) { draft.planned_at=null; draft.planned_date=null; }
-      this.setData({draft,dirty:Object.keys(draftApi.diff(this.data.original,draft)).length>0,error:'',calendarStatus:'',calendarError:''});
+      this.setData({draft,dirty:Object.keys(draftApi.diff(this.data.original,draft)).length>0,error:'',calendarStatus:'',calendarError:'',savedNotice:false});
     },
     async onSave() {
       if(!this.data.original || this.data.saving) return;
@@ -74,10 +74,18 @@ Component({
       if(!this._pending || this._pendingSignature!==signature) { this._pending={signature,requestId:fields.requestId,fields}; this._pendingSignature=signature; }
       this.setData({saving:true,savingText:'正在保存…',error:'',conflictNotice:''});
       try {
-        const result=await api.task('updateItem',this._pending.fields);
+        const savedFields=this._pending.fields;
+        const result=await api.task('updateItem',savedFields);
         this._pending=null; this._pendingSignature='';
-        this.setData({saving:false,savingText:''});
-        this.triggerEvent('saved',{taskId:this.data.task._id,revision:result.revision,task:result.task,routine:result.routine,calendar:result.calendar||null});
+        const updatedTask=result.task||this.data.task;
+        const updatedRoutine=Object.prototype.hasOwnProperty.call(result,'routine')?result.routine:this.data.routine;
+        const original=draftApi.editable(updatedTask);
+        const nextCalendar=this._syncCalendar(result.calendar||null,updatedTask._id);
+        const patch=(savedFields&&savedFields.patch)||{};
+        const scheduleChanged=['planned_at','planned_date','time_text','routine'].some(key=>Object.prototype.hasOwnProperty.call(patch,key));
+        const keepOpen=Boolean(scheduleChanged&&nextCalendar.calendar&&nextCalendar.calendarSupported);
+        this.setData({saving:false,savingText:'',task:updatedTask,routine:updatedRoutine||null,original,draft:clone(original),dirty:false,revision:result.revision,conflictNotice:'',calendarBusy:false,calendarStatus:'',calendarError:'',...nextCalendar,savedNotice:keepOpen});
+        this.triggerEvent('saved',{taskId:updatedTask._id,revision:result.revision,task:updatedTask,routine:updatedRoutine||null,calendar:result.calendar||null,keepOpen});
       } catch(err) {
         if(err.code==='CONFLICT') {
           await this._load(this.data.task._id,{draft:clone(this.data.draft)});
@@ -119,7 +127,7 @@ Component({
     },
     async onPhoneCalendar() {
       if(this.data.calendarBusy || this.data.dirty || !this.data.calendar) return;
-      this.setData({calendarBusy:true,calendarStatus:'',calendarError:''});
+      this.setData({calendarBusy:true,calendarStatus:'',calendarError:'',savedNotice:false});
       const result=await this._phoneCalendar.invoke({...this.data.calendar,taskId:this.data.task._id},this._uid());
       if(this._unloaded) return;
       if(result.status==='success') {

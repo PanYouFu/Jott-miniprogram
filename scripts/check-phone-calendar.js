@@ -122,6 +122,23 @@ const past=new Date(NOW.getTime()-3600000).toISOString();
     }finally{global.setTimeout=originalSetTimeout;global.clearTimeout=originalClearTimeout;global.wx=previousWx;}
   });
 
+  await ok('结果层多条互斥：一条系统日历在途时 inFlight 为真，其他行按钮禁用且再次点击无效，返回后恢复',async()=>{
+    const previousWx=global.wx;let releaseFirst=null;const calls=[];
+    global.wx={canIUse:()=>true,getStorageSync:()=>({}),setStorageSync:()=>{},addPhoneCalendar:o=>{calls.push(o);if(calls.length===1)releaseFirst=()=>o.success({});else o.success({});},addPhoneRepeatCalendar:o=>{calls.push(o);o.success({});}};
+    try{
+      const candidates=[{taskId:'a',mode:'once',title:'交电费',startAt:new Date(Date.now()+3600000).toISOString(),clock:null},{taskId:'b',mode:'once',title:'开会',startAt:new Date(Date.now()+7200000).toISOString(),clock:null}];
+      const events=[];const sheet={data:JSON.parse(JSON.stringify(resultDef.data)),properties:{visible:true,candidates,uid:UID_A},events,setData(p){Object.assign(this.data,p);},triggerEvent(n,d){this.events.push({name:n,detail:d});}};Object.assign(sheet,resultDef.methods);resultDef.lifetimes.attached.call(sheet);resultDef.observers['visible, candidates'].call(sheet,true,candidates);
+      assert.equal(sheet.data.inFlight,false);
+      const first=sheet.onAdd({currentTarget:{dataset:{id:'a'}}});assert.equal(calls.length,1);assert.equal(sheet.data.inFlight,true);assert.equal(sheet.data.rows[0].busy,true);assert.equal(sheet.data.rows[1].busy,false);
+      const second=sheet.onAdd({currentTarget:{dataset:{id:'b'}}});assert.equal(calls.length,1,'第一条在途时第二条点击直接被拦截，不发起第二个系统日历');await second;
+      assert.equal(sheet.data.inFlight,true);assert.equal(sheet.data.rows[1].busy,false);
+      const wxml=fs.readFileSync(path.join(ROOT,'miniprogram/components/calendar-result-sheet/index.wxml'),'utf8');assert.ok(wxml.includes('disabled="{{item.busy || inFlight}}"'),'在途期间其他行按钮使用全局 inFlight 禁用');
+      releaseFirst();await first;assert.equal(calls.length,1);assert.equal(sheet.data.inFlight,false);assert.equal(sheet.data.rows[0].busy,false);assert.equal(sheet.data.rows[0].marked,true);assert.equal(sheet.data.rows[1].busy,false);
+      await sheet.onAdd({currentTarget:{dataset:{id:'b'}}});assert.equal(calls.length,2,'第一条返回后其他行恢复可点');assert.equal(sheet.data.rows[1].marked,true);assert.equal(sheet.data.inFlight,false);
+      sheet.onClose();
+    }finally{global.wx=previousWx;}
+  });
+
   global.Component=v=>{componentDef=v;};require('../miniprogram/components/item-sheet/index');const itemDef=componentDef;
   await ok('事项详情真实组件：加载既有标记、点击成功后再次添加文案，拒绝不改按钮',async()=>{
     global.getApp=()=>({globalData:{currentUser:{uid:UID_A}}});const store={};const calls=[];let mode='success';

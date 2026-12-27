@@ -262,6 +262,7 @@ Page({
   },
   onDetailClose() { this.setData({detailVisible:false,detailTaskId:''}); },
   onChange() { this.onDetailClose(); return this.refresh(); },
+  onDetailSaved(e) { return e && e.detail && e.detail.keepOpen ? this.refresh() : this.onChange(); },
   onDetailCompleted(e) {
     this._completion.accept(e.detail);
     return this.onChange();

@@ -6,15 +6,32 @@ const {dayKey,untilTomorrow,timeLabel}=require('../../utils/scene-layout');
 const {createVoiceSession,ensureRecordPermission,formatDuration,showVoiceError}=require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {createPhoneCalendar}=require('../../utils/phone-calendar');
-const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
+const {claimHomeGestureHintView}=require('../../utils/gesture-hint');
+const {GUIDE_TIPS,startGuideTipOnShow,nextGuideTip}=require('../../utils/home-tips');
 
 const currentUid=()=>app.globalData.currentUser&&app.globalData.currentUser.uid||'';
+
+function guideTipData(result){
+  const dots=GUIDE_TIPS.map((tip,index)=>({id:tip.id,active:Boolean(result)&&index===result.index}));
+  if(!result){
+    return {guideTipVisible:false,guideTip:{id:'',icon:'event',title:'',body:''},guideDots:dots};
+  }
+  const tip=GUIDE_TIPS[result.index];
+  return {guideTipVisible:true,guideTip:{id:tip.id,icon:tip.icon,title:tip.title,body:tip.body},guideDots:dots};
+}
+
+function gestureHintGroupFor(groups){
+  const keys=new Set((groups||[]).map(group=>group.key));
+  for(const key of ['today','upcoming','anytime','past']){if(keys.has(key))return key;}
+  return '';
+}
 
 function initial(){
   return {theme:getTheme(),tab:'now',nowItems:[],nowGroups:[],nowTotal:0,hasActiveChecklist:false,
     nowLoaded:false,nowLoading:false,nowError:'',
     checklists:[],checkLoaded:false,checkLoading:false,checkError:'',
-    gestureHint:false,gestureHintText:'轻点看详情 · 向右滑完成',swipeId:'',swipeOffset:0,swipeDragging:false,swipeLeaving:false,
+    guideTipVisible:false,guideTip:{id:'',icon:'event',title:'',body:''},guideDots:[],tips:GUIDE_TIPS.map(tip=>({...tip})),tipsSheetVisible:false,
+    gestureHint:false,gestureHintGroup:'',gestureHintText:'轻点查看，右滑完成',swipeId:'',swipeOffset:0,swipeDragging:false,swipeLeaving:false,
     detailVisible:false,detailTaskId:'',highlighted:{},
     checklistManageVisible:false,manageChecklistId:'',calendarResultVisible:false,calendarCandidates:[],uid:''
   };
@@ -98,7 +115,8 @@ Page({
   onShow(){
     syncPageTheme(this); this._visible=true;
     if(this._uid!==currentUid()) this._uid=currentUid();
-    this.setData({uid:this._uid});
+    this._gestureHintShownThisOpen=false;
+    this.setData({uid:this._uid,gestureHint:false,gestureHintGroup:'',...guideTipData(startGuideTipOnShow())});
     if(this._voiceUsed&&this._voiceSession) this._voiceSession.release();
     this.scheduleRefresh();
     return Promise.all([this.refreshNow(),this.refreshChecklists()]);
@@ -125,9 +143,11 @@ Page({
       if(seq!==this._nowSeq||!this._visible) return;
       if(this._uid!==currentUid()){this._uid=currentUid();this.setData({uid:this._uid});}
       const items=(view.items||[]).map(row=>decorateNowItem(row));
-      this.setData({nowLoaded:true,nowLoading:false,nowError:'',nowItems:items,nowGroups:groupNow(items),
+      const nowGroups=groupNow(items);
+      this.setData({nowLoaded:true,nowLoading:false,nowError:'',nowItems:items,nowGroups,
         nowTotal:view.total||items.length,hasActiveChecklist:Boolean(view.hasActiveChecklist),
-        gestureHint:items.length>0&&!hasSeenGestureHint()});
+        gestureHint:items.length?this.data.gestureHint:false,gestureHintGroup:items.length?this.data.gestureHintGroup:''});
+      this._maybeShowGestureHint();
     }catch(err){
       if(seq!==this._nowSeq||!this._visible) return;
       this.setData({nowLoading:false,nowError:'暂时没能读取，点此重试'});
@@ -182,7 +202,27 @@ Page({
     return this.refreshNow();
   },
   onCalendarResultClose(){this.setData({calendarResultVisible:false,calendarCandidates:[]});},
-  dismissGestureHint(){markGestureHintSeen();this.setData({gestureHint:false});},
+  _hideGestureHint(){if(this.data.gestureHint||this.data.gestureHintGroup)this.setData({gestureHint:false,gestureHintGroup:''});},
+  dismissGestureHint(){this._hideGestureHint();},
+  _maybeShowGestureHint(){
+    if(this.data.gestureHint){
+      const key=gestureHintGroupFor(this.data.nowGroups);
+      if(key){if(key!==this.data.gestureHintGroup)this.setData({gestureHintGroup:key});return false;}
+      this._hideGestureHint();return false;
+    }
+    if(this._gestureHintShownThisOpen)return false;
+    if(!(this.data.nowItems||[]).length)return false;
+    const group=gestureHintGroupFor(this.data.nowGroups);
+    if(!group)return false;
+    this._gestureHintShownThisOpen=true;
+    if(!claimHomeGestureHintView())return false;
+    this.setData({gestureHint:true,gestureHintGroup:group});return true;
+  },
+  onNextGuideTip(){this.setData(guideTipData(nextGuideTip()));},
+  onCloseGuideTip(){this.setData({guideTipVisible:false});},
+  onOpenTips(){this.setData({tipsSheetVisible:true});},
+  onCloseTips(){this.setData({tipsSheetVisible:false});},
+  noop(){},
   _resetTaskSwipe(){
     clearTimeout(this._taskResetTimer);this._taskResetTimer=null;
     if(this.data.swipeId||this.data.swipeOffset||this.data.swipeDragging||this.data.swipeLeaving){
@@ -222,13 +262,13 @@ Page({
   onHomeTaskTap(e){
     if(this._didTaskSwipe){this._didTaskSwipe=false;return;}
     const id=e.currentTarget.dataset.id;if(!id)return;
-    markGestureHintSeen();if(this.data.gestureHint)this.setData({gestureHint:false});
+    this._hideGestureHint();
     this._resetTaskSwipe();this.setData({detailTaskId:id,detailVisible:true});
   },
   onDetail(e){this.setData({detailTaskId:e.detail.taskId,detailVisible:true});},
   onDetailClose(){this.setData({detailVisible:false,detailTaskId:''});},
   onDetailMissing(){this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
-  onDetailSaved(e){this.setData({detailVisible:false,detailTaskId:''});this._highlight([e.detail.taskId]);return this.refreshNow();},
+  onDetailSaved(e){const detail=e.detail||{};this._highlight([detail.taskId]);if(!detail.keepOpen)this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
   onDetailDeleted(){this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
   onDetailCompleted(e){this.setData({detailVisible:false,detailTaskId:''});this._completion.accept(e.detail);return this.refreshNow();},
   _removeForCompletion(taskId){
@@ -241,7 +281,7 @@ Page({
     items.splice(Math.min(snapshot.index,items.length),0,snapshot.item);
     this.setData({nowItems:items,nowGroups:groupNow(items),nowTotal:Math.max(this.data.nowTotal||0,snapshot.total||0)});
   },
-  onComplete(e){markGestureHintSeen();if(this.data.gestureHint)this.setData({gestureHint:false});return this._completion.complete(e.detail.taskId);},
+  onComplete(e){this._hideGestureHint();return this._completion.complete(e.detail.taskId);},
   onUndo(){return this._completion.undo();},
 
   _initVoice(){

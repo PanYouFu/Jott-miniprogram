@@ -24,6 +24,12 @@ function instance(definition,properties={}){const events=[];const obj={data:JSON
   assert.equal(wxml.includes('class="save-hint"'),false,'校验错误只渲染一处，不在草稿区和底部重复显示');
   assert.equal(wxml.includes('sceneOptions'),false);
   assert.equal(fieldsWxml.includes('场景'),false);
+  assert.equal(fieldsWxml.includes('onEnableExact'),false,'不再一点就静默写入默认日期和09:00');
+  assert.equal(fieldsWxml.includes('指定时刻'),false,'指定时刻改为真正的原生选择器');
+  assert.equal(fieldsWxml.includes('未设置'),false,'无时间入口改为明确的选择日期或选择时刻');
+  assert.ok(fieldsWxml.includes('wx:elif="{{hasDateOnly}}"')&&fieldsWxml.includes('<picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>'));
+  assert.ok(fieldsWxml.includes('wx:elif="{{timeText}}"')&&fieldsWxml.includes('bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>'));
+  assert.ok(fieldsWxml.includes('wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>'));
   assert.ok(wxml.includes('confirmKind===\'supplement\''));
   assert.match(wxss,/\.draft-card,\.candidate-card \{[^}]*box-sizing:border-box/,'候选卡片宽度包含内边距，不能横向溢出弹层');
   assert.match(wxss,/\.checkbox \{[^}]*border:1\.5px solid var\(--color-primary\)/);
@@ -31,13 +37,18 @@ function instance(definition,properties={}){const events=[];const obj={data:JSON
   assert.ok(wxml.includes('name="check" size="28" color="primary"'));
   console.log('[check-capture-sheet] fields & copy');
 
-  await ok('事项字段：精确/仅日期/模糊互斥，清除后为空',async()=>{
+  await ok('事项字段：仅日期先选时刻，模糊先选日期再选时刻；取消不清空，只有确认后才写入',async()=>{
     const fields=instance(fieldsDef);fields.properties={value:{content:'交电费',planned_at:null,planned_date:'2026-12-28',time_text:null,routine:false}};
     fieldsDef.observers.value.call(fields,fields.properties.value);
-    assert.equal(fields.data.hasDateOnly,true);assert.equal(fields.data.hasTime,false);
-    fields.onEnableExact();let p=fields.events.at(-1).detail;assert(p.planned_at.endsWith('Z'));assert.equal(p.planned_date,null);assert.equal(p.time_text,null);
+    assert.equal(fields.data.hasDateOnly,true);assert.equal(fields.data.hasTime,false);assert.equal(fields.data.timeValue,'09:00','时刻选择器保持09:00作为初始值');assert.equal(fields.events.length,0,'仅渲染不自动写入时间');
+    assert.equal(typeof fields.onEnableExact,'undefined','旧的静默补09:00方法已移除');
+    fields.onTime({detail:{value:'08:30'}});let p=fields.events.at(-1).detail;assert.equal(p.planned_at,new Date('2026-12-28T08:30:00+08:00').toISOString());assert.equal(p.planned_date,null);assert.equal(p.time_text,null);
     fields.onClearTime();p=fields.events.at(-1).detail;assert.equal(p.planned_at,null);assert.equal(p.planned_date,null);assert.equal(p.time_text,null);
     fields.properties.value={content:'周末露营',planned_at:null,planned_date:null,time_text:'周末',routine:false};fieldsDef.observers.value.call(fields,fields.properties.value);assert.equal(fields.data.timeText,'周末');
+    const before=fields.events.length;fields.onDateOnly({detail:{value:'2026-12-26'}});p=fields.events.at(-1).detail;assert.equal(fields.events.length,before+1);assert.equal(p.planned_at,null);assert.equal(p.planned_date,'2026-12-26');assert.equal(p.time_text,null,'选定日期后才替换原模糊时间');
+    fields.properties.value={content:'周末露营',planned_at:null,planned_date:'2026-12-26',time_text:null,routine:false};fieldsDef.observers.value.call(fields,fields.properties.value);assert.equal(fields.data.hasDateOnly,true);
+    fields.onTime({detail:{value:'09:00'}});p=fields.events.at(-1).detail;assert.equal(p.planned_at,new Date('2026-12-26T09:00:00+08:00').toISOString(),'确认时刻后才生成明确planned_at');assert.equal(p.planned_date,null);assert.equal(p.time_text,null);
+    fields.properties.value={content:'每天吃药',planned_at:null,planned_date:null,time_text:null,routine:true};fieldsDef.observers.value.call(fields,fields.properties.value);assert.equal(fields.data.hasTime,false);fields.onTime({detail:{value:'07:30'}});p=fields.events.at(-1).detail;assert.equal(p.planned_at,new Date(fields.data.dateValue+'T07:30:00+08:00').toISOString(),'日常只选时刻，日期取当天承载');assert.equal(p.planned_date,null);assert.equal(p.time_text,null);
   });
 
   const f=setup();const realNow=Date.now;Date.now=()=>f.now().getTime();

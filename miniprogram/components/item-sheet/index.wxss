@@ -23,6 +23,7 @@ button::after { border:0; }
 .confirm-cancel { background:var(--color-card); color:var(--color-text); }
 .danger { background:var(--color-danger); color:#fff; }
 .calendar-box { margin-top:12px; }
+.calendar-saved { margin-bottom:8px; font-size:13px; line-height:20px; color:var(--color-ai); }
 .calendar-action { width:100%; min-height:56px; box-sizing:border-box; padding:0 16px; border-radius:12px; background:var(--color-card); color:var(--color-text); display:flex; align-items:center; justify-content:flex-start; gap:10px; font-size:16px; line-height:24px; box-shadow:0 4px 16px rgba(var(--color-shadow-rgb),0.04); }
 .calendar-action text { flex:1; text-align:left; color:var(--color-text); }
 .calendar-action[disabled] { opacity:.55; }
