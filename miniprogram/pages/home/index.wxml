@@ -4,7 +4,7 @@
   bindtouchend="onVoiceTouchEnd" bindtouchcancel="onVoiceTouchCancel">
   <view class="topbar" style="padding-right:{{navRight}}px">
     <view class="topbar-left"><text class="greeting">{{greeting}}</text><button aria-label="我的" class="profile" bindtap="onTapSettings"><jott-icon name="person-outline" size="40" color="secondary"/></button></view>
-    <view class="topbar-right"><button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips"><jott-icon name="help" size="42" color="secondary"/></button><button class="history-link" bindtap="onTapHistory">历史记录</button></view>
+    <view class="topbar-right"><button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips"><jott-icon name="lightbulb" size="42" color="secondary"/></button><button class="history-link" bindtap="onTapHistory">历史记录</button></view>
   </view>
 
   <view class="seg" role="tablist" aria-label="一级空间切换">
@@ -76,7 +76,7 @@
     <view class="tips-sheet" role="dialog" aria-modal="true" aria-label="使用小贴士" catchtap="noop">
       <view class="tips-handle"></view>
       <view class="tips-head"><text class="tips-title">使用小贴士</text><button class="tips-close" bindtap="onCloseTips" aria-label="关闭使用小贴士"><jott-icon name="close" size="40" color="secondary"/></button></view>
-      <view class="tips-list"><view wx:for="{{tips}}" wx:key="id" class="tips-item"><view class="tips-item-icon"><jott-icon name="{{item.icon}}" size="40" color="primary"/></view><view class="tips-item-copy"><view class="tips-item-title">{{item.title}}</view><view class="tips-item-body">{{item.body}}</view></view></view></view>
+      <view class="tips-list"><view wx:for="{{tips}}" wx:key="id" class="tips-item"><view class="tips-item-title">{{item.question}}</view><view class="tips-item-body">{{item.body}}</view></view></view>
       <button class="tips-ok" bindtap="onCloseTips">知道了</button>
     </view>
   </view>

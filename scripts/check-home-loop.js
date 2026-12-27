@@ -25,37 +25,38 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const homeCss=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
       assert.ok(wxml.includes('<text>记一下</text>')&&wxml.includes('清单')&&wxml.includes('说一句，生成清单')&&wxml.includes('记一下日常'));assert.equal(wxml.includes('现在'),false,'一级入口统一叫「记一下」，不再出现「现在」');assert.equal(wxml.includes('场景'),false);assert.equal(wxml.includes('getSceneView'),false);
       assert.ok(wxml.includes('class="now-guide"')&&wxml.includes('点下方「记一下」写一句，或按住麦克风直接说。'),'空账号给出明确的新手操作指引');
-      assert.ok(wxml.includes('<button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips">')&&wxml.includes('<jott-icon name="help" size="42" color="secondary"/>'),'顶部问号入口打开使用小贴士');
-      assert.ok(require('../miniprogram/components/jott-icon/icons-data').TEMPLATES.help,'提供独立的问号帮助图标');
+      assert.ok(wxml.includes('<button class="help-link" aria-label="使用小贴士" bindtap="onOpenTips">')&&wxml.includes('<jott-icon name="lightbulb" size="42" color="secondary"/>'),'顶部灯泡入口打开使用小贴士');
+      assert.ok(require('../miniprogram/components/jott-icon/icons-data').TEMPLATES.lightbulb,'提供独立的小贴士灯泡图标');
       assert.ok(wxml.includes('wx:if="{{guideTipVisible}}" class="guide-strip"')&&wxml.includes('bindtap="onNextGuideTip"'),'单行提示条按稿子可轻点切下一条');
       assert.ok(wxml.includes('wx:for="{{guideDots}}" wx:key="id" class="guide-dot {{item.active?\'active\':\'\'}}"')&&wxml.includes('<text class="guide-next-hint">轻点看下一条</text>')&&wxml.includes('bindtap="onCloseGuideTip" aria-label="关闭提示"'),'四点进度、轻点看下一条与关闭按钮齐备');
       assert.ok(homeCss.includes('.guide-strip {')&&homeCss.includes('.guide-dot.active { width:12px; background:var(--color-primary); }')&&homeCss.includes('.guide-strip-close {')&&homeCss.includes('.help-link {'));
-      assert.equal(page.data.guideTipVisible,true,'第1次打开首页展示日历技巧');assert.equal(page.data.guideTip.title,'日历');assert.equal(page.data.guideTip.icon,'event');assert.equal(page.data.guideTip.body,'说清日期和几点，自动识别，保存后可加进手机日历。');
-      assert.deepEqual(page.data.guideDots.map(dot=>dot.active),[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:0,list:0,daily:0},current:'calendar'});
-      assert.equal(page.data.tips.length,4);assert.deepEqual(page.data.tips.map(tip=>tip.title),['日历','语音','清单','日常']);
-      page.onOpenTips();assert.equal(page.data.tipsSheetVisible,true);page.onCloseTips();assert.equal(page.data.tipsSheetVisible,false);assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:1,voice:0,list:0,daily:0},'查看小贴士不消耗引导次数');
-      assert.ok(wxml.includes('wx:if="{{tipsSheetVisible}}" class="tips-mask"')&&wxml.includes('class="tips-sheet" role="dialog" aria-modal="true" aria-label="使用小贴士"')&&wxml.includes('<text class="tips-title">使用小贴士</text>')&&wxml.includes('bindtap="onCloseTips">知道了</button>'),'使用小贴士底部浮层含返回/知道了按钮');
-      assert.ok(homeCss.includes('.tips-mask {')&&homeCss.includes('.tips-sheet {')&&homeCss.includes('.tips-item {')&&homeCss.includes('.tips-ok {'));
+      assert.equal(page.data.guideTipVisible,true,'第1次打开首页展示日历技巧');assert.equal(page.data.guideTip.title,'日历');assert.equal(page.data.guideTip.icon,'event');assert.equal(page.data.guideTip.body,'说清哪天和几点，自动识别，保存后能加进手机日历。');
+      assert.deepEqual(page.data.guideDots.map(dot=>dot.active),[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'});
+      assert.equal(page.data.tips.length,4);assert.deepEqual(page.data.tips.map(tip=>tip.title),['日历','语音','清单','日常']);assert.deepEqual(page.data.tips.map(tip=>tip.question),['想加进手机日历？','懒得打字？','出门怕漏带？','每天都要做的？']);assert.deepEqual(page.data.tips.map(tip=>tip.body),['说清哪天和几点，自动识别，保存后能加进手机日历。','按住麦克风说一句就行。','常带的东西说一句就能存成清单，出门前照着核对。','用「记一下日常」，今天完成，明天还会出现。']);
+      page.onOpenTips();assert.equal(page.data.tipsSheetVisible,true);page.onCloseTips();assert.equal(page.data.tipsSheetVisible,false);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'},'查看小贴士不消耗引导次数');
+      assert.ok(wxml.includes('wx:if="{{tipsSheetVisible}}" class="tips-mask"')&&wxml.includes('class="tips-sheet" role="dialog" aria-modal="true" aria-label="使用小贴士"')&&wxml.includes('<text class="tips-title">使用小贴士</text>')&&wxml.includes('<view class="tips-item-title">{{item.question}}</view><view class="tips-item-body">{{item.body}}</view>')&&wxml.includes('bindtap="onCloseTips">知道了</button>'),'使用小贴士浮层按新稿改为问题标题加说明的无卡片列表');
+      assert.equal(wxml.includes('tips-item-icon'),false,'新稿浮层列表不再使用图标与浅底卡片');
+      assert.ok(homeCss.includes('.tips-mask {')&&homeCss.includes('.tips-sheet {')&&homeCss.includes('.tips-list { display:flex; flex-direction:column; gap:16px; }')&&homeCss.includes('.tips-item { display:flex; flex-direction:column; gap:2px; }')&&homeCss.includes('.tips-item-body { font-size:13px; line-height:21px;')&&homeCss.includes('.tips-ok {'));
     });
 
-    await ok('提示条轻点切下一条并累计每条3次；点关闭只隐藏当次，全部用完后再打开不展示',async()=>{
-      await page.refreshNow();assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:1,voice:0,list:0,daily:0},'同一次打开内刷新不重复计数');
+    await ok('整条提示按进入首页累计3次；轻点切下一条不消耗次数，3次后不再展示',async()=>{
+      await page.refreshNow();assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'},'同一次打开内刷新不重复计数');
       const expectTip=(title,icon,active)=>{assert.equal(page.data.guideTipVisible,true);assert.equal(page.data.guideTip.title,title);assert.equal(page.data.guideTip.icon,icon);assert.deepEqual(page.data.guideDots.map(dot=>dot.active),active);};
-      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:0,daily:0},current:'voice'});
-      page.onNextGuideTip();expectTip('清单','format_list_bulleted',[false,false,true,false]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:1,daily:0},current:'list'});
-      page.onNextGuideTip();expectTip('日常','autorenew',[false,false,false,true]);assert.deepEqual(storage.get('jott.homeTips.v1'),{views:{calendar:1,voice:1,list:1,daily:1},current:'daily'});
-      page.onNextGuideTip();expectTip('日历','event',[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:2,voice:1,list:1,daily:1},'切回日历计第2次');
-      page.onCloseGuideTip();assert.equal(page.data.guideTipVisible,false,'点关闭只隐藏当次');assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:2,voice:1,list:1,daily:1});
-      await page.onShow();expectTip('日历','event',[true,false,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.calendar,3,'再次打开仍展示未用完的当前技巧并累计第3次');
-      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.voice,2);
-      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'清单');assert.equal(storage.get('jott.homeTips.v1').views.list,2);
-      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'日常');assert.equal(storage.get('jott.homeTips.v1').views.daily,2);
-      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.equal(storage.get('jott.homeTips.v1').views.voice,3,'日历已满3次后自动跳过，语音达到第3次');
-      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'清单');assert.equal(storage.get('jott.homeTips.v1').views.list,3);
-      page.onNextGuideTip();assert.equal(page.data.guideTip.title,'日常');assert.equal(storage.get('jott.homeTips.v1').views.daily,3);
-      assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:3,voice:3,list:3,daily:3},'四条技巧各自累计展示3次');
-      page.onNextGuideTip();assert.equal(page.data.guideTipVisible,false,'全部技巧展示满3次后提示条收起');
-      await page.onShow();assert.equal(page.data.guideTipVisible,false,'全部用完后，再打开首页不再展示提示条');assert.deepEqual(storage.get('jott.homeTips.v1').views,{calendar:3,voice:3,list:3,daily:3},'计数封顶且不再增加');
+      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'voice'},'轻点下一条只切内容，不增加展示次数');
+      page.onNextGuideTip();expectTip('清单','format_list_bulleted',[false,false,true,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'list'});
+      page.onNextGuideTip();expectTip('日常','autorenew',[false,false,false,true]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'daily'});
+      page.onNextGuideTip();expectTip('日历','event',[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'},'一圈切回日历仍只有1次进入计数');
+      page.onOpenTips();page.onCloseTips();assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'},'查看使用小贴士不消耗次数');
+      page.onCloseGuideTip();assert.equal(page.data.guideTipVisible,false,'点关闭只隐藏当次');assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:1,current:'calendar'});
+      await page.onShow();expectTip('日历','event',[true,false,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:2,current:'calendar'},'第2次进入首页仍展示并累计');
+      page.onNextGuideTip();expectTip('语音','mic',[false,true,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:2,current:'voice'});
+      await page.onShow();expectTip('语音','mic',[false,true,false,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:3,current:'voice'},'第3次进入首页仍展示并累计到3');
+      page.onNextGuideTip();expectTip('清单','format_list_bulleted',[false,false,true,false]);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:3,current:'list'},'第3次展示当次仍可切换，不增加次数');
+      page.onNextGuideTip();expectTip('日常','autorenew',[false,false,false,true]);
+      page.onNextGuideTip();expectTip('日历','event',[true,false,false,false]);
+      page.onCloseGuideTip();assert.equal(page.data.guideTipVisible,false);
+      await page.onShow();assert.equal(page.data.guideTipVisible,false,'累计进入3次后，第4次进入不再展示提示条');assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:3,current:'calendar'},'展示次数封顶为3');
+      await page.refreshNow();assert.equal(page.data.guideTipVisible,false);assert.deepEqual(storage.get('jott.homeTips.v2'),{opened:3,current:'calendar'});
     });
 
     await ok('顶部问候语后是线框“我的”，右侧帮助与历史记录入口可用',async()=>{
