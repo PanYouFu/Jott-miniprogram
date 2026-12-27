@@ -15,17 +15,21 @@
   <scroll-view wx:if="{{tab==='now'}}" scroll-y enhanced show-scrollbar="{{false}}" class="viewport">
     <view wx:if="{{nowLoading && !nowItems.length}}" class="waiting">正在读取…</view>
     <button wx:elif="{{nowError}}" class="retry" bindtap="refreshNow">{{nowError}}</button>
-    <view wx:elif="{{!nowItems.length}}" class="now-empty"><view class="headline">今天还没有记下的事</view><view>把容易忘的念头放下来，剩下的交给我。</view></view>
+    <view wx:elif="{{!nowItems.length}}" class="now-empty"><view class="headline">今天还没有记下的事</view><view>把容易忘的念头放下来，剩下的交给我。</view><view class="now-guide">点下方「记一下」写一句，或按住麦克风直接说。</view></view>
     <block wx:else>
+      <view wx:if="{{gestureHint}}" class="gesture-hint" aria-live="polite"><text>{{gestureHintText}}</text><button bindtap="dismissGestureHint">知道了</button></view>
       <view wx:for="{{nowGroups}}" wx:key="key" class="now-section">
         <view class="section-label {{item.key==='anytime'?'muted':''}}">{{item.label}}</view>
         <view class="section-list">
-          <button wx:for="{{item.items}}" wx:for-item="task" wx:key="_id" class="task-card {{item.key==='anytime'?'soft':''}} {{highlighted[task._id]?'fresh':''}}" data-id="{{task._id}}" bindtap="onHomeTaskTap" aria-label="{{task.content}} {{task.timeText}} {{task.kind==='routine'?'每天':''}}">
-            <jott-icon wx:if="{{task.icon_name}}" name="{{task.icon_name}}" size="38" color="primary"/>
-            <text wx:elif="{{task.emoji}}" class="task-emoji">{{task.emoji}}</text>
-            <text class="task-title">{{task.content}}</text>
-            <view wx:if="{{task.timeText || task.kind==='routine'}}" class="task-meta"><text wx:if="{{task.timeText}}" class="task-time">{{task.timeText}}</text><view wx:if="{{task.kind==='routine'}}" class="task-daily"><jott-icon name="autorenew" size="28" color="secondary"/><text>每天</text></view></view>
-          </button>
+          <view wx:for="{{item.items}}" wx:for-item="task" wx:key="_id" class="task-shell {{item.key==='anytime'?'soft':''}} {{swipeId===task._id&&swipeDragging?'dragging':''}} {{swipeId===task._id&&swipeLeaving?'leaving':''}}">
+            <view class="task-behind" aria-hidden="true"><jott-icon name="check" size="36" color="ai"/><text>完成</text></view>
+            <button class="task-card {{item.key==='anytime'?'soft':''}} {{highlighted[task._id]?'fresh':''}} {{swipeId===task._id&&swipeDragging&&swipeOffset===0?'pressed':''}}" style="transform:translateX({{swipeId===task._id?swipeOffset:0}}px)" data-id="{{task._id}}" bindtap="onHomeTaskTap" bindtouchstart="onTaskTouchStart" bindtouchmove="onTaskTouchMove" bindtouchend="onTaskTouchEnd" bindtouchcancel="onTaskTouchCancel" aria-label="{{task.content}} {{task.timeText}} {{task.kind==='routine'?'每天':''}}，轻点看详情，右滑完成">
+              <jott-icon wx:if="{{task.icon_name}}" name="{{task.icon_name}}" size="38" color="primary"/>
+              <text wx:elif="{{task.emoji}}" class="task-emoji">{{task.emoji}}</text>
+              <text class="task-title">{{task.content}}</text>
+              <view wx:if="{{task.timeText || task.kind==='routine'}}" class="task-meta"><text wx:if="{{task.timeText}}" class="task-time">{{task.timeText}}</text><view wx:if="{{task.kind==='routine'}}" class="task-daily"><jott-icon name="autorenew" size="28" color="secondary"/><text>每天</text></view></view>
+            </button>
+          </view>
         </view>
       </view>
       <view class="all-row"><button class="all-link" bindtap="onTapAll"><text>全部</text><jott-icon name="chevron_right" size="30" color="secondary"/></button></view>

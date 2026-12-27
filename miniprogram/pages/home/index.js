@@ -6,6 +6,7 @@ const {dayKey,untilTomorrow,timeLabel}=require('../../utils/scene-layout');
 const {createVoiceSession,ensureRecordPermission,formatDuration,showVoiceError}=require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {createPhoneCalendar}=require('../../utils/phone-calendar');
+const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
 
 const currentUid=()=>app.globalData.currentUser&&app.globalData.currentUser.uid||'';
 
@@ -13,6 +14,7 @@ function initial(){
   return {theme:getTheme(),tab:'now',nowItems:[],nowGroups:[],nowTotal:0,hasActiveChecklist:false,
     nowLoaded:false,nowLoading:false,nowError:'',
     checklists:[],checkLoaded:false,checkLoading:false,checkError:'',
+    gestureHint:false,gestureHintText:'轻点看详情 · 向右滑完成',swipeId:'',swipeOffset:0,swipeDragging:false,swipeLeaving:false,
     detailVisible:false,detailTaskId:'',highlighted:{},
     checklistManageVisible:false,manageChecklistId:'',calendarResultVisible:false,calendarCandidates:[],uid:''
   };
@@ -77,6 +79,7 @@ Page({
   _metrics(){
     const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();
     const menu=wx.getMenuButtonBoundingClientRect&&wx.getMenuButtonBoundingClientRect();
+    this._cardWidth=Math.max(240,info.windowWidth-40);
     this.setData({navTop:menu&&menu.height?Math.max(0,menu.top+(menu.height-44)/2):info.statusBarHeight,
       navRight:menu&&menu.left?info.windowWidth-menu.left+4:20});
   },
@@ -98,6 +101,8 @@ Page({
   onHide(){
     this._visible=false; this._nowSeq++; this._checkSeq++;
     clearTimeout(this._midnight); this._completion.leave(); this._voiceTouchHeld=false;
+    this._taskGesture=null; clearTimeout(this._taskResetTimer); this._taskResetTimer=null;
+    this._resetTaskSwipe();
     if(this._voiceSession&&this._voiceSession.isGestureActive()) this._voiceSession.cancel('hide');
   },
   onUnload(){this.onHide();this._unloaded=true;this._voiceFinalToken++;clearTimeout(this._highlightTimer);if(this._voiceSession)this._voiceSession.destroy();},
@@ -110,7 +115,8 @@ Page({
       if(this._uid!==currentUid()){this._uid=currentUid();this.setData({uid:this._uid});}
       const items=(view.items||[]).map(row=>decorateNowItem(row));
       this.setData({nowLoaded:true,nowLoading:false,nowError:'',nowItems:items,nowGroups:groupNow(items),
-        nowTotal:view.total||items.length,hasActiveChecklist:Boolean(view.hasActiveChecklist)});
+        nowTotal:view.total||items.length,hasActiveChecklist:Boolean(view.hasActiveChecklist),
+        gestureHint:items.length>0&&!hasSeenGestureHint()});
     }catch(err){
       if(seq!==this._nowSeq||!this._visible) return;
       this.setData({nowLoading:false,nowError:'暂时没能读取，点此重试'});
@@ -165,7 +171,49 @@ Page({
     return this.refreshNow();
   },
   onCalendarResultClose(){this.setData({calendarResultVisible:false,calendarCandidates:[]});},
-  onHomeTaskTap(e){const id=e.currentTarget.dataset.id;if(id)this.setData({detailTaskId:id,detailVisible:true});},
+  dismissGestureHint(){markGestureHintSeen();this.setData({gestureHint:false});},
+  _resetTaskSwipe(){
+    clearTimeout(this._taskResetTimer);this._taskResetTimer=null;
+    if(this.data.swipeId||this.data.swipeOffset||this.data.swipeDragging||this.data.swipeLeaving){
+      this.setData({swipeId:'',swipeOffset:0,swipeDragging:false,swipeLeaving:false});
+    }
+  },
+  onTaskTouchStart(e){
+    const id=e.currentTarget.dataset.id;const touch=e.touches&&e.touches[0];
+    if(!id||!touch||(this.data.completing&&this.data.completing[id]))return;
+    clearTimeout(this._taskResetTimer);this._taskResetTimer=null;this._didTaskSwipe=false;
+    this._taskGesture={id,x:touch.clientX,y:touch.clientY,axis:'',dx:0,rawDx:0,rawDy:0};
+    this.setData({swipeId:id,swipeOffset:0,swipeDragging:true,swipeLeaving:false});
+  },
+  onTaskTouchMove(e){
+    const gesture=this._taskGesture;const touch=e.touches&&e.touches[0];
+    if(!gesture||!touch||(this.data.completing&&this.data.completing[gesture.id]))return;
+    const dx=touch.clientX-gesture.x;const dy=touch.clientY-gesture.y;
+    if(!gesture.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;gesture.axis=Math.abs(dy)>=Math.abs(dx)?'y':'x';}
+    if(gesture.axis!=='x')return;
+    gesture.rawDx=dx;gesture.rawDy=dy;gesture.dx=Math.max(0,dx);
+    this.setData({swipeId:gesture.id,swipeOffset:gesture.dx>0?Math.min(gesture.dx,Math.max(this._cardWidth||320,88)):0,swipeDragging:true});
+  },
+  onTaskTouchEnd(){
+    const gesture=this._taskGesture;this._taskGesture=null;
+    if(gesture&&gesture.axis==='x')this._didTaskSwipe=true;
+    if(!gesture||gesture.axis!=='x'||gesture.dx<=0||(this.data.completing&&this.data.completing[gesture.id])){
+      this._resetTaskSwipe();return;
+    }
+    const width=this._cardWidth||320;const threshold=Math.min(88,Math.max(44,width*0.3));
+    if(gesture.dx<threshold){this._resetTaskSwipe();return;}
+    this.setData({swipeId:gesture.id,swipeOffset:Math.min(width,threshold+36),swipeDragging:false,swipeLeaving:true});
+    clearTimeout(this._taskResetTimer);
+    this._taskResetTimer=setTimeout(()=>{this._taskResetTimer=null;if(!this._unloaded)this._resetTaskSwipe();},220);
+    return this.onComplete({detail:{taskId:gesture.id}});
+  },
+  onTaskTouchCancel(){this._taskGesture=null;this._resetTaskSwipe();},
+  onHomeTaskTap(e){
+    if(this._didTaskSwipe){this._didTaskSwipe=false;return;}
+    const id=e.currentTarget.dataset.id;if(!id)return;
+    markGestureHintSeen();if(this.data.gestureHint)this.setData({gestureHint:false});
+    this._resetTaskSwipe();this.setData({detailTaskId:id,detailVisible:true});
+  },
   onDetail(e){this.setData({detailTaskId:e.detail.taskId,detailVisible:true});},
   onDetailClose(){this.setData({detailVisible:false,detailTaskId:''});},
   onDetailMissing(){this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
@@ -182,7 +230,7 @@ Page({
     items.splice(Math.min(snapshot.index,items.length),0,snapshot.item);
     this.setData({nowItems:items,nowGroups:groupNow(items),nowTotal:Math.max(this.data.nowTotal||0,snapshot.total||0)});
   },
-  onComplete(e){return this._completion.complete(e.detail.taskId);},
+  onComplete(e){markGestureHintSeen();if(this.data.gestureHint)this.setData({gestureHint:false});return this._completion.complete(e.detail.taskId);},
   onUndo(){return this._completion.undo();},
 
   _initVoice(){

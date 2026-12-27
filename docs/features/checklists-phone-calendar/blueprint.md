@@ -1,6 +1,6 @@
 # checklists-phone-calendar — 垂直切片蓝图（F3 已批准）
 
-> 状态：F3 已批准。Slice 1 phone-calendar 已真机验证并提交（7b7dd89）。Slice 2 checklists-and-ia 已完成本地实现、自测与预览编译，等待用户真机确认后单独提交；未部署。
+> 状态：F3 已批准。Slice 1 phone-calendar 已真机验证并提交（7b7dd89）。Slice 2 checklists-and-ia 已真机验证并提交（c0b8a75），体验反馈发现的首页右滑完成与首次操作提示遗漏已补回并作为独立修复提交。
 > 标准档纪律：每个切片都必须独立自测、真实设备 3–5 条确认、用户接受后单独提交，才进入下一片。任何切片未确认前不写下一片代码。
 
 ## 决策与重做原因

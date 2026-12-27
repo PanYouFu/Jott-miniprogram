@@ -20,8 +20,10 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
   try{
     await ok('空账号也固定显示现在/清单双入口；无场景字段且分别读取两域',async()=>{
       await page.onShow();assert.equal(page.data.tab,'now');assert.equal(page.data.nowLoaded,true);assert.equal(page.data.checkLoaded,true);assert.equal(page.data.nowItems.length,0);assert.equal(page.data.checklists.length,0);assert.equal(page.data.hasActiveChecklist,false);
+      assert.equal(page.data.gestureHint,false,'空账号不显示没有指向对象的右滑提示');
       assert.equal(Object.hasOwn(page.data,'sceneId'),false);assert.equal(Object.hasOwn(page.data,'showScenes'),false);
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');assert.ok(wxml.includes('现在')&&wxml.includes('清单')&&wxml.includes('说一句，生成清单')&&wxml.includes('记一下日常'));assert.equal(wxml.includes('场景'),false);assert.equal(wxml.includes('getSceneView'),false);
+      assert.ok(wxml.includes('class="now-guide"')&&wxml.includes('点下方「记一下」写一句，或按住麦克风直接说。'),'空账号给出明确的新手操作指引');
     });
 
     await ok('顶部问候语后是线框“我的”，右侧历史记录文字按钮直达历史页',async()=>{
@@ -45,7 +47,19 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       assert.deepEqual(page.data.nowGroups.map(g=>g.label),['今天','接下来','还没定时间']);
       assert.equal(page.data.nowGroups[0].items[0].timeText,'13:00');assert.equal(page.data.nowGroups[1].items[0].timeText,'明天');assert.equal(page.data.nowGroups[2].items[0].timeText,'周末');
       assert.equal(JSON.stringify(page.data.nowItems).includes('sceneLabel'),false);assert.equal(page.data.nowTotal,3);
+      assert.equal(page.data.gestureHint,true,'首次出现事项时显示操作提示');assert.equal(page.data.gestureHintText,'轻点看详情 · 向右滑完成');
       const first=page.data.nowItems[0]._id;const snap=page._removeForCompletion(first);assert.equal(page.data.nowItems.length,2);page._restoreCompletedItem(snap);assert.equal(page.data.nowItems.length,3);
+    });
+
+    await ok('首次操作提示可关闭且只记一次；轻点事项打开详情并收起提示',async()=>{
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
+      assert.ok(wxml.includes('wx:if="{{gestureHint}}" class="gesture-hint"')&&wxml.includes('{{gestureHintText}}')&&wxml.includes('bindtap="dismissGestureHint">知道了</button>'));
+      assert.ok(css.includes('.gesture-hint')&&css.includes('.gesture-hint button'));
+      page.dismissGestureHint();assert.equal(page.data.gestureHint,false);assert.equal(storage.get('jott.gestureHint.v1'),true);
+      storage.delete('jott.gestureHint.v1');await page.refreshNow();assert.equal(page.data.gestureHint,true);
+      const target=page.data.nowItems[0];page.onHomeTaskTap({currentTarget:{dataset:{id:target._id}}});
+      assert.equal(page.data.detailVisible,true);assert.equal(page.data.detailTaskId,target._id);assert.equal(page.data.gestureHint,false);assert.equal(storage.get('jott.gestureHint.v1'),true);
+      page.onDetailClose();storage.delete('jott.gestureHint.v1');await page.refreshNow();assert.equal(page.data.gestureHint,true);
     });
 
     await ok('首页日常事项保留时间并显示 autorenew 循环图标和每天',async()=>{
@@ -111,6 +125,31 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       page._voiceFinalToken=0;page._voiceSession={release(){},reset(){},destroy(){},isGestureActive:()=>false};page._handleVoiceFinal({text:'露营带帐篷'});assert.deepEqual(started,{context:'checklistCreate'});assert.equal(voiceText,'露营带帐篷');
       await page.onTab({currentTarget:{dataset:{tab:'now'}}});await page.onTapJot();assert.deepEqual(started,{context:'now'});await page.onDaily();assert.deepEqual(started,{context:'now',daily:true});
       page._voiceSession=null; // 后续不再触发语音
+    });
+
+    await ok('首页现在卡片跟手右滑完成、3秒可撤销；纵滑/左滑/未过阈值不误完成',async()=>{
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
+      assert.ok(wxml.includes('class="task-shell ')&&wxml.includes('class="task-behind"')&&wxml.includes('name="check"')&&wxml.includes('<text>完成</text>'));
+      assert.ok(wxml.includes('bindtouchstart="onTaskTouchStart"')&&wxml.includes('bindtouchmove="onTaskTouchMove"')&&wxml.includes('bindtouchend="onTaskTouchEnd"')&&wxml.includes('bindtouchcancel="onTaskTouchCancel"'));
+      assert.ok(css.includes('.task-shell')&&css.includes('.task-behind')&&css.includes('.task-shell.dragging .task-card')&&css.includes('.task-shell.leaving .task-card'));
+      await task()(request('commitReview',{source:'text',items:[{clientItemId:'swipe-test',content:'右滑测试事项',planned_at:null,planned_date:null,time_text:null,routine:false}]}));
+      await page.refreshNow();const target=page.data.nowItems.find(row=>row.content==='右滑测试事项');assert.ok(target);const id=target._id;const before=page.data.nowItems.length;
+      const touch=(x,y)=>({currentTarget:{dataset:{id}},touches:[{clientX:x,clientY:y}]});
+      page.onTaskTouchStart(touch(100,100));assert.equal(page.data.swipeId,id);assert.equal(page.data.swipeDragging,true);assert.equal(page.data.swipeOffset,0);
+      page.onTaskTouchMove({touches:[{clientX:106,clientY:170}]});assert.equal(page._taskGesture.axis,'y');page.onTaskTouchEnd();
+      assert.equal(page._didTaskSwipe,false,'纵滑不冒充横向手势');assert.equal(page.data.swipeDragging,false);assert.ok(page.data.nowItems.some(row=>row._id===id));assert.equal(page.data.undoVisible,false);
+      page.onTaskTouchStart(touch(220,100));page.onTaskTouchMove({touches:[{clientX:100,clientY:102}]});assert.equal(page.data.swipeOffset,0);page.onTaskTouchEnd();
+      assert.equal(page._didTaskSwipe,true);assert.ok(page.data.nowItems.some(row=>row._id===id));assert.equal(page.data.undoVisible,false);
+      page.onHomeTaskTap({currentTarget:{dataset:{id}}});assert.equal(page.data.detailVisible,false,'横向手势后的合成点击不打开详情');assert.equal(page._didTaskSwipe,false);
+      page.onTaskTouchStart(touch(100,100));page.onTaskTouchMove({touches:[{clientX:138,clientY:102}]});assert.equal(page.data.swipeOffset,38);page.onTaskTouchEnd();
+      assert.equal(page.data.swipeOffset,0);assert.equal(page.data.swipeLeaving,false);assert.ok(page.data.nowItems.some(row=>row._id===id),'未过阈值回弹且不完成');assert.equal(page.data.undoVisible,false);
+      page.onHomeTaskTap({currentTarget:{dataset:{id}}});assert.equal(page.data.detailVisible,false);assert.equal(page._didTaskSwipe,false);
+      page.onTaskTouchStart(touch(100,100));page.onTaskTouchMove({touches:[{clientX:160,clientY:102}]});assert.equal(page.data.swipeOffset,60);page.onTaskTouchCancel();
+      assert.equal(page.data.swipeOffset,0);assert.equal(page.data.swipeDragging,false);assert.ok(page.data.nowItems.some(row=>row._id===id));
+      page.onTaskTouchStart(touch(100,100));page.onTaskTouchMove({touches:[{clientX:225,clientY:104}]});assert.equal(page._taskGesture.axis,'x');assert.equal(page.data.swipeOffset,125);
+      const pending=page.onTaskTouchEnd();assert.equal(page.data.swipeLeaving,true);assert.equal(page.data.swipeOffset,124);assert.equal(storage.get('jott.gestureHint.v1'),true);assert.equal(page.data.gestureHint,false);
+      await pending;assert.equal(page.data.nowItems.some(row=>row._id===id),false);assert.equal(page.data.nowTotal,before-1);assert.equal(page.data.undoVisible,true);assert.equal(page.data.undoTaskId,id);assert.ok(page.data.undoText.includes('右滑测试'));
+      page._resetTaskSwipe();await page.onUndo();assert.equal(page.data.undoVisible,false);assert.ok(page.data.nowItems.some(row=>row._id===id),'撤销恢复原事项');
     });
 
     await ok('普通保存有候选才弹轻结果层；无候选/低版本不打扰；清单保存后留在首页刷新，不跳独立页',async()=>{
