@@ -112,6 +112,8 @@
 | `getChecklistRun` | `checklistId` | `{checklist:{_id,name,itemCount,items:[{itemId,content,order}]},run:null|{_id,status:'active',items:[{runItemId,content,checked}],checked,total,started_at}}`；重复进入恢复活动轮；模板项供管理面板使用 |
 | `getItem` | `taskId` | `{task,routine?,calendar}`；不再返回 scenes |
 
+`getHomeView` 与 `getAllView` 的组内排序口径一致：按计划发生时间升序，明确时刻取 `planned_at`，仅日期取 `planned_date` 当天 00:00（UTC+8）作为排序下界；两者都缺才排最后。发生时间相同时按 `created_at`、`_id` 升序。首页「今天」与全部「今天」、首页「接下来」与全部「明天+更晚」保持同序。
+
 日历能力描述由服务端同一纯函数计算，客户端不自行决定“是否明确/未来”：
 
 ```js

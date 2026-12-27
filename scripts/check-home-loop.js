@@ -51,6 +51,20 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       const first=page.data.nowItems[0]._id;const snap=page._removeForCompletion(first);assert.equal(page.data.nowItems.length,2);page._restoreCompletedItem(snap);assert.equal(page.data.nowItems.length,3);
     });
 
+    await ok('接下来按计划日期/时刻升序而非添加顺序；仅日期按UTC+8零点；首页与全部一致',async()=>{
+      const base=f.now().getTime();
+      const save=async(clientItemId,content,fields)=>task()(request('commitReview',{source:'text',items:[{clientItemId,content,planned_at:null,planned_date:null,time_text:null,routine:false,...fields}]}));
+      f.advance(1000);await save('late-first','晚些但先添加',{planned_at:new Date(base+46*3600000).toISOString()});
+      f.advance(1000);await save('afternoon-second','明天下午三点',{planned_at:new Date(base+27*3600000).toISOString()});
+      f.advance(1000);await save('date-third','后天仅日期',{planned_date:'2026-12-24'});
+      await page.refreshNow();
+      const upcoming=page.data.nowGroups.find(group=>group.key==='upcoming');assert.ok(upcoming);
+      assert.deepEqual(upcoming.items.map(row=>row.content),['明天开会','明天下午三点','后天仅日期','晚些但先添加']);
+      const all=await task()({action:'getAllView',limit:30});
+      const allUpcoming=['tomorrow','later'].flatMap(key=>all.data.groups.find(group=>group.key===key).items.map(row=>row._id));
+      assert.deepEqual(upcoming.items.map(row=>row._id),allUpcoming,'首页接下来与全部对应组拼接后的计划时间顺序一致');
+    });
+
     await ok('首次操作提示可关闭且只记一次；轻点事项打开详情并收起提示',async()=>{
       const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
       assert.ok(wxml.includes('wx:if="{{gestureHint}}" class="gesture-hint"')&&wxml.includes('{{gestureHintText}}')&&wxml.includes('bindtap="dismissGestureHint">知道了</button>'));

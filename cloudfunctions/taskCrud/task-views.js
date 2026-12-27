@@ -58,12 +58,21 @@ function getCurrentTasks(tasks, now) {
     });
 }
 
+function plannedSortTime(task) {
+  const exact = toDate(task && task.planned_at);
+  if (exact) return exact.getTime();
+  const date = task && task.planned_date;
+  if (typeof date === 'string' && DATE_RE.test(date)) {
+    const dayStart = new Date(date + 'T00:00:00+08:00').getTime();
+    if (Number.isFinite(dayStart)) return dayStart;
+  }
+  return Infinity;
+}
+
 function sortGroupItems(items) {
   return items.slice().sort((a, b) => {
-    const pa = toDate(a && a.planned_at);
-    const pb = toDate(b && b.planned_at);
-    const ta = pa ? pa.getTime() : Infinity;
-    const tb = pb ? pb.getTime() : Infinity;
+    const ta = plannedSortTime(a);
+    const tb = plannedSortTime(b);
     if (ta !== tb) return ta - tb;
     const ca = toDate(a && a.created_at);
     const cb = toDate(b && b.created_at);

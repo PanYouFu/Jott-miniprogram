@@ -32,9 +32,20 @@ function timestampOf(value,fallback){
   return Number.isFinite(ms)?ms:fallback;
 }
 
+function plannedSortTime(item){
+  const exact=timestampOf(item&&item.planned_at,NaN);
+  if(Number.isFinite(exact)) return exact;
+  const date=item&&item.planned_date;
+  if(typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)){
+    const dayStart=Date.parse(date+'T00:00:00+08:00');
+    if(Number.isFinite(dayStart)) return dayStart;
+  }
+  return Infinity;
+}
+
 function sortNowGroup(items){
   return items.slice().sort((a,b)=>{
-    const pa=timestampOf(a.planned_at,Infinity);const pb=timestampOf(b.planned_at,Infinity);
+    const pa=plannedSortTime(a);const pb=plannedSortTime(b);
     if(pa!==pb)return pa-pb;
     const ca=timestampOf(a.created_at,0);const cb=timestampOf(b.created_at,0);
     if(ca!==cb)return ca-cb;

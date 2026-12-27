@@ -29,6 +29,21 @@ function main() {
     assert.equal(views.classifyTaskGroup(rows[5], NOW), 'anytime');
   });
 
+  ok('组内按计划发生时间升序：仅日期以UTC+8零点参与，无计划时间排最后', () => {
+    const created = (offset) => new Date(NOW.getTime() + offset);
+    const rows = [
+      { ...t('dec24-9am', { planned_at: new Date('2026-12-24T01:00:00Z'), created_at: created(3000) }), uid: UID_A },
+      { ...t('tomorrow-date', { planned_date: '2026-12-23', created_at: created(2000) }), uid: UID_A },
+      { ...t('dec24-date', { planned_date: '2026-12-24', created_at: created(1000) }), uid: UID_A },
+      { ...t('tomorrow-10am', { planned_at: new Date('2026-12-23T02:00:00Z'), created_at: created(5000) }), uid: UID_A },
+      { ...t('no-plan', { created_at: created(-1000) }), uid: UID_A }
+    ];
+    assert.deepEqual(
+      views.sortGroupItems(rows).map((row) => row._id),
+      ['tomorrow-date', 'tomorrow-10am', 'dec24-date', 'dec24-9am', 'no-plan']
+    );
+  });
+
   ok('当前池只含 pending 一次性 + 今天日常；历史只含 done 一次性且无场景', () => {
     const tasks = [
       { ...t('one'), uid: UID_A },
