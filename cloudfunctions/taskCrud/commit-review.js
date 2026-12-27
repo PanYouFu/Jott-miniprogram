@@ -3,16 +3,10 @@ const { id,check,fields } = require('./vendor/interaction/operations');
 const { createScene,findSceneOrThrow,normalizeSceneName } = require('./scenes');
 const { normalizeContent } = require('./items');
 const { enableRoutineForTask } = require('./routines');
+const { normalizeScheduleFields, normalizeExactPlan } = require('./task-time');
+const { calendarCandidates } = require('./calendar-capability');
 
-function planned(value) {
-  if (value == null) return null;
-  check(typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$/.test(value)
-    && Number.isFinite(Date.parse(value)), 'INVALID_PLANNED_AT');
-  const day = value.slice(0,10);
-  check(new Date(day+'T00:00:00Z').toISOString().slice(0,10)===day && Number(value.slice(11,13))<24,
-    'INVALID_PLANNED_AT');
-  return new Date(value);
-}
+const planned = normalizeExactPlan;
 function commitReview(e,uid,state,now) {
   check(['text','voice'].includes(e.source) && Array.isArray(e.items) && e.items.length);
   const seen = new Set(), proposals = new Map(), tasks = [], routines = [];
@@ -37,7 +31,7 @@ function commitReview(e,uid,state,now) {
     return result;
   }
   for (const row of e.items) {
-    fields(row,['clientItemId','content','scene','planned_at','routine','created_by','icon_name','emoji']);
+    fields(row,['clientItemId','content','scene','planned_at','planned_date','time_text','routine','created_by','icon_name','emoji']);
     check(typeof row.clientItemId==='string' && row.clientItemId.trim() && !seen.has(row.clientItemId));
     seen.add(row.clientItemId);
     check(row.created_by===undefined || ['manual','ai'].includes(row.created_by));
@@ -45,7 +39,8 @@ function commitReview(e,uid,state,now) {
     check(row.icon_name==null || (typeof row.icon_name==='string' && /^[a-z0-9-]{1,40}$/.test(row.icon_name)));
     check(row.emoji==null || (typeof row.emoji==='string' && Array.from(row.emoji).length<=8));
     const scene = resolve(row.scene);
-    const task = {_id:id(),uid,content:normalizeContent(row.content),planned_at:planned(row.planned_at),
+    const schedule = normalizeScheduleFields(row, { routine: row.routine });
+    const task = {_id:id(),uid,content:normalizeContent(row.content),planned_at:schedule.planned_at,planned_date:schedule.planned_date,time_text:schedule.time_text,
       scene_id:scene?._id || null,scene_label_snapshot:scene?.name || null,
       kind:'oneoff',status:'pending',created_by:row.created_by || 'manual',created_at:now,completed_at:null,
       icon_name:row.icon_name || null,emoji:row.emoji || null,routine_id:null,occurrence_date:null};
@@ -56,6 +51,7 @@ function commitReview(e,uid,state,now) {
     } else tasks.push(task);
   }
   return { changes:{scenes,tasks,routines},sceneChanged:proposals.size>0,
-    data:{taskIds:tasks.map(t=>t._id),createdSceneIds:Array.from(proposals.values(),s=>s._id),idempotent:false} };
+    data:{taskIds:tasks.map(t=>t._id),createdSceneIds:Array.from(proposals.values(),s=>s._id),
+      calendarCandidates:calendarCandidates({tasks,routines,now}),idempotent:false} };
 }
 module.exports = { commitReview,planned };

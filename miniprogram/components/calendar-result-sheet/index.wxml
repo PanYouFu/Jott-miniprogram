@@ -1,0 +1,17 @@
+<view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
+  <view class="sheet" role="dialog" aria-label="添加到手机日历">
+    <view class="head"><view class="spacer"></view><view class="handle"></view><button class="close" bindtap="onClose" aria-label="关闭"><jott-icon name="close" size="44" color="secondary"/></button></view>
+    <view class="body">
+      <view class="title">已记下</view>
+      <view class="helper">这些事项有明确时间，需要放进手机日历吗？</view>
+      <view wx:for="{{rows}}" wx:key="taskId" class="row">
+        <view class="row-top"><view class="row-copy"><view class="row-title">{{item.title}}</view><view class="row-time">{{item.timeText}}</view></view>
+          <button wx:if="{{supported}}" class="calendar-btn" disabled="{{item.busy}}" data-id="{{item.taskId}}" bindtap="onAdd"><jott-icon name="event" size="32" color="primary"/><text>{{item.busy?'正在打开…':item.label}}</text></button>
+        </view>
+        <view wx:if="{{item.status}}" class="success" aria-live="polite">{{item.status}}</view>
+        <view wx:if="{{item.error}}" class="error" aria-live="polite">{{item.error}}</view>
+      </view>
+      <button class="dismiss" bindtap="onClose">先不用了</button>
+    </view>
+  </view>
+</view>

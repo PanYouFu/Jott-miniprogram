@@ -1,5 +1,5 @@
 'use strict';
-const {plannedLabel} = require('./scene-layout');
+const {timeLabel} = require('./scene-layout');
 
 // 游标跨越全部时间组。只把正在查看的组传给渲染层。
 function createView() {
@@ -48,7 +48,7 @@ function createView() {
 }
 
 function decorate(row, group) {
-  let timeText=plannedLabel(row.planned_at);
+  let timeText=timeLabel(row);
   if (group==='today' || group==='tomorrow') timeText=timeText.replace(/^(今天|明天) /,'');
   return {...row,timeText};
 }

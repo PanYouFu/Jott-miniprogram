@@ -55,8 +55,10 @@ function instance(definition, properties = {}) {
   assert.deepEqual(fields.events.at(-1).detail,{content:'新内容'});
   fields.onScene({detail:{value:1}});
   assert.deepEqual(fields.events.at(-1).detail,{scene:{id:'s1'}});
-  fields.onToggleTime();
+  fields.onEnableExact();
   assert(fields.events.at(-1).detail.planned_at.endsWith('Z'));
+  fields.onClearTime();
+  assert.deepEqual(fields.events.at(-1).detail,{planned_at:null,planned_date:null,time_text:null});
   fields.onRoutine({detail:{value:true}});
 
   const f = setup();

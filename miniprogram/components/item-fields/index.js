@@ -13,7 +13,7 @@ Component({
     scenes: {type: Array, value: []},
     sceneOptions: {type: Array, value: []}
   },
-  data: {dateValue:'', dateLabel:'', timeValue:'', hasTime:false, sceneIndex:0, proposalName:'', isProposal:false, count:0, tooLong:false, contentEmpty:true},
+  data: {dateValue:'', dateLabel:'', timeValue:'09:00', hasTime:false, hasDateOnly:false, timeText:'', sceneIndex:0, proposalName:'', isProposal:false, count:0, tooLong:false, contentEmpty:true},
   observers: {
     'value, sceneOptions'(value, options) {
       if (!value) return;
@@ -24,10 +24,12 @@ Component({
       const list = options && options.length ? options : [{key:'',label:'未归类',scene:null}];
       const index = Math.max(0, list.findIndex(option => option.key === key));
       const count = textLength(value.content);
-      const dateValue = dateOf(value.planned_at);
+      const exact = Boolean(value.planned_at);
+      const dateOnly = !exact && Boolean(value.planned_date);
+      const dateValue = exact ? dateOf(value.planned_at) : (dateOnly ? value.planned_date : dateOf(null));
       this.setData({
-        dateValue, dateLabel: dateLabelOf(dateValue), timeValue: timeOf(value.planned_at),
-        hasTime: Boolean(value.planned_at), sceneIndex: index, proposalName: scene && scene.proposalName || scene && scene.name || '',
+        dateValue, dateLabel: dateLabelOf(value.planned_date || (exact ? dateOf(value.planned_at) : '')), timeValue: timeOf(value.planned_at),
+        hasTime: exact, hasDateOnly: dateOnly, timeText: String(value.time_text || ''), sceneIndex: index, proposalName: scene && scene.proposalName || scene && scene.name || '',
         isProposal: Boolean(scene && scene.proposalId), count,
         tooLong: count > LIMIT, contentEmpty: count === 0
       });
@@ -41,11 +43,11 @@ Component({
       this.change({scene: option.scene || null});
     },
     onProposal(e) { this.change({proposalName:e.detail.value}); },
-    onToggleTime() {
-      this.change({planned_at:this.data.hasTime ? null : combine(dateOf(null), '09:00')});
-    },
-    onDate(e) { this.change({planned_at:combine(e.detail.value, this.data.timeValue)}); },
-    onTime(e) { this.change({planned_at:combine(this.data.dateValue, e.detail.value)}); },
+    onEnableExact() { this.change({planned_at:combine(this.data.dateValue, this.data.timeValue || '09:00'),planned_date:null,time_text:null}); },
+    onDate(e) { this.change({planned_at:combine(e.detail.value, this.data.timeValue || '09:00'),planned_date:null,time_text:null}); },
+    onDateOnly(e) { this.change({planned_at:null,planned_date:e.detail.value,time_text:null}); },
+    onTime(e) { this.change({planned_at:combine(this.data.dateValue, e.detail.value),planned_date:null,time_text:null}); },
+    onClearTime() { this.change({planned_at:null,planned_date:null,time_text:null}); },
     onRoutine(e) { this.change({routine:Boolean(e.detail.value)}); },
     onRoutineTap() { this.onRoutine({detail:{value:!Boolean(this.properties.value && this.properties.value.routine)}}); }
   }

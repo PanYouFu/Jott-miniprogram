@@ -4,6 +4,7 @@ const items = require('./items');
 const { requireCurrent } = require('./task-guards');
 const { enableRoutineForTask, disableRoutineForTask } = require('./routines');
 const { planned } = require('./commit-review');
+const { describeCalendar } = require('./calendar-capability');
 
 // 先按最终类型决定日期语义，避免关闭重复时把未来日期折回今天。
 function editDetail(input, patch) {
@@ -32,7 +33,7 @@ function changeItem(options, uid, e) {
     names.push('routines');
   }
   if (action === 'updateItem') {
-    fields(e.patch,['planned_at','content','scene_id','routine']);
+    fields(e.patch,['planned_at','planned_date','time_text','content','scene_id','routine']);
     if ('routine' in e.patch) check(typeof e.patch.routine === 'boolean');
     check(Object.keys(e.patch).length);
     planned(e.patch.planned_at);
@@ -74,6 +75,7 @@ function changeItem(options, uid, e) {
       check(typeof e.enabled === 'boolean');
       data = e.enabled ? enableRoutineForTask({...input,routineId:id()}) : disableRoutineForTask(input);
     }
+    data.calendar = describeCalendar({task:data.task, routine:data.routine || null, now});
     const changes = {tasks:[data.task]};
     if (data.routine) changes.routines = state.routines.filter(r=>r._id!==data.routine._id).concat(data.routine);
     return { ids, changes, data };

@@ -2,22 +2,24 @@
 const app = getApp();
 const api = require('../../utils/interaction-api');
 const {createCompletion,completionData} = require('../../utils/item-completion');
-const {bubbleLayout, displayMode, plannedLabel, untilTomorrow} = require('../../utils/scene-layout');
+const {bubbleLayout, displayMode, timeLabel, untilTomorrow} = require('../../utils/scene-layout');
 const {createVoiceSession, ensureRecordPermission, formatDuration, showVoiceError} = require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {hasSeenGestureHint,markGestureHintSeen}=require('../../utils/gesture-hint');
 const {resolveSwipe}=require('../../utils/swipe-navigation');
+const {createPhoneCalendar}=require('../../utils/phone-calendar');
 
 function currentUid() {
   return app.globalData.currentUser && app.globalData.currentUser.uid || '';
 }
 
-function initialView() {
+function initialView(uid='') {
   return {
     theme:getTheme(), scenes:[], sceneTabs:[], items:[], slots:[], sceneId:'', total:0, mode:'list', showScenes:false,
     empty:false, loaded:false, loading:false, error:'', nextCursor:null, gestureHint:false,
     gestureHintText:'左右滑换场景 · 向右滑完成',
-    loadingMore:false, moreError:false, canvasHeight:0, scrollTop:0
+    loadingMore:false, moreError:false, canvasHeight:0, scrollTop:0,
+    uid, calendarResultVisible:false, calendarCandidates:[]
   };
 }
 
@@ -42,13 +44,15 @@ Page({
     syncPageTheme(this);
     this._sequence = 0;
     this._uid = currentUid();
+    this._phoneCalendar = createPhoneCalendar();
+    this.setData({uid:this._uid});
     this._metrics();
     this._voiceTapSuppressUntil = 0;
     this._voiceFinalToken = 0;
     this._completion=createCompletion(this,currentUid);
     this._initVoice();
     if (app.userReady) Promise.resolve(app.userReady).then(()=>{
-      if (!this._unloaded && !this._uid) this._uid=currentUid();
+      if (!this._unloaded && !this._uid) { this._uid=currentUid(); this.setData({uid:this._uid}); }
     }).catch(()=>{});
   },
 
@@ -119,12 +123,12 @@ Page({
   _resetOwner(uid) {
     this._completion.reset();
     this._uid = uid;
-    this.setData(initialView());
+    this.setData(initialView(uid));
   },
 
   _accept(sequence) {
     if (sequence !== this._sequence || !this._visible) return false;
-    if (!this._uid && currentUid()) { this._uid=currentUid(); return true; }
+    if (!this._uid && currentUid()) { this._uid=currentUid(); this.setData({uid:this._uid}); return true; }
     if (currentUid() !== this._uid) {
       this._resetOwner(currentUid());
       this.refresh();
@@ -218,7 +222,7 @@ Page({
   },
 
   _decorate(rows) {
-    return rows.map(t=>({...t,timeText:t.planned_at ? plannedLabel(t.planned_at) : ''}));
+    return rows.map(t=>({...t,timeText:timeLabel(t)}));
   },
 
   _viewportRect() {
@@ -329,9 +333,15 @@ Page({
   },
   onCaptureSaved(e) {
     this.setData({captureVisible:false});
-    this._highlight((e.detail && e.detail.taskIds) || []);
+    const detail=e.detail || {};
+    this._highlight(detail.taskIds || []);
+    const candidates=Array.isArray(detail.calendarCandidates)?detail.calendarCandidates:[];
+    if(candidates.length && this._phoneCalendar.isSupported()){
+      this.setData({calendarCandidates:candidates,calendarResultVisible:true});
+    }
     return this.refresh();
   },
+  onCalendarResultClose(){this.setData({calendarResultVisible:false,calendarCandidates:[]});},
   onDetail(e) {
     markGestureHintSeen();
     if (this.data.gestureHint) this.setData({gestureHint:false});

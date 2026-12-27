@@ -65,4 +65,5 @@
   <item-sheet id="itemSheet" visible="{{detailVisible}}" task-id="{{detailTaskId}}" scenes="{{scenes}}"
     bind:close="onDetailClose" bind:saved="onDetailSaved" bind:deleted="onDetailDeleted"
     bind:completed="onDetailCompleted" bind:missing="onDetailMissing"/>
+  <calendar-result-sheet visible="{{calendarResultVisible}}" candidates="{{calendarCandidates}}" uid="{{uid}}" bind:close="onCalendarResultClose"/>
 </view>

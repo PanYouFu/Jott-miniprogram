@@ -28,4 +28,9 @@
 .confirm-cancel,.danger { min-height:96rpx; border-radius:24rpx; display:flex; align-items:center; justify-content:center; font-size:30rpx; font-weight:500; }
 .confirm-cancel { background:var(--color-card); color:var(--color-text); }
 .danger { background:var(--color-danger); color:#fff; }
+.calendar-box { margin-top:24rpx; }
+.calendar-action { width:100%; min-height:88rpx; border-radius:24rpx; background:var(--color-surface-low); color:var(--color-text); display:flex; align-items:center; justify-content:center; gap:12rpx; font-size:30rpx; font-weight:500; }
+.calendar-action[disabled] { opacity:.55; }
+.calendar-success { margin-top:12rpx; font-size:26rpx; line-height:40rpx; color:var(--color-success); }
+.calendar-error { margin-top:12rpx; font-size:26rpx; line-height:40rpx; color:var(--color-danger); }
 

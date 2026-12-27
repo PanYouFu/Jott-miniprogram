@@ -37,10 +37,10 @@ function classifyTaskGroup(task, now) {
   if (task.kind === 'routine') {
     return task.occurrence_date === today ? 'today' : null;
   }
-  if (!task.planned_at) return 'anytime';
   const planned = toDate(task.planned_at);
-  if (!planned) return 'anytime';
-  const plannedKey = utc8DateKey(planned);
+  const plannedKey = planned ? utc8DateKey(planned)
+    : (typeof task.planned_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.planned_date) ? task.planned_date : null);
+  if (!plannedKey) return 'anytime';
   if (plannedKey < today) return 'past';
   if (plannedKey === today) return 'today';
   if (plannedKey === tomorrow) return 'tomorrow';

@@ -17,6 +17,22 @@ function plannedLabel(value, now = Date.now()) {
   return prefix+' '+new Date(time+OFFSET).toISOString().slice(11,16);
 }
 
+function dateOnlyLabel(value, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return '';
+  const today = dayKey(now);
+  const tomorrow = dayKey(now + DAY);
+  if (value === today) return '今天';
+  if (value === tomorrow) return '明天';
+  return Number(value.slice(5, 7)) + '月' + Number(value.slice(8, 10)) + '日';
+}
+
+function timeLabel(item, now = Date.now()) {
+  if (!item) return '';
+  if (item.planned_at) return plannedLabel(item.planned_at, now);
+  if (item.planned_date) return dateOnlyLabel(item.planned_date, now);
+  return item.time_text || '';
+}
+
 function displayMode(total, choice) {
   if (choice === 'list' || choice === 'bubble') return choice;
   return total <= 5 ? 'bubble' : 'list';
@@ -46,4 +62,4 @@ function bubbleLayout(count, width, available) {
   return {slots,height:Math.max(height,slots[count-1].y+size)};
 }
 
-module.exports = {bubbleLayout,displayMode,dayKey,untilTomorrow,plannedLabel};
+module.exports = {bubbleLayout,displayMode,dayKey,untilTomorrow,plannedLabel,dateOnlyLabel,timeLabel};

@@ -381,8 +381,7 @@ async function main() {
   ok('模型输出条数、单项长度、时间和分类局部收敛', () => {
     const now = new Date('2026-12-17T02:00:00.000Z');
     const items = modelItems(17, {
-      time: '2020-01-01T00:00:00+08:00',
-      timeDisplay: '很久以前',
+      time: {kind:'exact',iso:'2020-01-01T00:00:00+08:00'},
       scene: '工作',
       icon_name: 'not-real-icon',
       emoji: '😀😀😀😀😀😀😀😀😀😀'
@@ -390,20 +389,18 @@ async function main() {
     items[0].content = '字'.repeat(121);
     items[1].scene = {proposalId:'p',name:'购物',icon:null};
     items[1].icon_name = 'package';
-    items[1].time = '2026-12-17T03:00:00+08:00';
-    items[1].timeDisplay = '今天11点';
+    items[1].time = {kind:'exact',iso:'2026-12-17T03:00:00+08:00'};
     const result = policy.normalizeModelOutput({ items }, now);
     assert.strictEqual(result.items.length, 15);
     assert.strictEqual(result.truncated, true);
     assert.strictEqual(result.items[0].content, '字'.repeat(120));
     assert.strictEqual(result.items[0].truncated, true);
-    assert.strictEqual(result.items[0].warning, 'invalid_time');
     assert.strictEqual(result.items[0].scene, null);
     assert.strictEqual(result.items[0].icon_name, null);
     assert.strictEqual(Array.from(result.items[0].emoji).length, 8);
     assert.strictEqual(result.items[1].scene.name, '购物');
     assert.strictEqual(result.items[1].icon_name, 'package');
-    assert.strictEqual(result.items[1].time, '2026-12-17T03:00:00+08:00');
+    assert.strictEqual(result.items[1].planned_at, new Date('2026-12-17T03:00:00+08:00').toISOString());
     assert.ok(result.warnings.includes('output_truncated'));
     assert.ok(result.warnings.includes('invalid_fields'));
     assert.ok(result.warnings.includes('invalid_time'));

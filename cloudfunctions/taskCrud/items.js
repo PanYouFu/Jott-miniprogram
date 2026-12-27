@@ -5,6 +5,7 @@ const { toDate, requireDate, utc8DateKey, utc8Clock } = require('./utc8');
 const { checkSnapshot, requireCurrent } = require('./task-guards');
 const { findSceneOrThrow } = require('./scenes');
 const { plannedAtForDate } = require('./routines');
+const { normalizeExactPlan, normalizePlannedDate, normalizeTimeText } = require('./task-time');
 
 const UNDO_WINDOW_MS = 3000;
 const MAX_CONTENT_CHARS = 500;
@@ -35,7 +36,7 @@ function updateItem(input) {
   if (!task || task.status !== 'pending') {
     throw new DomainError(ERROR_CODES.INVALID_STATE, '只有未完成事项可以编辑');
   }
-  const allowedKeys = new Set(['content', 'planned_at', 'scene_id']);
+  const allowedKeys = new Set(['content', 'planned_at', 'planned_date', 'time_text', 'scene_id']);
   Object.keys(patch).forEach((key) => {
     if (!allowedKeys.has(key)) {
       throw new DomainError(ERROR_CODES.INVALID_ARGUMENT, `不支持编辑字段: ${key}`);
@@ -78,23 +79,33 @@ function updateItem(input) {
     }
   }
 
-  if (Object.prototype.hasOwnProperty.call(patch, 'planned_at')) {
-    let plannedDate = null;
-    if (patch.planned_at !== null && patch.planned_at !== undefined && patch.planned_at !== '') {
-      plannedDate = toDate(patch.planned_at);
-      if (!plannedDate) {
-        throw new DomainError(ERROR_CODES.INVALID_PLANNED_AT, '计划时间非法');
-      }
+  const hasAt = Object.prototype.hasOwnProperty.call(patch, 'planned_at');
+  const hasDate = Object.prototype.hasOwnProperty.call(patch, 'planned_date');
+  const hasText = Object.prototype.hasOwnProperty.call(patch, 'time_text');
+  if (hasAt || hasDate || hasText) {
+    let plannedAt = hasAt ? normalizeExactPlan(patch.planned_at) : toDate(nextTask.planned_at);
+    let plannedDate = hasDate ? normalizePlannedDate(patch.planned_date) : (nextTask.planned_date || null);
+    let timeText = hasText ? normalizeTimeText(patch.time_text) : (nextTask.time_text || null);
+    if (hasAt && plannedAt) { plannedDate = null; timeText = null; }
+    if (hasAt && !plannedAt && !hasDate && !hasText) { plannedDate = null; timeText = null; }
+    if (hasDate && plannedDate) { plannedAt = null; timeText = null; }
+    if (hasText && timeText) { plannedAt = null; plannedDate = null; }
+    if ([plannedAt, plannedDate, timeText].filter(Boolean).length > 1) {
+      throw new DomainError(ERROR_CODES.INVALID_ARGUMENT, '计划时间只能有一种精度');
     }
     if (isRoutine) {
-      const plannedTime = plannedDate ? utc8Clock(plannedDate) : null;
+      const plannedTime = plannedAt ? utc8Clock(plannedAt) : null;
       nextRoutine.planned_time = plannedTime;
       nextTask.planned_at = plannedTime
         ? plannedAtForDate(task.occurrence_date || utc8DateKey(now), plannedTime)
         : null;
+      nextTask.planned_date = null;
+      nextTask.time_text = null;
       routineChanged = true;
     } else {
-      nextTask.planned_at = plannedDate;
+      nextTask.planned_at = plannedAt;
+      nextTask.planned_date = plannedDate;
+      nextTask.time_text = timeText;
     }
   }
 

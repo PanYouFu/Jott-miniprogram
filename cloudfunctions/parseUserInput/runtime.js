@@ -370,8 +370,12 @@ function createParseRuntime(options) {
       });
       if (!response.success) return response;
       const {success,items,...metadata} = response;
-      return {success,data:{...metadata,items:items.map(({time,content,icon_name,emoji,scene,routine})=>({
-        content,planned_at:time ? new Date(time).toISOString() : null,icon_name,emoji,scene,routine:routine===true
+      return {success,data:{...metadata,items:items.map(({content,planned_at,planned_date,time_text,icon_name,emoji,scene,routine})=>({
+        content,
+        planned_at:planned_at ? new Date(planned_at).toISOString() : null,
+        planned_date:planned_date || null,
+        time_text:time_text || null,
+        icon_name,emoji,scene,routine:routine===true
       }))}};
     }
 

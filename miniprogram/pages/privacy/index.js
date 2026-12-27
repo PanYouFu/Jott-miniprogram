@@ -7,7 +7,7 @@ Page({
     theme: getTheme(),
     statusBarHeight: 0,
     saving: false,
-    updatedAt: '2026年12月24日'
+    updatedAt: '2026年12月27日'
   },
 
   onLoad() {

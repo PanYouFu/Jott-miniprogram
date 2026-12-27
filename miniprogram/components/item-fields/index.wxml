@@ -11,16 +11,22 @@
     <jott-icon name="schedule" size="40" color="secondary"/>
     <text class="field-name">计划时间</text>
     <view class="time-controls">
-      <button wx:if="{{!hasTime}}" class="time-set" bindtap="onToggleTime">未设置<jott-icon name="chevron_right" size="36" color="muted"/></button>
-      <block wx:else>
-        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate">
-          <view class="time-chip">{{dateLabel}}</view>
-        </picker>
-        <picker mode="time" value="{{timeValue}}" bindchange="onTime">
-          <view class="time-chip">{{timeValue}}</view>
-        </picker>
-        <button class="time-clear" bindtap="onToggleTime" aria-label="清除时间"><jott-icon name="close" size="28" color="muted"/></button>
+      <block wx:if="{{hasTime}}">
+        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate"><view class="time-chip">{{dateLabel}}</view></picker>
+        <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">{{timeValue}}</view></picker>
+        <button class="time-clear" bindtap="onClearTime" aria-label="清除时间"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
+      <block wx:elif="{{hasDateOnly}}">
+        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">{{dateLabel}}</view></picker>
+        <button class="time-set" bindtap="onEnableExact">指定时刻</button>
+        <button class="time-clear" bindtap="onClearTime" aria-label="清除日期"><jott-icon name="close" size="28" color="muted"/></button>
+      </block>
+      <block wx:elif="{{timeText}}">
+        <text class="time-fuzzy">{{timeText}}</text>
+        <button class="time-set" bindtap="onEnableExact">指定时刻</button>
+        <button class="time-clear" bindtap="onClearTime" aria-label="清除模糊时间"><jott-icon name="close" size="28" color="muted"/></button>
+      </block>
+      <button wx:else class="time-set" bindtap="onEnableExact">未设置<jott-icon name="chevron_right" size="36" color="muted"/></button>
     </view>
   </view>
 

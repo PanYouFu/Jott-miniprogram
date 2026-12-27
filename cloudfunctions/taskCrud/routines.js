@@ -39,6 +39,8 @@ function enableRoutineForTask(input) {
   const nextTask = {
     ...task,
     planned_at: plannedTime ? plannedAtForDate(occurrenceDate, plannedTime) : null,
+    planned_date: null,
+    time_text: null,
     kind: 'routine',
     routine_id: routine._id,
     occurrence_date: occurrenceDate

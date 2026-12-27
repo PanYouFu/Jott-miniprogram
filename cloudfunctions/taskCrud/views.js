@@ -3,6 +3,7 @@ const { snapshot, head, check, scan } = require('./vendor/interaction/operations
 const { findSceneOrThrow, resolveSceneLabel } = require('./scenes');
 const { utc8DateKey, utc8DayStart } = require('./utc8');
 const views = require('./task-views');
+const { describeCalendar } = require('./calendar-capability');
 
 // 在数据库排除仍可撤销的一条，再分页。否则跳页时会多跳一条正式历史。
 async function historyPage(db,uid,e,at) {
@@ -49,8 +50,9 @@ async function view({db,now},uid,e,dateKey) {
     case 'getItem': {
       const task = tasks[0];
       check(task,'NOT_FOUND');
+      const routine = routines.find(r=>r._id===task.routine_id) || null;
       return {...base,task:{...task,sceneLabel:resolveSceneLabel(task,scenes)},
-        routine:routines.find(r=>r._id===task.routine_id) || null,scenes:sceneCatalog()};
+        routine,scenes:sceneCatalog(),calendar:describeCalendar({task, routine, now:at})};
     }
     case 'getHomeView': return {...base,...views.getHomeView(tasks,scenes,at,e.limit),scenes:sceneCatalog()};
   }

@@ -11,6 +11,11 @@
       <view wx:elif="{{task}}">
         <view wx:if="{{conflictNotice}}" class="notice">{{conflictNotice}}</view>
         <item-fields value="{{draft}}" scene-options="{{sceneOptions}}" bind:change="onChange"/>
+        <view wx:if="{{calendar && calendarSupported && !dirty}}" class="calendar-box">
+          <button class="calendar-action" disabled="{{saving || calendarBusy}}" bindtap="onPhoneCalendar" aria-label="{{calendarLabel}}"><jott-icon name="event" size="36" color="primary"/><text>{{calendarBusy?'正在打开手机日历…':calendarLabel}}</text></button>
+          <view wx:if="{{calendarStatus}}" class="calendar-success" aria-live="polite">{{calendarStatus}}</view>
+          <view wx:if="{{calendarError}}" class="calendar-error" aria-live="polite">{{calendarError}}</view>
+        </view>
         <view wx:if="{{error}}" class="error">{{error}}</view>
       </view>
     </scroll-view>

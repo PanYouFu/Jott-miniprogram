@@ -173,7 +173,7 @@ ok('打开与关闭每天重复、编辑同步与删除语义', () => {
     task: enabled.task, routine: enabled.routine,
     patch: {
       content: '  倒湿垃圾  ',
-      planned_at: new Date('2026-12-22T10:30:00.000Z'),
+      planned_at: '2026-12-22T10:30:00.000Z',
       scene_id: 's2'
     },
     scenes: [{ _id: 's1', uid: 'u1', name: '出差' }, { _id: 's2', uid: 'u1', name: '家里' }],

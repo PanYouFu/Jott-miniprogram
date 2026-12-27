@@ -9,7 +9,7 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const {createReminder} = require('../cloudfunctions/remind/runtime');
   const parse = createParseRuntime({...options,env:{DEEPSEEK_API_KEY:'test'},fetchImpl:async()=>({
     ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({items:[{content:'取件',
-      time:'2026-12-22T15:00:00+08:00',scene:{proposalId:'p',name:'出门',icon:null}}]})}}]})
+      time:{kind:'exact',iso:'2026-12-22T15:00:00+08:00'},scene:{proposalId:'p',name:'出门',icon:null}}]})}}]})
   })}).main;
   const ok = async promise=>{
     const value=await promise;

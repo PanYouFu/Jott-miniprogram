@@ -134,7 +134,7 @@ async function write(options,uid,event,names,reduce) {
       await put(tx.collection(TABLE).doc(key('head',uid)),current);
       if (receipt) {
         const result = event.action==='commitReview'
-          ? {taskIds:data.taskIds,createdSceneIds:data.createdSceneIds} : {affectedIds:ids};
+          ? {taskIds:data.taskIds,createdSceneIds:data.createdSceneIds,calendarCandidates:data.calendarCandidates||[]} : {affectedIds:ids};
         await put(ref,{...receipt,result});
       }
       return { ...data,revision:current.revision,sceneRevision:current.sceneRevision };
@@ -148,7 +148,7 @@ function success(data) {
   const allowed = new Set([
     '_id','name','icon','order','origin','created_at','updated_at','content','icon_name','emoji',
     'scene_id','scene_label_snapshot','sceneLabel','kind','routine_id','occurrence_date','created_by',
-    'planned_at','status','completed_at','planned_time','active','date','task_count','summary','sent_at',
+    'planned_at','planned_date','time_text','status','completed_at','planned_time','active','date','task_count','summary','sent_at',
     'error','error_code'
   ]);
   const project = (key,value) => {

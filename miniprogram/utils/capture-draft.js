@@ -1,7 +1,7 @@
 'use strict';
 
 const LIMIT = 500;
-const {plannedLabel} = require('./scene-layout');
+const {timeLabel} = require('./scene-layout');
 const textLength = value => Array.from(String(value || '').trim()).length;
 
 function newRequestId(now = Date.now(), random = Math.random) {
@@ -24,6 +24,8 @@ function newDraft(seed = {}, random = Math.random) {
     clientItemId: seed.clientItemId || `i${Math.floor(random() * 0xffffffff).toString(16)}`,
     content: String(seed.content || ''),
     planned_at: seed.planned_at || null,
+    planned_date: seed.planned_date || null,
+    time_text: seed.time_text || null,
     scene: copyScene(seed.scene),
     routine: Boolean(seed.routine),
     icon_name: seed.icon_name || null,
@@ -35,6 +37,9 @@ function fromParsed(items, options = {}) {
   const random = options.random || Math.random;
   return (Array.isArray(items) ? items : []).map(item => newDraft({
     ...item,
+    planned_at: item.planned_at || null,
+    planned_date: item.planned_date || null,
+    time_text: item.time_text || null,
     routine: Boolean(options.daily || item.routine),
     scene: copyScene(item.scene) || (options.sceneId ? {id: options.sceneId} : null)
   }, random));
@@ -52,6 +57,12 @@ function patchDrafts(drafts, id, patch) {
       }
       const next = {...draft, ...patch};
       if ('scene' in patch) next.scene = copyScene(patch.scene);
+      const has = key => Object.prototype.hasOwnProperty.call(patch, key);
+      if (has('planned_at') && patch.planned_at) { next.planned_date = null; next.time_text = null; }
+      else if (has('planned_at') && !has('planned_date') && !has('time_text')) { next.planned_date = null; next.time_text = null; }
+      if (has('planned_date') && patch.planned_date) { next.planned_at = null; next.time_text = null; }
+      if (has('time_text') && patch.time_text) { next.planned_at = null; next.planned_date = null; }
+      if (next.routine) { next.planned_date = null; next.time_text = null; }
       return next;
     }
     if (patch.proposalName !== undefined && proposalId
@@ -82,7 +93,7 @@ function decorateDrafts(drafts, scenes, now = Date.now()) {
     const newScene = Boolean(scene && scene.proposalId);
     const sceneLabel = !scene ? '未归类'
       : newScene ? `${scene.name || '未命名'} · 新场景` : names.get(scene.id) || '已选场景';
-    return {...draft, sceneLabel, newScene, timeLabel: draft.planned_at ? plannedLabel(draft.planned_at, now) : ''};
+    return {...draft, sceneLabel, newScene, timeLabel: timeLabel(draft, now)};
   });
 }
 
@@ -106,6 +117,12 @@ function validateDrafts(drafts) {
     if (draft.planned_at !== null && !Number.isFinite(Date.parse(draft.planned_at))) {
       return {ok: false, invalidId: draft.clientItemId, error: '计划时间无效，请重新选择'};
     }
+    if (draft.planned_date && !/^\d{4}-\d{2}-\d{2}$/.test(draft.planned_date)) {
+      return {ok: false, invalidId: draft.clientItemId, error: '计划日期无效，请重新选择'};
+    }
+    if ([draft.planned_at || null, draft.planned_date || null, draft.time_text || null].filter(Boolean).length > 1) {
+      return {ok: false, invalidId: draft.clientItemId, error: '计划时间只能保留一种精度'};
+    }
     if (draft.scene && draft.scene.proposalId) {
       const name = draft.scene.name.trim();
       if (!name || Array.from(name).length > 10 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(name)) {
@@ -123,6 +140,8 @@ function validateDrafts(drafts) {
     clientItemId: draft.clientItemId,
     content: draft.content.trim(),
     planned_at: draft.planned_at ? new Date(draft.planned_at).toISOString() : null,
+    planned_date: draft.routine ? null : (draft.planned_date || null),
+    time_text: draft.routine ? null : (draft.time_text || null),
     scene: draft.scene && draft.scene.proposalId
       ? {proposalId: draft.scene.proposalId, name: draft.scene.name.trim(), icon: draft.scene.icon || null}
       : copyScene(draft.scene),
@@ -137,7 +156,7 @@ function warningText(warnings) {
     output_truncated: '内容较多，只整理了前 15 项，可以再补一条',
     item_truncated: '有一条内容较长，请检查后再记下',
     invalid_fields: '有些内容没识别清楚，请检查场景和时间',
-    invalid_time: '有些时间没识别清楚，请检查后选择'
+    invalid_time: '有些时间不够明确，已按原文保留，未设置具体时刻'
   };
   return (Array.isArray(warnings) ? warnings : []).map(code => messages[code]).filter(Boolean);
 }
@@ -147,7 +166,7 @@ function reviewFor(originalDrafts, drafts, source, sceneIds) {
   const allowed = new Set(sceneIds || []);
   const originals = new Map(originalDrafts.map((draft, index) => [draft.clientItemId, {draft, index}]));
   const current = new Map(drafts.map(draft => [draft.clientItemId, draft]));
-  const fields = draft => JSON.stringify([draft.content.trim(), draft.planned_at, draft.scene, draft.routine]);
+  const fields = draft => JSON.stringify([draft.content.trim(), draft.planned_at, draft.planned_date, draft.time_text, draft.scene, draft.routine]);
   let accepted = 0, rejected = 0, edited = 0;
   const items = [];
   originalDrafts.forEach((draft, index) => {
@@ -162,7 +181,7 @@ function reviewFor(originalDrafts, drafts, source, sceneIds) {
     if (change) edited += 1;
     const scene = now.scene && allowed.has(now.scene.id) ? now.scene.id : null;
     items.push({suggestionIndex: index, outcome: change ? 'accepted_edited' : 'accepted',
-      sceneId: scene, iconName: now.icon_name || null, hasTime: Boolean(now.planned_at)});
+      sceneId: scene, iconName: now.icon_name || null, hasTime: Boolean(now.planned_at || now.planned_date)});
   });
   const manualAdded = drafts.filter(draft => !originals.has(draft.clientItemId)).length;
   return {

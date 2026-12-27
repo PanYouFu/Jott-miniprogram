@@ -2,7 +2,8 @@
   "usingComponents": {
     "memory-item": "../../components/memory-item/index",
     "capture-sheet": "../../components/capture-sheet/index",
-    "item-sheet": "../../components/item-sheet/index"
+    "item-sheet": "../../components/item-sheet/index",
+    "calendar-result-sheet": "../../components/calendar-result-sheet/index"
   },
   "navigationStyle": "custom",
   "disableScroll": true
