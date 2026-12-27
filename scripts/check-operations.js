@@ -8,8 +8,8 @@ const { write } = require('../shared/interaction/operations');
   // 幂等回执不再依赖 INTERACTION_OPERATION_KEY。下面的并发与重放断言均在无密钥配置下运行。
   const limited = setup();
   limited.db.maxWrites = 2;
-  assert.equal((await limited.task()(limited.request('createScene',{name:'测试'}))).code,'TRANSACTION_TOO_LARGE');
-  assert.equal(limited.db.getCollection('scenes').length,0);
+  assert.equal((await limited.task()(limited.request('createChecklist',{name:'测试',items:[{content:'一项'}]}))).code,'TRANSACTION_TOO_LARGE');
+  assert.equal(limited.db.getCollection('checklists').length,0);
   const pair = await Promise.all([run(),run()]);
   assert.equal(pair.filter(x => x.idempotent).length, 1);
   await assert.rejects(run(UID_A,{...event,action:'other'}), {code:'CONFLICT'});
@@ -26,7 +26,7 @@ const { write } = require('../shared/interaction/operations');
   f.advance(1);
   f.db.collections.delete('interaction_operations');
   await assert.rejects(run(), {code:'REQUEST_EXPIRED'});
-  for (const name of ['tasks','routines','scenes','daily_review_logs','daily_review_settings','interaction_operations']) {
+  for (const name of ['tasks','routines','checklists','checklist_runs','scenes','daily_review_logs','daily_review_settings','interaction_operations']) {
     assert.deepEqual(require('../cloudbase/database/rules/'+name+'.json'), { read:false,write:false });
   }
   console.log('operations passed');

@@ -1,0 +1,21 @@
+<view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
+  <view class="sheet" role="dialog" aria-label="管理清单">
+    <view class="head"><view class="spacer"></view><view class="handle"></view><button class="close" disabled="{{saving}}" bindtap="close" aria-label="关闭"><jott-icon name="close" size="44" color="secondary"/></button></view>
+    <scroll-view scroll-y class="body">
+      <view wx:if="{{loading}}" class="state">正在读取…</view>
+      <view wx:elif="{{error}}" class="state"><view>{{error}}</view><button class="retry" bindtap="close">关闭</button></view>
+      <view wx:elif="{{checklist}}">
+        <view class="title">管理清单</view>
+        <view wx:if="{{hasActiveRun}}" class="notice">这份清单正在进行核对，改名和条目增删会同步到当前核对；已结束的记录不受影响。</view>
+        <view class="field-label">清单名称</view>
+        <view class="name-row"><input class="name-input" value="{{name}}" maxlength="20" bindinput="onName" aria-label="清单名称"/><button class="small-btn" disabled="{{saving || !nameDirty}}" bindtap="onRename">保存名称</button></view>
+        <view class="field-label">条目 · {{checklist.items.length}} 项</view>
+        <view wx:for="{{checklist.items}}" wx:key="itemId" class="item-row"><text class="item-text">{{item.content}}</text><button class="icon-btn" disabled="{{saving}}" data-id="{{item.itemId}}" bindtap="onDeleteItem" aria-label="删除 {{item.content}}"><jott-icon name="delete_outline" size="32" color="muted"/></button></view>
+        <view class="add-row"><input class="item-input" value="{{newItem}}" maxlength="120" placeholder="添加一项" bindinput="onNewItem" aria-label="新条目"/><button class="small-btn" disabled="{{saving || !canAdd}}" bindtap="onAddItem"><jott-icon name="add" size="28" color="primary"/>添加</button></view>
+        <view wx:if="{{actionError}}" class="error" aria-live="polite">{{actionError}}</view>
+        <view wx:if="{{!confirmDelete}}" class="danger-zone"><button class="delete-link" disabled="{{saving}}" bindtap="onAskDelete"><jott-icon name="delete_outline" size="32" color="danger"/><text>删除这份清单</text></button></view>
+        <view wx:else class="confirm"><view class="confirm-copy">删除后无法再开始核对；过去的清单记录会保留。当前尚未结束的核对将停止。</view><view class="confirm-actions"><button class="cancel-btn" disabled="{{saving}}" bindtap="onCancelDelete">取消</button><button class="danger-btn" disabled="{{saving}}" bindtap="onConfirmDelete">{{saving?savingText:'确认删除'}}</button></view></view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

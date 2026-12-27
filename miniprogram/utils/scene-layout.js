@@ -26,6 +26,7 @@ function dateOnlyLabel(value, now = Date.now()) {
   return Number(value.slice(5, 7)) + '月' + Number(value.slice(8, 10)) + '日';
 }
 
+// 仅用于展示；日历资格始终以服务端 calendar 描述为准。
 function timeLabel(item, now = Date.now()) {
   if (!item) return '';
   if (item.planned_at) return plannedLabel(item.planned_at, now);

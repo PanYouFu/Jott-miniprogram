@@ -512,29 +512,33 @@ async function main() {
     assert.ok(wxml.includes('capture-bind:touchend="onVoiceTouchEnd"'));
     assert.ok(wxml.includes('bindtouchend="onVoiceTouchEnd"'));
     assert.ok(wxml.includes('<voice-capture'));
-    assert.ok(wxml.includes('wx:if="{{showScenes}}"'));
-    assert.ok(wxml.includes('wx:if="{{empty}}"'));
+    assert.ok(wxml.includes('aria-label="一级空间切换"'));
+    assert.ok(wxml.includes("tab==='now'"));
+    assert.ok(wxml.includes("tab==='checklists'"));
     assert.ok(wxml.includes('<capture-sheet'));
     assert.ok(wxml.includes('<item-sheet'));
     assert.ok(wxml.includes('wx:if="{{undoVisible}}"'));
     assert.strictEqual(wxml.includes('reminderCardVisible'), false);
-    assert.strictEqual(wxml.includes('出门'), false);
+    assert.strictEqual(wxml.includes('场景'), false);
+    assert.strictEqual(wxml.includes('showScenes'), false);
 
     const js = fs.readFileSync(
       path.join(ROOT, 'miniprogram/pages/home/index.js'),
       'utf8'
     );
     assert.ok(js.includes("api.task('getHomeView')"));
-    assert.ok(js.includes("api.task('getSceneView'"));
-    assert.ok(js.includes('startCapture(false'));
+    assert.ok(js.includes("api.task('getChecklists')"));
+    assert.ok(js.includes("context:'checklistCreate'"));
+    assert.strictEqual(js.includes('getSceneView'), false);
     assert.strictEqual(js.includes('loadReminderCard'), false);
     assert.strictEqual(js.includes('getSceneStatus'), false);
 
     const {getHomeView} = require('../cloudfunctions/taskCrud/task-views');
     const tasks = Array.from({length:7},(_,i)=>({_id:String(i),uid:'a',kind:'oneoff',status:'pending'}));
-    const home = getHomeView(tasks,[],new Date());
+    const home = getHomeView(tasks,new Date());
     assert.strictEqual(home.total,7);
-    assert.strictEqual(home.items.length,5);
+    assert.strictEqual(home.items.length,7);
+    assert.strictEqual(getHomeView(tasks,new Date(),5).items.length,5);
   });
 
   ok('语音层按 P05a 展示状态、取消区与麦克风底座', () => {

@@ -3,18 +3,17 @@ const { id, check, fields, write } = require('./vendor/interaction/operations');
 const items = require('./items');
 const { requireCurrent } = require('./task-guards');
 const { enableRoutineForTask, disableRoutineForTask } = require('./routines');
-const { planned } = require('./commit-review');
 const { describeCalendar } = require('./calendar-capability');
 
 // 先按最终类型决定日期语义，避免关闭重复时把未来日期折回今天。
 function editDetail(input, patch) {
   const {routine: repeat, ...fieldsToEdit} = patch;
-  const {task, now, scenes} = input;
+  const {task, now} = input;
   const repeating = task.kind === 'routine';
   if (repeating && repeat === false) {
     check(input.routine?.active, 'INVALID_STATE');
     const stopped = disableRoutineForTask(input);
-    const edited = items.updateItem({task:stopped.task, now, scenes, patch:fieldsToEdit});
+    const edited = items.updateItem({task:stopped.task, now, patch:fieldsToEdit});
     return {task:edited.task, routine:stopped.routine};
   }
   const edited = items.updateItem({...input, patch:fieldsToEdit});
@@ -33,11 +32,9 @@ function changeItem(options, uid, e) {
     names.push('routines');
   }
   if (action === 'updateItem') {
-    fields(e.patch,['planned_at','planned_date','time_text','content','scene_id','routine']);
+    fields(e.patch,['planned_at','planned_date','time_text','content','routine']);
     if ('routine' in e.patch) check(typeof e.patch.routine === 'boolean');
     check(Object.keys(e.patch).length);
-    planned(e.patch.planned_at);
-    names.push('scenes');
   }
   return write(options,uid,e,names,(state,now,head) => {
     const task = state.tasks[0];

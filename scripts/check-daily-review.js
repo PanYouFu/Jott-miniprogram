@@ -6,6 +6,7 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const call = task();
   const other = task(OPENID_B);
   const {createReminder} = require('../cloudfunctions/remind/runtime');
+  const {selectDailyReviewContent} = require('../cloudfunctions/remind/daily-review');
   const client = createReminder(options).main;
   const sends=[];
   const cloud = cloudFor(null,sends);
@@ -19,6 +20,21 @@ const { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor } = require('./fixture
   const tick = ()=>timer(event);
   const reserve = time=>client(request('reserveDailyReview',{time}));
   const settings = async()=> (await client({action:'getDailyReviewSettings'})).data;
+  {
+    const selection=selectDailyReviewContent({now:new Date('2026-12-22T04:00:00Z'),tasks:[
+      {kind:'oneoff',status:'pending',planned_at:'2026-12-21T02:00:00Z'},
+      {kind:'oneoff',status:'pending',planned_date:'2026-12-22'},
+      {kind:'routine',status:'pending',occurrence_date:'2026-12-22'},
+      {kind:'oneoff',status:'pending',planned_at:'2026-12-23T02:00:00Z'},
+      {kind:'oneoff',status:'pending',planned_date:'2026-12-23'},
+      {kind:'oneoff',status:'pending',planned_date:'2026-12-24'},
+      {kind:'oneoff',status:'pending',planned_at:null,planned_date:null,time_text:'周末'},
+      {kind:'oneoff',status:'done',planned_date:'2026-12-22'}
+    ]});
+    assert.equal(selection.todayCount,3,'以往/今天（含仅日期）及今天日常计入今天');
+    assert.equal(selection.tomorrowCount,2,'仅明天（含仅日期）计入明天');
+    assert.equal(selection.summary,'今天 3 件，明天 2 件');
+  }
   assert.equal((await settings()).settings.time,'20:30');
   assert.equal((await client(event)).success,false);
   cloud.getWXContext=()=>({...context,OPENID:OPENID_A,SOURCE:'wx_client'});

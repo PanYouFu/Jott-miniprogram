@@ -133,9 +133,9 @@ find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -prin
 ## 8. 时间 / 时区（F2 / F6 / F7）
 
 - **小程序端**：`utils/scene-layout.js` 负责 UTC+8 自然日键 `dayKey`、`plannedLabel` 与明天零点倒计时；每日回看文案由 `utils/daily-review.js` 的 `nextReviewAt/slotWord/describeReview/digestBar` 计算。
-- **云端**：`cloudfunctions/taskCrud/time.js` 的 `parseRemindAt()` 把无时区输入按 UTC+8 解释，带 `Z` / `+08:00` 按绝对时间；`daily-review` 按 UTC+8 选择今天与明天的事项。
+- **云端**：`cloudfunctions/taskCrud/utc8.js` 统一计算 UTC+8 日期键、日界与钟点；`remind/daily-review.js` 按 UTC+8 的 `planned_at` / `planned_date` 分类今天与明天的事项。
 - **AI**：`parseUserInput/prompt.js` 的当前时间按 UTC+8 给出，模型输出带时区的 ISO；`policy.js` 归一化 `planned_at` 与 `routine`，客户端 `utils/capture-draft.js` 直接保留服务端时间与日常标记。
-- **排查**：`scripts/check-time.js` 覆盖 scene-layout 的 UTC+8 与云端兜底解析；`check-daily-review-client.js`、`check-daily-review.js` 覆盖回看时间与状态；改动时间逻辑后先跑它们。
+- **排查**：`scripts/check-time.js` 覆盖 scene-layout 的 UTC+8；`check-daily-review-client.js`、`check-daily-review.js` 覆盖回看时间、分类口径与状态；改动时间逻辑后先跑它们。
 
 ---
 
@@ -167,7 +167,7 @@ find miniprogram cloudfunctions -name '*.js' -not -path '*/node_modules/*' -prin
 
 - 首页初次进入：过去先等账号预热，再并行读视图与场景；现在业务视图与账号预热并行，且响应自带场景目录，业务云函数只调一次。
 - 全部与历史：首屏业务读取与账号预热并行，不再串行相加。
-- 场景切换和详情打开：视图响应带场景目录，只调 `getSceneView` / `getItem`，不再追加 `getScenes`。
+- 2026-12-27 起场景接口退场：首页「现在」只调 `getHomeView`、「清单」调 `getChecklists`；详情只调 `getItem`（含日历能力）；清单页调 `getChecklistRun`。保存结果层日历经 `calendar-result-sheet` 调系统 API，不经云函数。以上为本地实现，云端部署后仍需按真实网络复测。
 - 无启用日常的账号：当天物化跳过事务；自动数据回收按云函数实例、用户、日期节流，避免每次打开都扫两遍清理集合。
 - 全部页视口测量与数据请求并行，测量只校准气泡坐标，不再挡住网络请求。
 - 已有微信身份的业务调用改为直接只读 identity/user，只有首次建号才进入并发事务；此前每次调用都开事务，是剩余等待的重要来源。

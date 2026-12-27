@@ -6,7 +6,6 @@ Component({
     item: {type:Object,value:null},
     bubble: Boolean,
     diameter: Number,
-    inScene: Boolean,
     inlineMeta: Boolean,
     highlighted: Boolean,
     busy: Boolean

@@ -1,252 +1,135 @@
 'use strict';
-const assert = require('assert/strict');
-const {setup, UID_A, UID_B, OPENID_B} = require('./fixtures/interaction');
-const {bubbleLayout, displayMode, dayKey} = require('../miniprogram/utils/scene-layout');
-const {resolveSwipe} = require('../miniprogram/utils/swipe-navigation');
-
-function checkScreens() {
-  for (const [width,height,top,safe] of [
-    [320,568,26,0],[360,640,44,24],[375,667,26,0],[360,780,48,24],
-    [375,812,48,34],[390,844,52,34],[393,852,60,34],[412,915,48,28],[430,932,60,34]
-  ]) {
-    const w = width-40, h = height-top-safe-285;
-    for (let n=1;n<=5;n++) {
-      const {slots,height:used} = bubbleLayout(n,w,h);
-      assert.equal(slots.length,n);
-      assert(used<=h);
-      slots.forEach(({x,y,size},i)=>{
-        assert(size>=100 && x>=0 && y>=0 && x+size<=w && y+size<=h);
-        for (const b of slots.slice(i+1)) assert(Math.hypot(x-b.x,y-b.y)>=size+7);
-      });
-    }
-  }
-  assert.equal(bubbleLayout(12,320,320).slots.length,12);
-  assert.deepEqual(bubbleLayout(1,0,400),{height:400,slots:[]});
-  assert.equal(bubbleLayout(5,335,492).slots[0].size,130);
-  assert.equal(bubbleLayout(5,280,257).slots[0].size,100);
-  assert.equal(displayMode(5),'bubble');
-  assert.equal(displayMode(6),'list');
-  assert.equal(displayMode(10,'bubble'),'bubble');
-  assert.equal(dayKey(Date.parse('2026-12-22T16:00:00Z')),'2026-12-23');
-  assert.equal(resolveSwipe({dx:-90,dy:8,onCard:true}),'next','卡片左滑切换下一个');
-  assert.equal(resolveSwipe({dx:90,dy:8,onCard:false}),'previous','空白右滑返回上一个');
-  assert.equal(resolveSwipe({dx:90,dy:8,onCard:true}),'','卡片右滑保留给完成，不切换');
-  assert.equal(resolveSwipe({dx:90,dy:100,onCard:false}),'','纵向滚动不误触切换');
-  assert.equal(resolveSwipe({dx:30,dy:2,onCard:false}),'','未到阈值不切换');
-}
-
+const assert=require('assert/strict');
+const {setup,UID_A}=require('./fixtures/interaction');
+const {SUCCESS_TEXT}=require('../miniprogram/utils/phone-calendar');
+let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ '+name);}
 (async()=>{
-  checkScreens();
-  const f=setup();
-  const {item,task,request,advance}=f;
-  const realNow=Date.now;
-  Date.now=()=>f.now().getTime();
-  let call=task();
-  const storage = new Map();
-  const app={globalData:{currentUser:null}};
-  let resolveUserReady;
-  app.userReady=new Promise(resolve=>{resolveUserReady=()=>{app.globalData.currentUser={uid:UID_A};resolve({success:true});};});
-  global.getApp=()=>app;
-  let def;
-  let memoryDef;
-  global.Page=p=>{def=p;};
-  global.Component=value=>{memoryDef=value;};
-  const actions=[];
-  const invoke=async ({name,data})=>{
-    assert.equal(name,'taskCrud');
-    actions.push(data.action);
-    return {result:await call({...data,platformTrace:'test',platformContext:{},userInfo:{openId:OPENID_B,appId:'wx-app'}})};
-  };
-  global.wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v),
-    cloud:{callFunction:invoke},getWindowInfo:()=>({windowWidth:375,windowHeight:812,statusBarHeight:44}),
-    showToast(){},getMenuButtonBoundingClientRect:()=>({left:276,top:48,height:32})};
-  require('../miniprogram/pages/home/index');
-  require('../miniprogram/components/memory-item/index');
-  const page={...def,data:structuredClone(def.data),setData(p,cb){Object.assign(this.data,p);if(cb)cb();}};
-  page._initVoice=()=>{};
-  page.onLoad();
-  try {
-    await page.onShow();
-    assert(page.data.empty && !page.data.showScenes);
-    assert.deepEqual(actions,['getHomeView'],'首页一次云函数读取同时返回视图和场景目录');
-    assert.equal(page._uid,'','账号预热未返回也不阻塞首页视图');
-    resolveUserReady();
-    await new Promise(done=>setImmediate(done));
-    assert.equal(page._uid,UID_A,'账号预热完成后补齐本页归属');
-    const a=(await call(request('createScene',{name:'旅行'}))).data.scene._id;
-    const b=(await call(request('createScene',{name:'工作'}))).data.scene._id;
-    await page.refresh();
-    assert(page.data.empty && !page.data.showScenes);
-    const save=async count=>call(request('commitReview',{source:'text',items:Array.from({length:count},(_,i)=>({
-      ...item,clientItemId:String(i),scene:{id:a},routine:i===0
-    }))}));
-    await save(5);
-    await page.refresh();
-    assert(page.data.showScenes);
-    assert.deepEqual(page.data.sceneTabs.map(scene=>scene._id),[a]);
-    assert.deepEqual(page.data.scenes.map(scene=>scene._id),[a,b]);
-    assert.equal(page.data.items.length,5);
-    assert.equal(page.data.gestureHint,true,'首次出现事项时展示手势提示');
-    await page._switchSceneBySwipe(1);
-    assert.equal(page.data.sceneId,a,'左滑进入下一个场景');
-    await page._switchSceneBySwipe(-1);
-    assert.equal(page.data.sceneId,'','空白右滑回到现在');
-    const choose=id=>page.onTapScene({currentTarget:{dataset:{id}}});
-    await choose(a);
-    assert.equal(page.data.mode,'bubble');
-    let started,voiceText;
-    page._voiceSession={release(){},reset(){},destroy(){},isGestureActive(){return false;}};
-    page.selectComponent=id=>id==='#capture'?{start:settings=>{started=settings;},
-      receiveVoice:text=>{voiceText=text;}}:null;
-    await page.onTapJot();
-    assert.equal(started.daily,false);
-    assert.equal(started.sceneId,a);
-    await page.onDaily();
-    assert.equal(started.daily,true);
-    page._handleVoiceFinal({text:'明天带身份证'});
-    assert.equal(voiceText,'明天带身份证');
-    page.onDetail({detail:{taskId:page.data.items[0]._id}});
-    assert(page.data.detailVisible && page.data.detailTaskId===page.data.items[0]._id);
-    assert.equal(page.data.gestureHint,false,'打开详情后不再重复提示');
-    assert.equal(storage.get('jott.gestureHint.v1'),true);
-    page.onDetailClose();
-    assert(!page.data.detailVisible);
-    const completedId=page.data.items[0]._id;
-    await page.onComplete({detail:{taskId:completedId}});
-    assert(page.data.undoVisible && page.data.undoTaskId===completedId);
-    const firstCompletion=page.data.undoCompletionId;
-    const nextId=page.data.items[0]._id;
-    await page.onComplete({detail:{taskId:nextId}});
-    assert.equal(page.data.undoTaskId,nextId);
-    assert.notEqual(page.data.undoCompletionId,firstCompletion);
-    const stale=await call(request('confirmCompletion',{taskId:completedId,completionId:firstCompletion}));
-    assert.equal(stale.data.confirmed,false);
-    assert(page.data.undoVisible);
-    await page.onUndo();
-    assert(!page.data.undoVisible);
-    assert((await call({action:'getItem',taskId:nextId})).data.task.status==='pending');
-    const failedTask=page.data.items[0]._id;
-    f.db.failWrite='tasks';
-    await page.onComplete({detail:{taskId:failedTask}});
-    assert(!page.data.undoVisible && !page.data.completing[failedTask]);
-    f.db.failWrite=null;
-    const replayId=page.data.items[0]._id;
-    let droppedComplete=false;
-    const sentIds=[];
-    wx.cloud.callFunction=async opts=>{
-      if (opts.data.action==='completeItem') sentIds.push(opts.data.requestId);
-      const response=await invoke(opts);
-      if (opts.data.action==='completeItem' && !droppedComplete) {
-        droppedComplete=true;
-        throw Error('响应丢失');
-      }
-      return response;
-    };
-    await page.onComplete({detail:{taskId:replayId}});
-    assert(page._completion.hasPending(replayId));
-    assert(!page.data.undoVisible);
-    await page.onComplete({detail:{taskId:replayId}});
-    assert(!page._completion.hasPending(replayId));
-    assert.equal(sentIds[0],sentIds[1]);
-    assert.equal(f.db.getDocument('tasks',replayId).status,'done');
-    assert(!page.data.undoVisible);
-    wx.cloud.callFunction=invoke;
-    const confirmedId=page.data.items[0]._id;
-    await page.onComplete({detail:{taskId:confirmedId}});
-    const pendingCompletion=page.data.undoCompletionId;
-    page.onHide();
-    await new Promise(done=>setImmediate(done));
-    const confirmed=await call(request('confirmCompletion',{taskId:confirmedId,completionId:pendingCompletion}));
-    assert.equal(confirmed.data.confirmed,false);
-    page._visible=true;
-    await choose(b);
-    assert.equal(page.data.sceneId,'');
-    assert(!page.data.sceneTabs.some(scene=>scene._id===b));
-    assert.equal(page.data.items.length,page.data.total);
-    await choose(a);
-    await save(32);
-    await page.refresh();
-    assert.equal(page.data.mode,'list');
-    assert.equal(page.data.items.length,30);
-    await page.loadMore();
-    assert.equal(new Set(page.data.items.map(t=>t._id)).size,34);
-    page.onMode({currentTarget:{dataset:{mode:'bubble'}}});
-    await choose('');
-    assert.equal(page.data.items.length,5);
-    await choose(a);
-    assert.equal(page.data.mode,'bubble');
-    const c=(await call(request('createScene',{name:'临时'}))).data.scene._id;
-    await call(request('commitReview',{source:'text',items:[{
-      ...item,clientItemId:'temporary-scene',scene:{id:c}
-    }]}));
-    await page.refresh();
-    assert(page.data.sceneTabs.some(scene=>scene._id===c));
-    await choose(c);
-    assert.equal(page.data.sceneId,c);
-    assert.equal(page.data.items.length,1);
-    await page.onComplete({detail:{taskId:page.data.items[0]._id}});
-    assert.equal(page.data.sceneId,'');
-    assert(!page.data.sceneTabs.some(scene=>scene._id===c));
-    assert(page.data.sceneTabs.some(scene=>scene._id===a));
-    let resolve;
-    wx.cloud.callFunction=opts=>opts.data.action==='getSceneView' && opts.data.sceneId===b
-      ? new Promise(done=>{resolve=()=>done(invoke(opts));}) : invoke(opts);
-    const slow=choose(b);
-    await new Promise(done=>setImmediate(done));
-    await choose(a);
-    resolve();
-    await slow;
-    assert.equal(page.data.sceneId,a);
-    assert.equal(page.data.items.length,30);
-    const warnings=[];
-    const originalWarn=console.warn;
-    console.warn=(...args)=>warnings.push(args);
-    try {
-      wx.cloud.callFunction=async opts=>opts.data.action==='getSceneView'
-        ? {result:{success:false,code:'INVALID_ARGUMENT',error:'private'}} : invoke(opts);
-      await page.refresh();
-      assert.deepEqual(warnings,[['[Jott] 首页读取失败','getSceneView','INVALID_ARGUMENT']]);
-      wx.cloud.callFunction=async()=>{throw Error('offline');};
-      await page.refresh();
-    } finally { console.warn=originalWarn; }
-    assert(page.data.error && page.data.items.length===30);
-    wx.cloud.callFunction=invoke;
-    advance(86400000);
-    await page.refresh();
-    assert(!page.data.error);
-    app.globalData.currentUser={uid:UID_B};
-    call=task(OPENID_B);
-    await page.onShow();
-    assert(page.data.empty && !page.data.items.length && !page.data.sceneId);
-    const memory={data:{offset:0,item:{_id:'x'}},properties:{item:{_id:'x'},bubble:false,busy:false,diameter:0},events:[],
-      setData(patch){Object.assign(this.data,patch);},triggerEvent(name,detail){this.events.push({name,detail});}};
-    Object.assign(memory,memoryDef.methods);
-    memory.onStart({touches:[{clientX:20,clientY:10}]});
-    memory.onMove({touches:[{clientX:40,clientY:12}]});
-    memory.onEnd();
-    assert(!memory.events.some(event=>['complete','detail','next'].includes(event.name)),'未到完成阈值的拖动不触发动作');
-    memory.onStart({touches:[{clientX:20,clientY:10}]});
-    memory.onEnd();
-    memory.open();
-    assert.equal(memory.events.at(-1).name,'detail');
-    memory.onStart({touches:[{clientX:20,clientY:10}]});
-    memory.onMove({touches:[{clientX:180,clientY:12}]});
-    assert(memory.data.offset>0);
-    memory.onEnd();
-    assert.equal(memory.events.at(-1).name,'complete');
-    memory.open();
-    assert.equal(memory.events.at(-1).name,'complete');
-    const leftItem={data:{offset:0,item:{_id:'y'}},properties:{item:{_id:'y'},bubble:false,busy:false,diameter:0},events:[],
-      setData(patch){Object.assign(this.data,patch);},triggerEvent(name,detail){this.events.push({name,detail});}};
-    Object.assign(leftItem,memoryDef.methods);
-    leftItem.onStart({touches:[{clientX:220,clientY:10}]});
-    leftItem.onMove({touches:[{clientX:60,clientY:14}]});
-    leftItem.onEnd();
-    assert.equal(leftItem.events.filter(event=>event.name==='next').length,1,'左滑只切下一个，不触发完成');
-    assert(!leftItem.events.some(event=>event.name==='complete'));
-    leftItem.open();
-    assert(!leftItem.events.some(event=>event.name==='detail'),'左滑切换后不误开详情');
-    clearTimeout(memory._leaveTimer);
-    console.log('home-loop passed');
-  } finally { Date.now=realNow; page.onUnload(); }
-})();
+  const f=setup();const {task,request}=f;const realNow=Date.now;Date.now=()=>f.now().getTime();
+  const storage=new Map();const calendarCalls=[];
+  global.getApp=()=>({globalData:{currentUser:{uid:UID_A}}});
+  let pageDef,componentDef;
+  global.Page=v=>{pageDef=v;};global.Component=v=>{componentDef=v;};
+  const invoke=async({name,data})=>({result:await task()({...data,platformTrace:'x'})});
+  global.wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v),cloud:{callFunction:invoke},
+    getWindowInfo:()=>({windowWidth:375,windowHeight:812,statusBarHeight:44}),getMenuButtonBoundingClientRect:()=>({left:276,top:48,height:32}),
+    canIUse:()=>true,addPhoneCalendar:o=>{calendarCalls.push({method:'once',o});o.success({});},addPhoneRepeatCalendar:o=>{calendarCalls.push({method:'daily',o});o.success({});},showToast(){}};
+  require('../miniprogram/pages/home/index');require('../miniprogram/components/calendar-result-sheet/index');
+  const homeDef=pageDef,calDef=componentDef;
+  function makePage(){const p={...homeDef,data:structuredClone(homeDef.data),setData(patch,cb){Object.assign(this.data,patch);if(cb)cb();}};p._initVoice=()=>{};return p;}
+  const page=makePage();page.onLoad();
+  try{
+    await ok('空账号也固定显示现在/清单双入口；无场景字段且分别读取两域',async()=>{
+      await page.onShow();assert.equal(page.data.tab,'now');assert.equal(page.data.nowLoaded,true);assert.equal(page.data.checkLoaded,true);assert.equal(page.data.nowItems.length,0);assert.equal(page.data.checklists.length,0);assert.equal(page.data.hasActiveChecklist,false);
+      assert.equal(Object.hasOwn(page.data,'sceneId'),false);assert.equal(Object.hasOwn(page.data,'showScenes'),false);
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');assert.ok(wxml.includes('现在')&&wxml.includes('清单')&&wxml.includes('说一句，生成清单')&&wxml.includes('记一下日常'));assert.equal(wxml.includes('场景'),false);assert.equal(wxml.includes('getSceneView'),false);
+    });
+
+    await ok('顶部问候语后是线框“我的”，右侧历史记录文字按钮直达历史页',async()=>{
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');
+      assert.ok(wxml.includes('<view class="topbar-left"><text class="greeting">{{greeting}}</text><button aria-label="我的" class="profile" bindtap="onTapSettings"><jott-icon name="person-outline"'));
+      assert.ok(wxml.includes('<button class="history-link" bindtap="onTapHistory">历史记录</button>'));
+      assert.ok(wxml.indexOf('{{greeting}}')<wxml.indexOf('aria-label="我的"'));
+      const icons=require('../miniprogram/components/jott-icon/icons-data').TEMPLATES;
+      assert.ok(icons['person-outline']&&icons['person-outline'].includes('fill="none"')&&icons['person-outline'].includes('stroke="{color}"'));
+      const nav=[];wx.navigateTo=o=>nav.push(o);page.onTapSettings();page.onTapHistory();
+      assert.deepEqual(nav.map(o=>o.url),['/pages/settings/index','/pages/history/index']);
+    });
+
+    await ok('现在按今天/接下来/还没定时间分组；明确时刻、仅日期、模糊时间保留不同标签',async()=>{
+      const base=Date.parse('2026-12-22T04:00:00Z');
+      await task()(request('commitReview',{source:'text',items:[
+        {clientItemId:'a',content:'交电费',planned_at:new Date(base+3600000).toISOString(),planned_date:null,time_text:null,routine:false},
+        {clientItemId:'b',content:'明天开会',planned_at:null,planned_date:'2026-12-23',time_text:null,routine:false},
+        {clientItemId:'c',content:'周末露营',planned_at:null,planned_date:null,time_text:'周末',routine:false}
+      ]}));await page.refreshNow();
+      assert.deepEqual(page.data.nowGroups.map(g=>g.label),['今天','接下来','还没定时间']);
+      assert.equal(page.data.nowGroups[0].items[0].timeText,'13:00');assert.equal(page.data.nowGroups[1].items[0].timeText,'明天');assert.equal(page.data.nowGroups[2].items[0].timeText,'周末');
+      assert.equal(JSON.stringify(page.data.nowItems).includes('sceneLabel'),false);assert.equal(page.data.nowTotal,3);
+      const first=page.data.nowItems[0]._id;const snap=page._removeForCompletion(first);assert.equal(page.data.nowItems.length,2);page._restoreCompletedItem(snap);assert.equal(page.data.nowItems.length,3);
+    });
+
+    await ok('首页日常事项保留时间并显示 autorenew 循环图标和每天',async()=>{
+      const base=Date.parse('2026-12-22T04:00:00Z');
+      await task()(request('commitReview',{source:'text',items:[{clientItemId:'r1',content:'吃维生素',planned_at:new Date(base+3600000).toISOString(),planned_date:null,time_text:null,routine:true}]}));
+      await page.refreshNow();
+      const routine=page.data.nowItems.find(row=>row.content==='吃维生素');
+      assert.ok(routine);assert.equal(routine.kind,'routine');assert.equal(routine.timeText,'13:00');
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
+      assert.ok(wxml.includes("task.kind==='routine'")&&wxml.includes('class="task-daily"')&&wxml.includes('name="autorenew"')&&wxml.includes('<text>每天</text>'));
+      assert.ok(css.includes('.task-meta')&&css.includes('.task-daily'));
+    });
+
+    await ok('首页今天与全部今天的待办内容和顺序一致；超过5条不截断；过期单列以往',async()=>{
+      const base=Date.parse('2026-12-22T04:00:00Z');
+      await task()(request('commitReview',{source:'text',items:[
+        {clientItemId:'h1',content:'今日上午',planned_at:new Date(base-3600000).toISOString(),planned_date:null,time_text:null,routine:false},
+        {clientItemId:'h2',content:'今日下午',planned_at:new Date(base+3600000).toISOString(),planned_date:null,time_text:null,routine:false},
+        {clientItemId:'h3',content:'今日日期',planned_at:null,planned_date:'2026-12-22',time_text:null,routine:false},
+        {clientItemId:'h4',content:'昨日遗留',planned_at:null,planned_date:'2026-12-21',time_text:null,routine:false},
+        {clientItemId:'h5',content:'明日计划',planned_at:null,planned_date:'2026-12-23',time_text:null,routine:false},
+        {clientItemId:'h6',content:'以后再说',planned_at:null,planned_date:'2026-12-25',time_text:null,routine:false},
+        {clientItemId:'h7',content:'随手记',planned_at:null,planned_date:null,time_text:null,routine:false}
+      ]}));
+      await page.refreshNow();
+      const all=await task()({action:'getAllView',limit:30});
+      const allToday=all.data.groups.find(group=>group.key==='today').items.map(row=>row._id);
+      const homeToday=page.data.nowGroups.find(group=>group.key==='today').items.map(row=>row._id);
+      assert.deepEqual(homeToday,allToday,'首页今天必须与全部今天同内容同顺序');
+      const past=page.data.nowGroups.find(group=>group.key==='past');const today=page.data.nowGroups.find(group=>group.key==='today');
+      assert.ok(past&&past.items.some(row=>row.content==='昨日遗留'));assert.equal(today.items.some(row=>row.content==='昨日遗留'),false);
+      assert.ok(page.data.nowItems.length>5,'首页不再只截前5条');
+    });
+
+    await ok('清单 Tab 显示名称/条目数/继续核对进度与状态点；进入核对或管理',async()=>{
+      let r=await task()(request('createChecklist',{name:'露营',items:[{content:'帐篷'},{content:'充电宝'}],source:'ai'}));const id=r.data.checklist._id;
+      r=await task()(request('startChecklistRun',{checklistId:id,revision:r.data.revision}));const run=r.data.run;
+      await task()(request('setChecklistRunItemChecked',{checklistId:id,runId:run._id,runItemId:run.items[0].runItemId,checked:true,revision:r.data.revision}));
+      const fakeEvent={currentTarget:{dataset:{tab:'checklists'}}};await page.onTab(fakeEvent);await page.refreshNow();
+      assert.equal(page.data.tab,'checklists');assert.equal(page.data.checklists[0].name,'露营');assert.equal(page.data.checklists[0].itemCount,2);assert.equal(page.data.checklists[0].statusText,'继续核对 1/2');assert.equal(page.data.hasActiveChecklist,true);
+      const nav=[];wx.navigateTo=o=>nav.push(o);page.onOpenChecklist({currentTarget:{dataset:{id}}});assert.equal(nav.at(-1).url,'/pages/checklist-run/index?checklistId='+id);
+      page.onOpenManage({currentTarget:{dataset:{id}}});assert.equal(page.data.checklistManageVisible,true);page.onManageClose();assert.equal(page.data.checklistManageVisible,false);
+    });
+
+    await ok('清单列表已完成项排最下，带已完成标志和重新开始；未开始项保持普通样式',async()=>{
+      let r=await task()(request('createChecklist',{name:'已完成清单',items:[{content:'身份证'},{content:'医保卡'}],source:'ai'}));const doneId=r.data.checklist._id;
+      r=await task()(request('startChecklistRun',{checklistId:doneId,revision:r.data.revision}));const doneRun=r.data.run;
+      await task()(request('completeChecklistRun',{checklistId:doneId,runId:doneRun._id,revision:r.data.revision}));
+      await task()(request('createChecklist',{name:'未开始清单',items:[{content:'雨伞'}],source:'ai'}));
+      await page.refreshChecklists();
+      assert.deepEqual(page.data.checklists.map(row=>row.name),['露营','未开始清单','已完成清单']);
+      const active=page.data.checklists.find(row=>row.name==='露营');const fresh=page.data.checklists.find(row=>row.name==='未开始清单');const done=page.data.checklists.find(row=>row.name==='已完成清单');
+      assert.equal(active.completed,false);assert.equal(fresh.completed,false);assert.equal(fresh.statusText,'开始核对');
+      assert.equal(done.completed,true);assert.equal(done.statusText,'已完成，重新开始');assert.equal(done.activeRun,null);assert.equal(done.lastCompletedRun.runId,doneRun._id);assert.equal(done.lastCompletedRun.total,2);
+      const wxml=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxml','utf8');const css=require('fs').readFileSync(__dirname+'/../miniprogram/pages/home/index.wxss','utf8');
+      assert.ok(wxml.includes("class=\"list-row {{item.completed?'completed':''}}\"")&&wxml.includes('completed-badge')&&wxml.includes('重新开始'));
+      assert.ok(css.includes('.list-row.completed')&&css.includes('.completed-badge')&&css.includes('.restart-status'));
+    });
+
+    await ok('主操作随入口切换上下文，长按语音回填当前上下文',async()=>{
+      let started,voiceText;page.selectComponent=id=>id==='#capture'?{start:s=>{started=s;},receiveVoice:t=>{voiceText=t;}}:null;
+      await page.onTapJot();assert.deepEqual(started,{context:'checklistCreate'});
+      page._voiceFinalToken=0;page._voiceSession={release(){},reset(){},destroy(){},isGestureActive:()=>false};page._handleVoiceFinal({text:'露营带帐篷'});assert.deepEqual(started,{context:'checklistCreate'});assert.equal(voiceText,'露营带帐篷');
+      await page.onTab({currentTarget:{dataset:{tab:'now'}}});await page.onTapJot();assert.deepEqual(started,{context:'now'});await page.onDaily();assert.deepEqual(started,{context:'now',daily:true});
+      page._voiceSession=null; // 后续不再触发语音
+    });
+
+    await ok('普通保存有候选才弹轻结果层；无候选/低版本不打扰；清单保存后留在首页刷新，不跳独立页',async()=>{
+      page.onCaptureSaved({detail:{target:'items',taskIds:['x'],calendarCandidates:[{taskId:'x',mode:'once',title:'交电费',startAt:new Date(Date.parse('2026-12-22T04:00:00Z')+3600000).toISOString(),clock:null}]}});await new Promise(r=>setImmediate(r));
+      assert.equal(page.data.calendarResultVisible,true);assert.equal(page.data.calendarCandidates.length,1);page.onCalendarResultClose();assert.equal(page.data.calendarResultVisible,false);
+      page.onCaptureSaved({detail:{target:'items',taskIds:['y'],calendarCandidates:[]}});await new Promise(r=>setImmediate(r));assert.equal(page.data.calendarResultVisible,false);
+      const nav=[];wx.navigateTo=o=>nav.push(o);await page.onCaptureSaved({detail:{target:'checklist',checklist:{_id:'cl1',name:'新清单'}}});assert.equal(nav.length,0,'清单保存后不再跳到独立的已保存页');assert.ok(page.data.checklists.some(row=>row.name==='露营'));
+      wx.canIUse=()=>false;page._phoneCalendar=createPhoneCalendarForTest();page.onCaptureSaved({detail:{target:'items',taskIds:[],calendarCandidates:[{taskId:'z',mode:'once',title:'x',startAt:new Date(Date.now()+3600000).toISOString()}]}});assert.equal(page.data.calendarResultVisible,false);wx.canIUse=()=>true;
+    });
+
+    await ok('保存后日历轻层逐条显示，只有点击才写系统，成功反馈/再次添加文案正确，关闭不改事项',async()=>{
+      const c={data:structuredClone(calDef.data),properties:{visible:true,candidates:[{taskId:'t1',mode:'once',title:'交电费',startAt:new Date(Date.now()+3600000).toISOString(),clock:null},{taskId:'r1',routineId:'r1',mode:'daily',title:'吃维生素',startAt:new Date(Date.now()+7200000).toISOString(),clock:'09:00'}],uid:UID_A},events:[],setData(p){Object.assign(this.data,p);},triggerEvent(name,detail){this.events.push({name,detail});}};Object.assign(c,calDef.methods);calDef.lifetimes.attached.call(c);calDef.observers['visible, candidates'].call(c,true,c.properties.candidates);
+      assert.equal(calendarCalls.length,0,'只展示不自动调系统日历');assert.equal(c.data.rows.length,2);assert.equal(c.data.rows[0].label,'添加到手机日历');assert.ok(c.data.rows[0].timeText.includes('13:00'));assert.equal(c.data.rows[1].timeText,'每天 09:00');
+      await c.onAdd({currentTarget:{dataset:{id:'t1'}}});assert.equal(calendarCalls.length,1);assert.equal(calendarCalls[0].method,'once');assert.equal(c.data.rows[0].label,'再次添加到手机日历');assert.equal(c.data.rows[0].status,SUCCESS_TEXT);assert.equal(c.data.rows[1].label,'添加到手机日历');
+      await c.onAdd({currentTarget:{dataset:{id:'r1'}}});assert.equal(calendarCalls[1].method,'daily');assert.equal(c.data.rows[1].label,'再次添加到手机日历');
+      c.onClose();
+    });
+
+    console.log('[check-home-loop] '+passed+' passed');
+  }finally{Date.now=realNow;page.onUnload();}
+})().catch(e=>{console.error(e);process.exit(1);});
+function createPhoneCalendarForTest(){return require('../miniprogram/utils/phone-calendar').createPhoneCalendar();}

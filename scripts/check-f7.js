@@ -36,12 +36,12 @@ async function okAsync(name, fn) {
     assert.ok(wxml.includes('每日回看'));
     assert.ok(wxml.includes('daily-review-sheet'));
     assert.ok(wxml.includes('历史'));
-    assert.ok(wxml.includes('场景管理'));
+    assert.ok(!wxml.includes('场景管理'));
     assert.ok(!wxml.includes('提醒设置'));
     assert.ok(!wxml.includes('onGear'));
     assert.ok(js.includes('loadDailyReview'));
     assert.ok(!js.includes("action: 'getSettings'"));
-    assert.ok(js.includes('/pages/scene-manage/index'));
+    assert.ok(!js.includes('/pages/scene-manage/index'));
   });
 
   await okAsync('我的页读取每日回看状态摘要，失败不伪装未预约', async () => {

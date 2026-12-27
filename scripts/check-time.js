@@ -3,7 +3,6 @@ const assert = require('assert');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const { dayKey, untilTomorrow, plannedLabel, displayMode } = require(path.join(ROOT, 'miniprogram/utils/scene-layout.js'));
-const { parseRemindAt } = require(path.join(ROOT, 'cloudfunctions/taskCrud/time.js'));
 
 let passed = 0;
 function ok(name, fn) {
@@ -36,50 +35,6 @@ ok('气泡与列表默认阈值', () => {
   assert.strictEqual(displayMode(5), 'bubble');
   assert.strictEqual(displayMode(6), 'list');
   assert.strictEqual(displayMode(10, 'bubble'), 'bubble');
-});
-
-console.log('[check-time] cloud parseRemindAt');
-
-ok('无时区按 UTC+8 解释', () => {
-  assert.strictEqual(
-    parseRemindAt('2026-11-27T20:00:00').toISOString(),
-    '2026-11-27T12:00:00.000Z'
-  );
-});
-
-ok('带 Z / +08:00 按绝对时间', () => {
-  assert.strictEqual(
-    parseRemindAt('2026-11-27T12:00:00.000Z').toISOString(),
-    '2026-11-27T12:00:00.000Z'
-  );
-  assert.strictEqual(
-    parseRemindAt('2026-11-27T20:00:00+08:00').toISOString(),
-    '2026-11-27T12:00:00.000Z'
-  );
-});
-
-ok('日期-only 按 UTC+8 零点', () => {
-  assert.strictEqual(
-    parseRemindAt('2026-11-27').toISOString(),
-    '2026-11-26T16:00:00.000Z'
-  );
-});
-
-ok('空值 / 非法值返回 null', () => {
-  assert.strictEqual(parseRemindAt(null), null);
-  assert.strictEqual(parseRemindAt(''), null);
-  assert.strictEqual(parseRemindAt('not-a-date'), null);
-});
-
-ok('Date / 时间戳可用', () => {
-  assert.strictEqual(
-    parseRemindAt(new Date('2026-11-27T12:00:00.000Z')).toISOString(),
-    '2026-11-27T12:00:00.000Z'
-  );
-  assert.strictEqual(
-    parseRemindAt(Date.parse('2026-11-27T12:00:00.000Z')).toISOString(),
-    '2026-11-27T12:00:00.000Z'
-  );
 });
 
 console.log(`[check-time] ${passed} passed`);

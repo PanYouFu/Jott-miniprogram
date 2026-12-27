@@ -29,8 +29,6 @@ function enableRoutineForTask(input) {
     content: task.content,
     icon_name: task.icon_name || null,
     emoji: task.emoji || null,
-    scene_id: task.scene_id || null,
-    scene_label_snapshot: task.scene_label_snapshot || null,
     planned_time: plannedTime,
     active: true,
     created_at: now,

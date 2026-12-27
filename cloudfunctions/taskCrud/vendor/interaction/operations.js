@@ -12,7 +12,8 @@ function check(ok, code = 'INVALID_ARGUMENT') {
 const protectedFields = new Set([
   'uid','_id','openid','_openid','unionid','touser','recipient','apiversion',
   'now','server_time','created_at','updated_at','completed_at','sent_at','sending_at',
-  'last_sent_at','reserved','reserved_at','next_at','status','attemptid','reservationid'
+  'last_sent_at','reserved','reserved_at','next_at','status','attemptid','reservationid',
+  'sceneid','scenes'
 ]);
 function businessInput(event, names) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) return event;
@@ -134,7 +135,10 @@ async function write(options,uid,event,names,reduce) {
       await put(tx.collection(TABLE).doc(key('head',uid)),current);
       if (receipt) {
         const result = event.action==='commitReview'
-          ? {taskIds:data.taskIds,createdSceneIds:data.createdSceneIds,calendarCandidates:data.calendarCandidates||[]} : {affectedIds:ids};
+          ? {taskIds:data.taskIds,calendarCandidates:data.calendarCandidates||[],revision:current.revision,sceneRevision:current.sceneRevision}
+          : Object.assign({},data&&typeof data==='object'&&!Array.isArray(data)?data:{}, {
+            affectedIds:ids,revision:current.revision,sceneRevision:current.sceneRevision
+          });
         await put(ref,{...receipt,result});
       }
       return { ...data,revision:current.revision,sceneRevision:current.sceneRevision };
@@ -146,10 +150,11 @@ async function write(options,uid,event,names,reduce) {
 function success(data) {
   // 数据库文档仅返回明确列出的业务字段，后续新增的私有列不会随响应泄露。
   const allowed = new Set([
-    '_id','name','icon','order','origin','created_at','updated_at','content','icon_name','emoji',
-    'scene_id','scene_label_snapshot','sceneLabel','kind','routine_id','occurrence_date','created_by',
-    'planned_at','planned_date','time_text','status','completed_at','planned_time','active','date','task_count','summary','sent_at',
-    'error','error_code'
+    '_id','name','icon','order','origin','items','created_at','updated_at','content','icon_name','emoji',
+    'kind','routine_id','occurrence_date','created_by','planned_at','planned_date','time_text',
+    'status','completed_at','planned_time','active','date','task_count','summary','sent_at',
+    'error','error_code','checked','total','started_at','finished_at','runItemId','templateItemId','checklistId',
+    'checklistName','activeRunId','activeRun','lastCompletedRun','itemCount','runId','revision','source'
   ]);
   const project = (key,value) => {
     if (!value || typeof value!=='object' || !('_id' in value)) return value;
@@ -163,7 +168,10 @@ function failure(err) {
   const messages = {TRANSACTION_TOO_LARGE:'本次变更超出单次事务容量，请缩小范围',NOT_FOUND:'记录不存在',CONFLICT:'数据已变化，请刷新',REQUEST_EXPIRED:'请求已过期，请刷新',
     UNDO_WINDOW_EXPIRED:'撤销时间已过',INTERNAL:'服务暂不可用',IN_FLIGHT:'回看正在发送，请稍后再试',
     ALREADY_RESERVED:'这次回看已预约，请勿重复消耗授权',REVIEW_UNKNOWN:'上次回看结果待确认，请先核实是否收到',
-    NOT_RESERVED:'当前没有待发送的回看预约',EMPTY_CONTENT:'今天和明天暂时没有可回看的内容',DEV_ONLY:'仅开发版可以立即发送'};
+    NOT_RESERVED:'当前没有待发送的回看预约',EMPTY_CONTENT:'今天和明天暂时没有可回看的内容',DEV_ONLY:'仅开发版可以立即发送',
+    INVALID_CHECKLIST_NAME:'清单名称需为 1–20 个字',INVALID_CONTENT:'条目内容不能为空或过长',
+    CHECKLIST_FULL:'一份清单最多保存 100 项',CHECKLIST_EMPTY:'清单里还没有条目',
+    INVALID_STATE:'当前状态已变化，请刷新',INVALID_PLANNED_AT:'计划时间无效',INVALID_ROUTINE_TIME:'日常时间无效'};
   return {success:false,code,error:messages[code] || '请检查输入或当前状态',retryable:code==='INTERNAL'};
 }
 module.exports = { id,key,check,businessInput,fields,read,scan,head,put,snapshot,write,success,failure };

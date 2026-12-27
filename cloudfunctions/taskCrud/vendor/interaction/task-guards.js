@@ -11,10 +11,10 @@ function assertOwner(uid, ...collections) {
 }
 
 function checkSnapshot(input) {
-  const { task, routine, scenes = [], tasks = [], routines = [] } = input;
+  const { task, routine, tasks = [], routines = [] } = input;
   const rows = [task, routine].filter(Boolean);
-  const first = rows[0] || scenes[0] || tasks[0] || routines[0];
-  if (first) assertOwner(first.uid, rows, scenes, tasks, routines);
+  const first = rows[0] || tasks[0] || routines[0];
+  if (first) assertOwner(first.uid, rows, tasks, routines);
 }
 
 function requireCurrent(task, now) {

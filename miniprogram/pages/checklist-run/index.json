@@ -1,0 +1,5 @@
+{
+  "usingComponents": {"capture-sheet":"../../components/capture-sheet/index"},
+  "navigationStyle":"custom",
+  "disableScroll":true
+}

@@ -1,9 +1,9 @@
 /**
  * Jott · 记一下 — 小程序入口
  *
- * 页面：首页（现在与动态场景）、全部、历史、场景管理、我的（资料、每日回看）、反馈、关于。
+ * 页面：首页（现在与清单）、清单核对、全部、历史、我的（资料、每日回看）、反馈、关于等。
  * 记录层与事项详情/编辑层为页面内底部浮层组件。
- * 云函数：taskCrud（事项、场景、日常、历史）、remind（每日回看）、parseUserInput、userAccount。
+ * 云函数：taskCrud（事项、日常、历史、清单）、remind（每日回看）、parseUserInput、userAccount。
  */
 const { ensureUser } = require('./utils/user-account');
 const { applyTheme, getTheme } = require('./utils/theme');

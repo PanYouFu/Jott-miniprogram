@@ -1,16 +1,28 @@
 'use strict';
 const {dayKey}=require('./scene-layout');
 
+function labelForDay(day){return Number(day.slice(5,7))+'月'+Number(day.slice(8))+'日';}
+
 function normalizeHistoryRecord(raw) {
-  if (!raw?._id || raw.kind!=='oneoff' || raw.status!=='done' || !raw.completed_at) return null;
-  const completedAt=Date.parse(raw.completed_at);
+  if (!raw || !raw._id || raw.kind !== 'oneoff' || raw.status !== 'done' || !raw.completed_at) return null;
+  const completedAt = Date.parse(raw.completed_at);
   if (!Number.isFinite(completedAt)) return null;
-  const day=dayKey(completedAt);
-  return {_id:raw._id,content:raw.content,sceneLabel:raw.sceneLabel || '',completedAt,
-    month:day.slice(0,7),dateLabel:Number(day.slice(5,7))+'月'+Number(day.slice(8))+'日'};
+  const day = dayKey(completedAt);
+  return {_id:raw._id,content:raw.content,completedAt,month:day.slice(0,7),dateLabel:labelForDay(day)};
 }
 
-// 服务端已经按完成时间和同毫秒 ID 倒序排列，保留跨页的原始顺序。
+function normalizeChecklistHistoryRecord(raw) {
+  if (!raw || !raw.runId || !raw.checklistName || !raw.completed_at) return null;
+  const completedAt = Date.parse(raw.completed_at);
+  if (!Number.isFinite(completedAt)) return null;
+  const day = dayKey(completedAt);
+  const total = Number(raw.total) || 0;
+  const checked = Number(raw.checked) || 0;
+  return {_id:raw.runId,runId:raw.runId,checklistName:raw.checklistName,checked,total,
+    title:raw.checklistName+'核对',summary:checked+'/'+total+' 项已准备',
+    completedAt,month:day.slice(0,7),dateLabel:labelForDay(day)};
+}
+
 function mergeHistoryPage(existing,incoming) {
   const rows=new Map();
   for (const record of existing.concat(incoming)) rows.set(record._id,record);
@@ -31,4 +43,4 @@ function groupHistory(records,now=Date.now()) {
   }
   return Array.from(groups.values());
 }
-module.exports={normalizeHistoryRecord,mergeHistoryPage,groupHistory};
+module.exports={normalizeHistoryRecord,normalizeChecklistHistoryRecord,mergeHistoryPage,groupHistory};

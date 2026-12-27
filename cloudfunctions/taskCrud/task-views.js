@@ -2,17 +2,11 @@
 
 const { toDate, requireDate, utc8DateKey, addUtc8Days } = require('./utc8');
 const { checkSnapshot } = require('./task-guards');
-const { resolveSceneLabel } = require('./scenes');
 const { UNDO_WINDOW_MS } = require('./items');
 
 const GROUP_ORDER = Object.freeze(['past', 'today', 'tomorrow', 'later', 'anytime']);
-const GROUP_LABELS = Object.freeze({
-  past: '以往',
-  today: '今天',
-  tomorrow: '明天',
-  later: '更晚',
-  anytime: '随时'
-});
+const GROUP_LABELS = Object.freeze({ past: '以往', today: '今天', tomorrow: '明天', later: '更晚', anytime: '随时' });
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isHistoryVisible(input) {
   const payload = input || {};
@@ -23,9 +17,7 @@ function isHistoryVisible(input) {
   const now = requireDate(payload.now || new Date(), 'now');
   const elapsed = now.getTime() - completedAt.getTime();
   if (elapsed < 0) return false;
-  if (payload.undoTaskId && payload.undoTaskId === task._id && elapsed < UNDO_WINDOW_MS) {
-    return false;
-  }
+  if (payload.undoTaskId && payload.undoTaskId === task._id && elapsed < UNDO_WINDOW_MS) return false;
   return true;
 }
 
@@ -34,16 +26,15 @@ function classifyTaskGroup(task, now) {
   const nowDate = requireDate(now || new Date(), 'now');
   const today = utc8DateKey(nowDate);
   const tomorrow = addUtc8Days(today, 1);
-  if (task.kind === 'routine') {
-    return task.occurrence_date === today ? 'today' : null;
-  }
+  if (task.kind === 'routine') return task.occurrence_date === today ? 'today' : null;
   const planned = toDate(task.planned_at);
-  const plannedKey = planned ? utc8DateKey(planned)
-    : (typeof task.planned_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.planned_date) ? task.planned_date : null);
-  if (!plannedKey) return 'anytime';
-  if (plannedKey < today) return 'past';
-  if (plannedKey === today) return 'today';
-  if (plannedKey === tomorrow) return 'tomorrow';
+  const dateKey = planned ? utc8DateKey(planned)
+    : (typeof task.planned_date === 'string' && DATE_RE.test(task.planned_date) ? task.planned_date : null);
+  // 只有 time_text 的模糊时间或没有任何时间，归随时；不臆造日期。
+  if (!dateKey) return 'anytime';
+  if (dateKey < today) return 'past';
+  if (dateKey === today) return 'today';
+  if (dateKey === tomorrow) return 'tomorrow';
   return 'later';
 }
 
@@ -67,19 +58,6 @@ function getCurrentTasks(tasks, now) {
     });
 }
 
-function countCurrentTasksByScene(currentTasks, scenes) {
-  const counts = {};
-  (Array.isArray(scenes) ? scenes : []).forEach((scene) => {
-    if (scene && scene._id) counts[scene._id] = 0;
-  });
-  (Array.isArray(currentTasks) ? currentTasks : []).forEach((task) => {
-    if (task && task.scene_id && Object.prototype.hasOwnProperty.call(counts, task.scene_id)) {
-      counts[task.scene_id] += 1;
-    }
-  });
-  return counts;
-}
-
 function sortGroupItems(items) {
   return items.slice().sort((a, b) => {
     const pa = toDate(a && a.planned_at);
@@ -95,26 +73,23 @@ function sortGroupItems(items) {
   });
 }
 
-function getAllView(tasks, now, scenes = []) {
-  checkSnapshot({ tasks, scenes });
+function getAllView(tasks, now) {
+  checkSnapshot({ tasks });
   const nowDate = requireDate(now || new Date(), 'now');
   const today = utc8DateKey(nowDate);
   const buckets = {};
   const doneCounts = {};
-  GROUP_ORDER.forEach((key) => {
-    buckets[key] = [];
-    doneCounts[key] = 0;
-  });
+  GROUP_ORDER.forEach((key) => { buckets[key] = []; doneCounts[key] = 0; });
 
   (Array.isArray(tasks) ? tasks : []).forEach((task) => {
     if (!task) return;
     if (task.status === 'pending') {
       if (task.kind === 'routine' && task.occurrence_date !== today) return;
       const group = classifyTaskGroup(task, nowDate);
-      if (group && buckets[group]) buckets[group].push({ ...task, sceneLabel: resolveSceneLabel(task, scenes) });
+      if (group && buckets[group]) buckets[group].push({ ...task });
       return;
     }
-    if (task.status !== 'done' || utc8DateKey(task.completed_at) !== today) return;
+    if (task.status !== 'done' || !task.completed_at || utc8DateKey(task.completed_at) !== today) return;
     let group;
     if (task.kind === 'routine') {
       if (task.occurrence_date !== today) return;
@@ -122,9 +97,7 @@ function getAllView(tasks, now, scenes = []) {
     } else {
       group = classifyTaskGroup(task, nowDate);
     }
-    if (group && Object.prototype.hasOwnProperty.call(doneCounts, group)) {
-      doneCounts[group] += 1;
-    }
+    if (group && Object.prototype.hasOwnProperty.call(doneCounts, group)) doneCounts[group] += 1;
   });
 
   return {
@@ -132,68 +105,31 @@ function getAllView(tasks, now, scenes = []) {
       const items = sortGroupItems(buckets[key]);
       const done = doneCounts[key];
       const total = done + items.length;
-      return {
-        key,
-        label: GROUP_LABELS[key],
-        items,
-        stats: { done, total, text: `${done}/${total}` }
-      };
+      return { key, label: GROUP_LABELS[key], items, stats: { done, total, text: done + '/' + total } };
     })
   };
 }
 
-function getHomeView(tasks, scenes, now, limit) {
-  checkSnapshot({ tasks, scenes });
+function getHomeView(tasks, now, limit) {
+  checkSnapshot({ tasks });
   const current = getCurrentTasks(tasks, now);
   const rawLimit = Number(limit);
-  const safeLimit = Number.isFinite(rawLimit) && rawLimit >= 0
-    ? Math.floor(rawLimit)
-    : 5;
-  return {
-    items: current.slice(0, safeLimit).map((task) => ({
-      ...task,
-      sceneLabel: resolveSceneLabel(task, scenes)
-    })),
-    total: current.length,
-    limit: safeLimit,
-    sceneCounts: countCurrentTasksByScene(current, scenes)
-  };
+  const safeLimit = Number.isFinite(rawLimit) && rawLimit >= 0 ? Math.floor(rawLimit) : current.length;
+  return { items: current.slice(0, safeLimit).map((task) => ({ ...task })), total: current.length, limit: safeLimit };
 }
 
-function getSceneView(tasks, sceneId, scenes, now) {
-  checkSnapshot({ tasks, scenes });
-  const current = getCurrentTasks(tasks, now);
-  const items = current
-    .filter((task) => task.scene_id === sceneId)
-    .map((task) => ({
-      ...task,
-      sceneLabel: resolveSceneLabel(task, scenes)
-    }));
-  return {
-    sceneId,
-    items,
-    total: items.length,
-    sceneCounts: countCurrentTasksByScene(current, scenes)
-  };
-}
-
-function getHistoryView(tasks, scenes, now, options) {
-  checkSnapshot({ tasks, scenes });
+function getHistoryView(tasks, now, options) {
+  checkSnapshot({ tasks });
   const opts = options || {};
   const nowDate = requireDate(now || new Date(), 'now');
   const undoTaskId = opts.undoTaskId || null;
   const rawLimit = Number(opts.limit);
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0
-    ? Math.max(1, Math.min(Math.floor(rawLimit), 50))
-    : 30;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.max(1, Math.min(Math.floor(rawLimit), 50)) : 30;
   const rawSkip = Number(opts.skip);
   const skip = Number.isFinite(rawSkip) && rawSkip > 0 ? Math.floor(rawSkip) : 0;
   const all = (Array.isArray(tasks) ? tasks : [])
     .filter((task) => isHistoryVisible({ task, now: nowDate, undoTaskId }))
-    .map((task) => ({
-      ...task,
-      sceneLabel: resolveSceneLabel(task, scenes)
-    }))
+    .map((task) => ({ ...task }))
     .sort((a, b) => {
       const ta = toDate(a.completed_at).getTime();
       const tb = toDate(b.completed_at).getTime();
@@ -201,11 +137,7 @@ function getHistoryView(tasks, scenes, now, options) {
       return String(b._id || '').localeCompare(String(a._id || ''));
     });
   const records = all.slice(skip, skip + limit);
-  return {
-    records,
-    hasMore: skip + records.length < all.length,
-    nextSkip: skip + records.length
-  };
+  return { records, hasMore: skip + records.length < all.length, nextSkip: skip + records.length };
 }
 
 module.exports = {
@@ -214,9 +146,8 @@ module.exports = {
   isHistoryVisible,
   classifyTaskGroup,
   getCurrentTasks,
-  countCurrentTasksByScene,
   getAllView,
   getHomeView,
-  getSceneView,
-  getHistoryView
+  getHistoryView,
+  sortGroupItems
 };

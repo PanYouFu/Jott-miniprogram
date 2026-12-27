@@ -5,7 +5,6 @@
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "4.0.2",
-    "node-fetch": "^2.7.0",
     "sax": "1.6.1"
   },
   "overrides": {

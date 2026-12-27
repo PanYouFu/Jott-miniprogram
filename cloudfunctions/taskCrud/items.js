@@ -3,7 +3,6 @@
 const { ERROR_CODES, DomainError } = require('./errors');
 const { toDate, requireDate, utc8DateKey, utc8Clock } = require('./utc8');
 const { checkSnapshot, requireCurrent } = require('./task-guards');
-const { findSceneOrThrow } = require('./scenes');
 const { plannedAtForDate } = require('./routines');
 const { normalizeExactPlan, normalizePlannedDate, normalizeTimeText } = require('./task-time');
 
@@ -32,11 +31,10 @@ function updateItem(input) {
   requireCurrent(task, payload.now || new Date());
   const routine = payload.routine || null;
   const patch = payload.patch || {};
-  const scenes = Array.isArray(payload.scenes) ? payload.scenes : [];
   if (!task || task.status !== 'pending') {
     throw new DomainError(ERROR_CODES.INVALID_STATE, '只有未完成事项可以编辑');
   }
-  const allowedKeys = new Set(['content', 'planned_at', 'planned_date', 'time_text', 'scene_id']);
+  const allowedKeys = new Set(['content', 'planned_at', 'planned_date', 'time_text']);
   Object.keys(patch).forEach((key) => {
     if (!allowedKeys.has(key)) {
       throw new DomainError(ERROR_CODES.INVALID_ARGUMENT, `不支持编辑字段: ${key}`);
@@ -56,25 +54,6 @@ function updateItem(input) {
     nextTask.content = content;
     if (nextRoutine) {
       nextRoutine.content = content;
-      routineChanged = true;
-    }
-  }
-
-  if (Object.prototype.hasOwnProperty.call(patch, 'scene_id')) {
-    let sceneId = patch.scene_id;
-    if (sceneId === undefined) sceneId = null;
-    if (sceneId !== null && (typeof sceneId !== 'string' || !sceneId)) {
-      throw new DomainError(ERROR_CODES.INVALID_ARGUMENT, 'scene_id 非法');
-    }
-    let label = null;
-    if (sceneId !== null) {
-      label = findSceneOrThrow(scenes, sceneId).name;
-    }
-    nextTask.scene_id = sceneId;
-    nextTask.scene_label_snapshot = label;
-    if (nextRoutine) {
-      nextRoutine.scene_id = sceneId;
-      nextRoutine.scene_label_snapshot = label;
       routineChanged = true;
     }
   }

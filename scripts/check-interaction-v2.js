@@ -1,535 +1,279 @@
-/**
- * Jott Interaction v2 — 领域纯逻辑无头检查
- *
- * Slice 01：验证不依赖数据库的 v2 状态转换、读模型、场景、日常与每日回看语义。
- * 运行：node scripts/check-interaction-v2.js
- */
-const assert = require('assert');
-const taskTime = require('../cloudfunctions/taskCrud/utc8');
-const scenesApi = require('../cloudfunctions/taskCrud/scenes');
-const routinesApi = require('../cloudfunctions/taskCrud/routines');
-const itemsApi = require('../cloudfunctions/taskCrud/items');
-const taskViews = require('../cloudfunctions/taskCrud/task-views');
-const reviewSettings = require('../cloudfunctions/remind/review-settings');
-const dailyReview = require('../cloudfunctions/remind/daily-review');
+'use strict';
+const assert = require('assert/strict');
+const { setup, UID_A, UID_B } = require('./fixtures/interaction');
+const views = require('../cloudfunctions/taskCrud/task-views');
+const { parseLimits } = require('../cloudfunctions/parseUserInput/policy');
 
+const NOW = new Date('2026-12-22T04:00:00.000Z');
 let passed = 0;
+function ok(name, fn) { fn(); passed += 1; console.log('  ✓ ' + name); }
+async function okAsync(name, fn) { await fn(); passed += 1; console.log('  ✓ ' + name); }
+const t = (id, extra = {}) => ({ _id: id, uid: UID_A, content: id, kind: 'oneoff', status: 'pending', planned_at: null, planned_date: null, time_text: null, created_at: NOW, completed_at: null, routine_id: null, occurrence_date: null, ...extra });
 
-function ok(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`  ✓ ${name}`);
+function main() {
+  console.log('[check-interaction-v2] domain views');
+  ok('时间分组：明确时刻/仅日期按日期，模糊与空归随时', () => {
+    const rows = [
+      { ...t('past', { planned_at: new Date('2026-12-21T02:00:00Z') }), uid: UID_A },
+      { ...t('today', { planned_at: new Date('2026-12-22T02:00:00Z') }), uid: UID_A },
+      { ...t('tomorrow-date', { planned_date: '2026-12-23' }), uid: UID_A },
+      { ...t('later', { planned_at: new Date('2026-12-24T02:00:00Z') }), uid: UID_A },
+      { ...t('vague', { time_text: '周末' }), uid: UID_A },
+      { ...t('none'), uid: UID_A }
+    ];
+    assert.equal(views.classifyTaskGroup(rows[0], NOW), 'past');
+    assert.equal(views.classifyTaskGroup(rows[1], NOW), 'today');
+    assert.equal(views.classifyTaskGroup(rows[2], NOW), 'tomorrow');
+    assert.equal(views.classifyTaskGroup(rows[3], NOW), 'later');
+    assert.equal(views.classifyTaskGroup(rows[4], NOW), 'anytime');
+    assert.equal(views.classifyTaskGroup(rows[5], NOW), 'anytime');
+  });
+
+  ok('当前池只含 pending 一次性 + 今天日常；历史只含 done 一次性且无场景', () => {
+    const tasks = [
+      { ...t('one'), uid: UID_A },
+      { ...t('oldDone', { status: 'done', planned_at: new Date('2026-12-22T02:00:00Z'), completed_at: new Date('2026-12-22T03:00:00Z') }), uid: UID_A },
+      { ...t('rToday', { kind: 'routine', routine_id: 'r', occurrence_date: '2026-12-22' }), uid: UID_A },
+      { ...t('rOld', { kind: 'routine', routine_id: 'r', occurrence_date: '2026-12-21' }), uid: UID_A }
+    ];
+    const current = views.getCurrentTasks(tasks, NOW);
+    assert.deepEqual(current.map((x) => x._id).sort(), ['one', 'rToday']);
+    const all = views.getAllView(tasks, NOW).groups;
+    assert.equal(all.find((g) => g.key === 'today').stats.done, 1);
+    const hist = views.getHistoryView(tasks, NOW);
+    assert.deepEqual(hist.records.map((x) => x._id), ['oldDone']);
+    assert.equal(Object.hasOwn(hist.records[0], 'sceneLabel'), false);
+  });
+
+  ok('首页默认返回完整当前池；显式 limit 仍能截取', () => {
+    const tasks = Array.from({ length: 7 }, (_, index) => ({ ...t('home-' + index), uid: UID_A }));
+    const home = views.getHomeView(tasks, NOW);
+    assert.equal(home.total, 7); assert.equal(home.items.length, 7); assert.equal(home.limit, 7);
+    const limited = views.getHomeView(tasks, NOW, 5);
+    assert.equal(limited.total, 7); assert.equal(limited.items.length, 5); assert.equal(limited.limit, 5);
+  });
+
+  return runApi();
 }
 
-ok('UTC+8 自然日键', () => {
-  assert.strictEqual(
-    taskTime.utc8DateKey(new Date('2026-12-22T16:30:00.000Z')),
-    '2026-12-23'
-  );
-});
+async function runApi() {
+  console.log('[check-interaction-v2] taskCrud API');
 
-const DUE = new Date('2026-12-22T12:30:00.000Z');
-ok('UTC+8 加减日与零点', () => {
-  assert.strictEqual(taskTime.addUtc8Days('2026-12-31', 1), '2027-01-01');
-  assert.strictEqual(
-    taskTime.utc8DayStart('2026-12-22').toISOString(),
-    '2026-12-21T16:00:00.000Z'
-  );
-  assert.strictEqual(taskTime.utc8Clock(new Date('2026-12-22T09:05:00.000Z')), '17:05');
-});
-
-ok('场景名校验 1–10 Unicode 字符并拒绝控制字符', () => {
-  assert.strictEqual(scenesApi.normalizeSceneName('  出差  '), '出差');
-  assert.strictEqual(scenesApi.normalizeSceneName('😀'.repeat(10)), '😀'.repeat(10));
-  assert.throws(() => scenesApi.normalizeSceneName('😀'.repeat(11)), /场景名/);
-  assert.throws(() => scenesApi.normalizeSceneName('出差\n清单'), /场景名/);
-  assert.throws(() => scenesApi.normalizeSceneName('   '), /场景名/);
-});
-
-const NOW = new Date('2026-12-22T04:00:00.000Z'); // 2026-12-22 12:00 UTC+8
-const scene0 = scenesApi.createScene({
-  id: 's1', uid: 'u1', name: '出差', icon: 'briefcase', scenes: [], now: NOW
-});
-assert.strictEqual(scene0.scene.order, 0);
-const scene2 = scenesApi.createScene({
-  id: 's2', uid: 'u1', name: '家里', origin: 'ai', scenes: scene0.scenes, now: NOW
-});
-assert.strictEqual(scene2.scene.order, 1);
-
-const baseTasks = [
-  { _id: 'pending', uid: 'u1', scene_id: 's1', scene_label_snapshot: '出差', status: 'pending' },
-  { _id: 'done', uid: 'u1', scene_id: 's1', scene_label_snapshot: '出差', status: 'done' },
-];
-const baseRoutines = [
-  { _id: 'r1', uid: 'u1', scene_id: 's1', scene_label_snapshot: '出差' },
-];
-
-const renamed = scenesApi.renameScene({
-  sceneId: 's1', name: '旅行', scenes: scene2.scenes,
-  tasks: baseTasks, routines: baseRoutines, now: NOW
-});
-assert.strictEqual(renamed.scene.name, '旅行');
-assert.ok(renamed.tasks.every((t) => t.scene_label_snapshot === '旅行'));
-assert.strictEqual(renamed.routines[0].scene_label_snapshot, '旅行');
-
-const merged = scenesApi.mergeScenes({
-  sourceId: 's1', targetId: 's2', scenes: scene2.scenes,
-  tasks: baseTasks, routines: baseRoutines, now: NOW
-});
-assert.strictEqual(merged.scenes.length, 1);
-assert.ok(merged.tasks.every((t) => t.scene_id === 's2' && t.scene_label_snapshot === '家里'));
-assert.strictEqual(merged.routines[0].scene_id, 's2');
-
-const deletedToTarget = scenesApi.deleteScene({
-  sceneId: 's1', targetSceneId: 's2', scenes: scene2.scenes,
-  tasks: baseTasks, routines: baseRoutines, now: NOW
-});
-const movedPending = deletedToTarget.tasks.find((t) => t._id === 'pending');
-const keptHistory = deletedToTarget.tasks.find((t) => t._id === 'done');
-assert.strictEqual(movedPending.scene_id, 's2');
-assert.strictEqual(movedPending.scene_label_snapshot, '家里');
-assert.strictEqual(keptHistory.scene_id, null);
-assert.strictEqual(keptHistory.scene_label_snapshot, '出差');
-assert.strictEqual(deletedToTarget.routines[0].scene_id, 's2');
-
-const deletedToNone = scenesApi.deleteScene({
-  sceneId: 's1', scenes: scene2.scenes, tasks: baseTasks, routines: baseRoutines, now: NOW
-});
-assert.strictEqual(deletedToNone.tasks[0].scene_id, null);
-assert.strictEqual(deletedToNone.tasks[0].scene_label_snapshot, null);
-assert.strictEqual(deletedToNone.routines[0].scene_id, null);
-
-const reordered = scenesApi.reorderScenes({
-  scenes: scene2.scenes, orderedIds: ['s2', 's1'], now: NOW
-});
-assert.deepStrictEqual(reordered.scenes.map((s) => [s._id, s.order]), [['s2', 0], ['s1', 1]]);
-assert.throws(() => scenesApi.reorderScenes({
-  scenes: scene2.scenes, orderedIds: ['s2'], now: NOW
-}), /排序/);
-
-ok('日常按 UTC+8 自然日幂等物化', () => {
-  const routine = {
-    _id: 'r1', uid: 'u1', content: '吃维生素', icon_name: 'pill', emoji: '💊',
-    scene_id: 's1', scene_label_snapshot: '出差', planned_time: null, active: true
-  };
-  const first = routinesApi.materializeRoutineOccurrences({
-    routines: [routine], tasks: [], dateKey: '2026-12-22', now: NOW
+  await okAsync('commitReview 写三时间字段并返回普通/日常日历候选，不读写场景', async () => {
+    const { task, request, db } = setup(); const call = task();
+    const future = new Date(NOW.getTime() + 3600000).toISOString();
+    const past = new Date(NOW.getTime() - 3600000).toISOString();
+    const r = await call(request('commitReview', { source: 'text', items: [
+      { clientItemId: 'a', content: '交电费', planned_at: future, planned_date: null, time_text: null, routine: false, icon_name: 'droplet', emoji: '💡' },
+      { clientItemId: 'b', content: '周末露营', planned_at: null, planned_date: null, time_text: '周末', routine: false },
+      { clientItemId: 'c', content: '明天开会', planned_at: null, planned_date: '2026-12-23', time_text: null, routine: false },
+      { clientItemId: 'd', content: '吃维生素', planned_at: future, planned_date: null, time_text: null, routine: true },
+      { clientItemId: 'e', content: '已过去', planned_at: past, planned_date: null, time_text: null, routine: false }
+    ] }));
+    assert.equal(r.success, true);
+    assert.equal(r.data.taskIds.length, 5);
+    assert.deepEqual(r.data.calendarCandidates.map((x) => x.title), ['交电费', '吃维生素']);
+    assert.equal(r.data.calendarCandidates[0].mode, 'once');
+    assert.equal(r.data.calendarCandidates[1].mode, 'daily');
+    const stored = db.getCollection('tasks');
+    assert.equal(stored.some((x) => Object.hasOwn(x, 'scene_id')), false);
+    assert.equal(stored.find((x) => x.content === '周末露营').time_text, '周末');
+    assert.equal(stored.find((x) => x.content === '明天开会').planned_date, '2026-12-23');
+    assert.equal(db.getCollection('scenes').length, 0);
   });
-  assert.strictEqual(first.created.length, 1);
-  assert.strictEqual(first.created[0]._id, 'routine_r1_2026-12-22');
-  assert.strictEqual(first.created[0].planned_at, null);
-  assert.strictEqual(first.created[0].occurrence_date, '2026-12-22');
-  const second = routinesApi.materializeRoutineOccurrences({
-    routines: [routine], tasks: first.tasks, dateKey: '2026-12-22', now: NOW
-  });
-  assert.strictEqual(second.created.length, 0);
-  assert.strictEqual(second.tasks.length, 1);
-  const inactive = routinesApi.materializeRoutineOccurrences({
-    routines: [{ ...routine, active: false }], tasks: [], dateKey: '2026-12-23', now: NOW
-  });
-  assert.strictEqual(inactive.created.length, 0);
-});
 
-ok('日常完成只结束当天，次日生成新实例', () => {
-  const routine = {
-    _id: 'r1', uid: 'u1', content: '吃维生素', planned_time: '08:00', active: true,
-    scene_id: null, scene_label_snapshot: null
-  };
-  const day1 = routinesApi.materializeRoutineOccurrences({
-    routines: [routine], tasks: [], dateKey: '2026-12-22', now: NOW
-  }).tasks;
-  const done = itemsApi.completeItem({ task: day1[0], now: NOW });
-  assert.strictEqual(done.status, 'done');
-  assert.strictEqual(done.kind, 'routine');
-  assert.strictEqual(
-    taskViews.isHistoryVisible({ task: done, now: new Date(NOW.getTime() + 4000) }),
-    false
-  );
-  const day2 = routinesApi.materializeRoutineOccurrences({
-    routines: [routine], tasks: [done], dateKey: '2026-12-23',
-    now: new Date('2026-12-22T16:01:00.000Z')
-  });
-  assert.strictEqual(day2.created.length, 1);
-  assert.strictEqual(day2.created[0].status, 'pending');
-  assert.strictEqual(day2.created[0].planned_at.toISOString(), '2026-12-23T00:00:00.000Z');
-});
-
-ok('打开与关闭每天重复、编辑同步与删除语义', () => {
-  const oneoff = {
-    _id: 't1', uid: 'u1', content: '倒垃圾', icon_name: null, emoji: null,
-    scene_id: 's1', scene_label_snapshot: '出差',
-    planned_at: new Date('2026-12-22T09:00:00.000Z'), status: 'pending',
-    created_at: NOW, kind: 'oneoff', routine_id: null, occurrence_date: null
-  };
-  const enabled = routinesApi.enableRoutineForTask({
-    task: oneoff, routineId: 'r9', now: NOW
-  });
-  assert.strictEqual(enabled.routine.planned_time, '17:00');
-  assert.strictEqual(enabled.task.kind, 'routine');
-  assert.strictEqual(enabled.task.routine_id, 'r9');
-  assert.strictEqual(enabled.task.occurrence_date, '2026-12-22');
-
-  const edited = itemsApi.updateItem({
-    task: enabled.task, routine: enabled.routine,
-    patch: {
-      content: '  倒湿垃圾  ',
-      planned_at: '2026-12-22T10:30:00.000Z',
-      scene_id: 's2'
-    },
-    scenes: [{ _id: 's1', uid: 'u1', name: '出差' }, { _id: 's2', uid: 'u1', name: '家里' }],
-    now: NOW
-  });
-  assert.strictEqual(edited.routine.content, '倒湿垃圾');
-  assert.strictEqual(edited.routine.planned_time, '18:30');
-  assert.strictEqual(edited.routine.scene_id, 's2');
-  assert.strictEqual(edited.routine.scene_label_snapshot, '家里');
-  assert.strictEqual(edited.task.content, '倒湿垃圾');
-  assert.strictEqual(edited.task.scene_label_snapshot, '家里');
-
-  const disabled = routinesApi.disableRoutineForTask({
-    task: edited.task, routine: edited.routine, now: NOW
-  });
-  assert.strictEqual(disabled.routine.active, false);
-  assert.strictEqual(disabled.task.kind, 'oneoff');
-  assert.strictEqual(disabled.task.routine_id, null);
-  assert.strictEqual(disabled.task.occurrence_date, null);
-
-  const deleted = itemsApi.deleteItem({
-    task: enabled.task, now: NOW,
-    tasks: [
-      enabled.task,
-      { ...enabled.task, _id: 'older', occurrence_date: '2026-12-21', status: 'done' }
-    ],
-    routines: [enabled.routine]
-  });
-  assert.deepStrictEqual(deleted.deleted_routine_ids, ['r9']);
-  assert.ok(deleted.tasks.every((t) => t._id !== enabled.task._id));
-  assert.ok(deleted.routines.every((r) => r._id !== 'r9'));
-});
-
-ok('3 秒撤销只作用于最近一条，前一条立即进入历史', () => {
-  const mk = (id) => ({
-    _id: id, uid: 'u1', content: id, status: 'pending', kind: 'oneoff',
-    planned_at: null, created_at: NOW, completed_at: null
-  });
-  let tasks = [mk('a'), mk('b')];
-  const aDone = itemsApi.completeItem({ task: tasks[0], now: NOW });
-  tasks = [aDone, tasks[1]];
-  let history = taskViews.getHistoryView(tasks, [], NOW, { undoTaskId: 'a' });
-  assert.deepStrictEqual(history.records, []);
-  const bDone = itemsApi.completeItem({
-    task: tasks[1], now: new Date(NOW.getTime() + 1000)
-  });
-  tasks = [aDone, bDone];
-  history = taskViews.getHistoryView(
-    tasks, [], new Date(NOW.getTime() + 1500), { undoTaskId: 'b' }
-  );
-  assert.deepStrictEqual(history.records.map((r) => r._id), ['a']);
-  const restored = itemsApi.restoreLatestCompletion({
-    tasks, undoTaskId: 'b', now: new Date(NOW.getTime() + 2000)
-  });
-  assert.strictEqual(restored.task._id, 'b');
-  assert.strictEqual(restored.undoTaskId, null);
-  assert.throws(() => itemsApi.restoreLatestCompletion({ ...restored, now: new Date(+NOW + 2100) }),
-    { code: 'UNDO_WINDOW_EXPIRED' });
-  assert.throws(() => itemsApi.restoreLatestCompletion({ tasks, undoTaskId: null, now: new Date(+NOW + 1500) }),
-    { code: 'UNDO_WINDOW_EXPIRED' });
-  assert.strictEqual(restored.tasks.find((t) => t._id === 'b').status, 'pending');
-  assert.throws(() => itemsApi.restoreLatestCompletion({
-    tasks: [aDone], undoTaskId: 'a', now: new Date(NOW.getTime() + 3000)
-  }), /3 秒|撤销/);
-  const lateHistory = taskViews.getHistoryView(
-    [aDone], [], new Date(NOW.getTime() + 3000), { undoTaskId: 'a' }
-  );
-  assert.deepStrictEqual(lateHistory.records.map((r) => r._id), ['a']);
-});
-
-ok('全部只返回 pending，固定五组并正确计算 x/y', () => {
-  const t = (id, extra) => ({
-    _id: id, uid: 'u1', status: 'pending', kind: 'oneoff', ...extra
-  });
-  const tasks = [
-    t('past', { planned_at: new Date('2026-12-21T02:00:00.000Z') }),
-    t('today', { planned_at: new Date('2026-12-22T02:00:00.000Z') }),
-    t('routineToday', {
-      kind: 'routine', routine_id: 'r1', occurrence_date: '2026-12-22', planned_at: null
-    }),
-    t('routineOld', {
-      kind: 'routine', routine_id: 'r1', occurrence_date: '2026-12-21', planned_at: null
-    }),
-    t('tomorrow', { planned_at: new Date('2026-12-23T02:00:00.000Z') }),
-    t('later', { planned_at: new Date('2026-12-24T02:00:00.000Z') }),
-    t('anytime', { planned_at: null }),
-    {
-      ...t('donePast'), status: 'done',
-      planned_at: new Date('2026-12-21T02:00:00.000Z'), completed_at: NOW
-    },
-    {
-      ...t('doneToday'), status: 'done',
-      planned_at: new Date('2026-12-22T02:00:00.000Z'), completed_at: NOW
-    },
-    {
-      ...t('doneRoutine'), status: 'done', kind: 'routine', routine_id: 'r1',
-      occurrence_date: '2026-12-22', planned_at: null, completed_at: NOW
-    },
-    {
-      ...t('doneOldRoutine'), status: 'done', kind: 'routine', routine_id: 'r1',
-      occurrence_date: '2026-12-21', planned_at: null, completed_at: NOW
-    },
-    {
-      ...t('doneTomorrow'), status: 'done',
-      planned_at: new Date('2026-12-23T02:00:00.000Z'), completed_at: NOW
-    },
-    { ...t('doneAnytime'), status: 'done', planned_at: null, completed_at: NOW },
-    {
-      ...t('oldHistory'), status: 'done',
-      planned_at: new Date('2026-12-20T02:00:00.000Z'),
-      completed_at: new Date('2026-12-21T02:00:00.000Z')
+  await okAsync('场景接口下线；历史事项不投影旧场景字段', async () => {
+    const { task, request, db } = setup(); const call = task();
+    db.setDocument('tasks', 'legacy', { uid: UID_A, content: '旧事项', kind: 'oneoff', status: 'done', planned_at: null, completed_at: NOW, created_at: NOW, scene_id: 'old', scene_label_snapshot: '出差' });
+    for (const action of ['getScenes', 'getSceneView', 'createScene', 'deleteScene']) {
+      const r = await call(action.startsWith('get') ? { action } : request(action, {}));
+      assert.equal(r.success, false);
     }
-  ];
-  const view = taskViews.getAllView(tasks, NOW);
-  assert.deepStrictEqual(
-    view.groups.map((g) => g.key),
-    ['past', 'today', 'tomorrow', 'later', 'anytime']
-  );
-  assert.deepStrictEqual(
-    view.groups[1].items.map((i) => i._id),
-    ['today', 'routineToday']
-  );
-  assert.ok(view.groups.every((g) => g.items.every((i) => i.status === 'pending')));
-  const stats = Object.fromEntries(
-    view.groups.map((g) => [g.key, [g.stats.done, g.stats.total, g.stats.text]])
-  );
-  assert.deepStrictEqual(stats, {
-    past: [1, 2, '1/2'],
-    today: [2, 4, '2/4'],
-    tomorrow: [1, 2, '1/2'],
-    later: [0, 1, '0/1'],
-    anytime: [1, 2, '1/2']
+    const history = await call({ action: 'getHistory', category: 'items' });
+    assert.equal(history.success, true);
+    assert.equal(history.data.records[0].content, '旧事项');
+    assert.equal(Object.hasOwn(history.data.records[0], 'scene_id'), false);
+    assert.equal(Object.hasOwn(history.data.records[0], 'sceneLabel'), false);
+    const home = await call({ action: 'getHomeView' });
+    assert.equal(Object.hasOwn(home.data, 'scenes'), false);
+    assert.equal(typeof home.data.hasActiveChecklist, 'boolean');
   });
-  const current = taskViews.getCurrentTasks(tasks, NOW);
-  assert.ok(current.every((item) => item.status === 'pending'));
-  assert.ok(!current.some((item) => item._id === 'routineOld'));
-});
 
-ok('首页取最近 5 条，场景完整，历史只读倒序', () => {
-  const tasks = Array.from({ length: 6 }, (_, i) => ({
-    _id: `t${i}`, uid: 'u1', content: `T${i}`, scene_id: i === 5 ? 's1' : null,
-    status: 'pending', kind: 'oneoff', planned_at: null,
-    created_at: new Date(NOW.getTime() + i * 1000)
-  }));
-  tasks.push({
-    _id: 'oldDone', uid: 'u1', content: '旧完成', scene_id: null, status: 'done',
-    kind: 'oneoff', planned_at: null, completed_at: new Date(NOW.getTime() - 10000)
+  await okAsync('事项详情/编辑：日期-only 和模糊时间无日历；明确未来有；日常重复有', async () => {
+    const { task, request } = setup(); const call = task();
+    const future = new Date(NOW.getTime() + 3600000).toISOString();
+    const saved = await call(request('commitReview', { source: 'text', items: [ { clientItemId: 'a', content: '交电费', planned_at: null, planned_date: '2026-12-22', time_text: null, routine: false } ] }));
+    const taskId = saved.data.taskIds[0];
+    let item = await call({ action: 'getItem', taskId });
+    assert.equal(item.data.calendar, null);
+    const fuzzy = await call(request('updateItem', { taskId, revision: item.data.revision, patch: { planned_at: null, planned_date: null, time_text: '今晚' } }));
+    assert.equal(fuzzy.success, true); assert.equal(fuzzy.data.calendar, null); assert.equal(fuzzy.data.task.time_text, '今晚');
+    const exact = await call(request('updateItem', { taskId, revision: fuzzy.data.revision, patch: { planned_at: future } }));
+    assert.equal(exact.data.calendar.mode, 'once'); assert.equal(exact.data.task.planned_at, future); assert.equal(exact.data.task.time_text, null);
+    const routine = await call(request('toggleRoutine', { taskId, enabled: true, revision: exact.data.revision }));
+    assert.equal(routine.success, true); assert.equal(routine.data.calendar.mode, 'daily');
   });
-  tasks.push({
-    _id: 'newDone', uid: 'u1', content: '新完成', scene_id: null, status: 'done',
-    kind: 'oneoff', planned_at: null, completed_at: new Date(NOW.getTime() - 5000)
-  });
-  const scenes = [{ _id: 's1', uid: 'u1', name: '出差' }];
-  const home = taskViews.getHomeView(tasks, scenes, NOW, 5);
-  assert.strictEqual(home.items.length, 5);
-  assert.strictEqual(home.total, 6);
-  assert.strictEqual(home.items[0]._id, 't5');
-  assert.deepStrictEqual(home.sceneCounts, { s1: 1 });
-  const sceneView = taskViews.getSceneView(tasks, 's1', scenes, NOW);
-  assert.strictEqual(sceneView.items.length, 1);
-  assert.strictEqual(sceneView.items[0].sceneLabel, '出差');
-  assert.deepStrictEqual(sceneView.sceneCounts, { s1: 1 });
-  const history = taskViews.getHistoryView(tasks, scenes, NOW);
-  assert.deepStrictEqual(history.records.map((r) => r._id), ['newDone', 'oldDone']);
-});
 
-ok('跨日的旧实例不能修改或删除仍生效的模板', () => {
-  const routine = { uid: 'u1', _id: 'r', active: true };
-  const task = { uid: 'u1', _id: 't', status: 'pending', kind: 'routine',
-    routine_id: 'r', occurrence_date: '2026-12-21' };
-  const input = { task, routine, tasks: [task], routines: [routine], now: NOW };
-  for (const fn of [itemsApi.updateItem, routinesApi.disableRoutineForTask,
-    itemsApi.completeItem, itemsApi.deleteItem]) {
-    assert.throws(() => fn(input), { code: 'INVALID_STATE' });
-  }
-});
+  await okAsync('清单完整生命周期：保存→开始恢复→勾选→补充→部分完成→历史快照，删除模板后快照仍在', async () => {
+    const { task, request } = setup(); const call = task();
+    const created = await call(request('createChecklist', { name: ' 露营 ', items: [{ content: '帐篷' }, { content: '充电宝' }], source: 'ai' }));
+    assert.equal(created.success, true);
+    const listId = created.data.checklist._id;
+    let overview = await call({ action: 'getChecklists' });
+    assert.equal(overview.data.checklists[0].itemCount, 2); assert.equal(overview.data.checklists[0].activeRun, null);
+    const started = await call(request('startChecklistRun', { checklistId: listId, revision: overview.data.revision }));
+    assert.equal(started.data.created, true); const run = started.data.run;
+    assert.equal(run.items.every((i) => i.checked === false), true);
+    const checked = await call(request('setChecklistRunItemChecked', { checklistId: listId, runId: run._id, runItemId: run.items[0].runItemId, checked: true, revision: started.data.revision }));
+    assert.equal(checked.data.run.checked, undefined);
+    assert.equal(checked.data.run.items[0].checked, true);
+    const resumed = await call(request('startChecklistRun', { checklistId: listId, revision: checked.data.revision }));
+    assert.equal(resumed.data.created, false); assert.equal(resumed.data.run._id, run._id); assert.equal(resumed.data.run.items[0].checked, true);
+    const supplemented = await call(request('supplementChecklistRun', { checklistId: listId, runId: run._id, items: [{ content: '折叠椅' }, { content: '手电筒' }], revision: resumed.data.revision }));
+    assert.equal(supplemented.data.added, 2); assert.equal(supplemented.data.run.items.length, 4); assert.equal(supplemented.data.checklist.items.length, 4);
+    const renamed = await call(request('renameChecklist', { checklistId: listId, name: '周末露营', revision: supplemented.data.revision }));
+    assert.equal(renamed.success, true);
+    const completed = await call(request('completeChecklistRun', { checklistId: listId, runId: run._id, revision: renamed.data.revision }));
+    assert.equal(completed.data.record.status, 'completed'); assert.equal(completed.data.record.items.filter((i) => i.checked).length, 1); assert.equal(completed.data.checklist.activeRunId, null);
+    const history = await call({ action: 'getHistory', category: 'checklists' });
+    assert.equal(history.data.records.length, 1); assert.equal(history.data.records[0].checked, 1); assert.equal(history.data.records[0].total, 4); assert.equal(history.data.records[0].checklistName, '周末露营');
+    const deleteR = await call(request('deleteChecklist', { checklistId: listId, revision: completed.data.revision }));
+    assert.equal(deleteR.success, true);
+    assert.equal((await call({ action: 'getChecklists' })).data.checklists.length, 0);
+    const record = await call({ action: 'getChecklistRecord', runId: run._id });
+    assert.equal(record.success, true); assert.equal(record.data.record.checklistName, '周末露营'); assert.equal(record.data.record.items.length, 4);
+    assert.equal((await call({ action: 'getHistory', category: 'checklists' })).data.records.length, 1);
+  });
 
-ok('拒绝混入其他用户的数据及重复回写', () => {
-  const foreign = { ...baseTasks[0], uid: 'u2', kind: 'oneoff', planned_at: NOW };
-  assert.throws(() => scenesApi.mergeScenes({ sourceId: 's1', targetId: 's2',
-    scenes: scene2.scenes, tasks: [foreign] }), { code: 'NOT_FOUND' });
-  assert.throws(() => taskViews.getAllView([baseTasks[0], foreign], NOW), { code: 'NOT_FOUND' });
-  const settings = reviewSettings.reserveDailyReview({ uid: 'u1', now: NOW });
-  assert.throws(() => dailyReview.prepareDailyReview({ settings, tasks: [foreign], now: DUE }),
-    { code: 'INVALID_ARGUMENT' });
-  assert.throws(() => dailyReview.markReviewFailed({ settings: reviewSettings.defaultReviewSettings('u1') }),
-    { code: 'INVALID_ARGUMENT' });
-  assert.throws(() => dailyReview.markReviewSent({ settings, selection: { totalCount: 0 }, now: DUE }),
-    { code: 'INVALID_ARGUMENT' });
-});
+  await okAsync('批量勾选一次写入多项；非法条目与旧 revision 整批拒绝', async () => {
+    const { task, request } = setup(); const call = task();
+    let r = await call(request('createChecklist', { name: '出门', items: [{ content: '钥匙' }, { content: '手机' }, { content: '钱包' }], source: 'ai' }));
+    const id = r.data.checklist._id;
+    r = await call(request('startChecklistRun', { checklistId: id, revision: r.data.revision }));
+    const run = r.data.run; const rev = r.data.revision;
+    const batchRequest = request('setChecklistRunItemsChecked', {
+      checklistId: id, runId: run._id, revision: rev,
+      updates: [{ runItemId: run.items[0].runItemId, checked: true }, { runItemId: run.items[2].runItemId, checked: true }]
+    });
+    const batch = await call(batchRequest);
+    assert.equal(batch.success, true); assert.equal(batch.data.run.items.filter((i) => i.checked).length, 2);
+    const replay = await call(batchRequest);
+    assert.equal(replay.success, true); assert.equal(replay.data.revision, batch.data.revision); assert.deepEqual(replay.data.run.items, batch.data.run.items);
+    const invalid = await call(request('setChecklistRunItemsChecked', {
+      checklistId: id, runId: run._id, revision: batch.data.revision,
+      updates: [{ runItemId: run.items[0].runItemId, checked: false }, { runItemId: 'missing', checked: true }]
+    }));
+    assert.equal(invalid.success, false); assert.equal(invalid.code, 'NOT_FOUND');
+    const afterInvalid = await call({ action: 'getChecklistRun', checklistId: id });
+    assert.equal(afterInvalid.data.run.items.filter((i) => i.checked).length, 2);
+    const conflict = await call(request('setChecklistRunItemsChecked', {
+      checklistId: id, runId: run._id, revision: rev,
+      updates: [{ runItemId: run.items[1].runItemId, checked: true }]
+    }));
+    assert.equal(conflict.success, false); assert.equal(conflict.code, 'CONFLICT');
+  });
 
-ok('每日回看默认 20:30、预约与改时', () => {
-  const initial = reviewSettings.defaultReviewSettings('u1');
-  assert.strictEqual(initial.time, '20:30');
-  assert.strictEqual(initial.timezone, 'UTC+8');
-  assert.strictEqual(initial.reserved, false);
-  const reserved = reviewSettings.reserveDailyReview({
-    uid: 'u1', settings: initial, now: NOW
+  await okAsync('清单列表按进行中→未开始→已完成排序，并返回最近一次完成轮', async () => {
+    const { task, request, advance } = setup(); const call = task();
+    let r = await call(request('createChecklist', { name: '进行中', items: [{ content: '钥匙' }, { content: '手机' }], source: 'ai' }));
+    const activeId = r.data.checklist._id;
+    r = await call(request('startChecklistRun', { checklistId: activeId, revision: r.data.revision }));
+    const activeRun = r.data.run;
+    const early = await call(request('createChecklist', { name: '已完成早', items: [{ content: '帐篷' }, { content: '睡袋' }], source: 'ai' }));
+    const earlyId = early.data.checklist._id;
+    r = await call(request('startChecklistRun', { checklistId: earlyId, revision: early.data.revision }));
+    const earlyRun = r.data.run;
+    r = await call(request('completeChecklistRun', { checklistId: earlyId, runId: earlyRun._id, revision: r.data.revision }));
+    assert.equal(r.success, true);
+    const never = await call(request('createChecklist', { name: '未开始', items: [{ content: '身份证' }], source: 'ai' }));
+    assert.equal(never.success, true);
+    advance(1000);
+    const late = await call(request('createChecklist', { name: '已完成晚', items: [{ content: '牛奶' }], source: 'ai' }));
+    const lateId = late.data.checklist._id;
+    r = await call(request('startChecklistRun', { checklistId: lateId, revision: late.data.revision }));
+    const lateRun = r.data.run;
+    r = await call(request('completeChecklistRun', { checklistId: lateId, runId: lateRun._id, revision: r.data.revision }));
+    assert.equal(r.success, true);
+    let overview = await call({ action: 'getChecklists' });
+    assert.deepEqual(overview.data.checklists.map((row) => row.name), ['进行中', '未开始', '已完成晚', '已完成早']);
+    const byName = Object.fromEntries(overview.data.checklists.map((row) => [row.name, row]));
+    assert.equal(byName['进行中'].activeRun.runId, activeRun._id); assert.equal(byName['进行中'].lastCompletedRun, null);
+    assert.equal(byName['未开始'].lastCompletedRun, null);
+    assert.equal(byName['已完成早'].activeRun, null); assert.equal(byName['已完成早'].lastCompletedRun.runId, earlyRun._id); assert.equal(byName['已完成早'].lastCompletedRun.total, 2);
+    assert.equal(byName['已完成晚'].lastCompletedRun.runId, lateRun._id);
+    advance(1000);
+    const activeState = await call({ action: 'getChecklistRun', checklistId: activeId });
+    r = await call(request('completeChecklistRun', { checklistId: activeId, runId: activeRun._id, revision: activeState.data.revision }));
+    assert.equal(r.success, true);
+    overview = await call({ action: 'getChecklists' });
+    assert.deepEqual(overview.data.checklists.map((row) => row.name), ['未开始', '进行中', '已完成晚', '已完成早']);
+    assert.equal(overview.data.checklists[1].lastCompletedRun.runId, activeRun._id);
   });
-  assert.strictEqual(reserved.reserved, true);
-  assert.strictEqual(reserved.next_at.toISOString(), DUE.toISOString());
-  assert.strictEqual(reviewSettings.getReviewState(reserved), 'reserved');
-  assert.throws(() => reviewSettings.reserveDailyReview({
-    uid: 'u1', settings: reserved, now: NOW
-  }), /已预约|重复/);
 
-  const changed = reviewSettings.changeDailyReviewTime({
-    settings: reserved, time: '21:15', now: NOW
+  await okAsync('下一轮从未勾选开始并包含补充项；模板改名/增删同步活动轮', async () => {
+    const { task, request } = setup(); const call = task();
+    let r = await call(request('createChecklist', { name: '露营', items: [{ content: '帐篷' }, { content: '充电宝' }], source: 'ai' }));
+    const id = r.data.checklist._id;
+    r = await call(request('startChecklistRun', { checklistId: id, revision: r.data.revision }));
+    let rev = r.data.revision, oldRun = r.data.run;
+    r = await call(request('setChecklistRunItemChecked', { checklistId: id, runId: oldRun._id, runItemId: oldRun.items[0].runItemId, checked: true, revision: rev })); rev = r.data.revision;
+    r = await call(request('supplementChecklistRun', { checklistId: id, runId: oldRun._id, items: [{ content: '折叠椅' }], revision: rev })); rev = r.data.revision;
+    r = await call(request('completeChecklistRun', { checklistId: id, runId: oldRun._id, revision: rev })); rev = r.data.revision;
+    r = await call(request('startChecklistRun', { checklistId: id, revision: rev })); rev = r.data.revision;
+    assert.equal(r.data.created, true); assert.notEqual(r.data.run._id, oldRun._id);
+    assert.equal(r.data.run.items.length, 3); assert.equal(r.data.run.items.every((i) => !i.checked), true);
+    const active = r.data.run;
+    r = await call(request('addChecklistTemplateItems', { checklistId: id, items: [{ content: '驱蚊液' }], revision: rev })); rev = r.data.revision;
+    assert.equal(r.data.run.items.length, 4);
+    const addedItem = r.data.checklist.items.find((i) => i.content === '驱蚊液');
+    r = await call(request('deleteChecklistTemplateItem', { checklistId: id, itemId: addedItem.itemId, revision: rev })); rev = r.data.revision;
+    assert.equal(r.data.run.items.length, 3); assert.equal(r.data.run.items.some((i) => i.content === '驱蚊液'), false);
+    assert.equal((await call({ action: 'getChecklistRecord', runId: oldRun._id })).data.record.items.length, 3);
+    assert.equal((await call({ action: 'getChecklistRun', checklistId: id })).data.run._id, active._id);
   });
-  assert.strictEqual(changed.time, '21:15');
-  assert.strictEqual(changed.reserved, true);
-  assert.strictEqual(changed.next_at.toISOString(), '2026-12-22T13:15:00.000Z');
-  assert.strictEqual(changed.reserved_at.toISOString(), reserved.reserved_at.toISOString());
 
-  const idleChanged = reviewSettings.changeDailyReviewTime({
-    settings: initial, time: '19:00', now: NOW
+  await okAsync('删除活动清单会停止当前轮，但保留已完成记录', async () => {
+    const { task, request } = setup(); const call = task();
+    let r = await call(request('createChecklist', { name: '采购', items: [{ content: '牛奶' }], source: 'ai' })); const id = r.data.checklist._id;
+    let rev = r.data.revision;
+    r = await call(request('startChecklistRun', { checklistId: id, revision: rev })); rev = r.data.revision; const run1 = r.data.run;
+    r = await call(request('completeChecklistRun', { checklistId: id, runId: run1._id, revision: rev })); rev = r.data.revision;
+    r = await call(request('startChecklistRun', { checklistId: id, revision: rev })); rev = r.data.revision; const run2 = r.data.run;
+    r = await call(request('deleteChecklist', { checklistId: id, revision: rev }));
+    assert.equal(r.success, true); assert.equal(r.data.deletedActiveRunId, run2._id);
+    assert.equal((await call({ action: 'getHistory', category: 'checklists' })).data.records.length, 1);
+    assert.equal((await call({ action: 'getChecklistRecord', runId: run2._id })).success, false);
+    assert.equal((await call({ action: 'getChecklists' })).data.checklists.length, 0);
   });
-  assert.strictEqual(idleChanged.reserved, false);
-  assert.strictEqual(idleChanged.next_at, null);
-  assert.strictEqual(reviewSettings.getReviewState(idleChanged), 'idle');
-});
 
-const TOMORROW_DUE = new Date('2026-12-23T12:30:00.000Z');
-ok('回看内容：今天含以往，明天只计有计划的一次性事项，排除随时与更晚', () => {
-  const pending = (id, extra) => ({
-    _id: id, uid: 'u1', status: 'pending', kind: 'oneoff', ...extra
+  await okAsync('写请求幂等重放；并发版本冲突拒绝旧 revision；跨用户不可见', async () => {
+    const { task, request } = setup(); const call = task();
+    const req = request('createChecklist', { name: '露营', items: [{ content: '帐篷' }], source: 'ai' });
+    const first = await call(req); const replay = await call(req);
+    assert.equal(first.success, true); assert.equal(replay.success, true); assert.equal(replay.data.idempotent, true); assert.equal(replay.data.checklist._id, first.data.checklist._id);
+    const id = first.data.checklist._id; const startReq = request('startChecklistRun', { checklistId: id, revision: first.data.revision });
+    const started = await call(startReq); const replayStart = await call(startReq);
+    assert.equal(replayStart.data.run._id, started.data.run._id); assert.equal(replayStart.data.idempotent, true);
+    const stale = await call(request('renameChecklist', { checklistId: id, name: '新名', revision: first.data.revision }));
+    assert.equal(stale.success, false); assert.equal(stale.code, 'CONFLICT');
+    const other = task('openid-b');
+    assert.equal((await other({ action: 'getChecklistRun', checklistId: id })).success, false);
+    assert.equal((await other({ action: 'getChecklistRecord', runId: started.data.run._id })).success, false);
   });
-  const tasks = [
-    pending('past', { planned_at: new Date('2026-12-21T02:00:00.000Z') }),
-    pending('today', { planned_at: new Date('2026-12-22T02:00:00.000Z') }),
-    pending('routineToday', {
-      kind: 'routine', routine_id: 'rToday', occurrence_date: '2026-12-22', planned_at: null
-    }),
-    pending('tomorrow', { planned_at: new Date('2026-12-23T02:00:00.000Z') }),
-    pending('routineTom', {
-      kind: 'routine', routine_id: 'r3', occurrence_date: '2026-12-23', planned_at: null
-    }),
-    pending('later', { planned_at: new Date('2026-12-24T02:00:00.000Z') }),
-    pending('anytime', { planned_at: null }),
-    {
-      ...pending('doneToday'), status: 'done',
-      planned_at: new Date('2026-12-22T02:00:00.000Z'), completed_at: NOW
-    }
-  ];
-  const routines = [
-    { _id: 'r1', uid: 'u1', content: '吃维生素', active: true },
-    { _id: 'r2', uid: 'u1', content: '停用', active: false },
-    { _id: 'r3', uid: 'u1', content: '已有明日实例', active: true },
-    { _id: 'rToday', uid: 'u1', content: '今天日常', active: true }
-  ];
-  const selected = dailyReview.selectDailyReviewContent({
-    tasks, routines, now: DUE
-  });
-  assert.strictEqual(selected.todayCount, 3);
-  assert.strictEqual(selected.tomorrowCount, 1);
-  assert.strictEqual(selected.totalCount, 4);
-  assert.strictEqual(selected.summary, '今天 3 件，明天 1 件');
-  assert.deepStrictEqual(selected.tomorrowItems.map(item => item._id), ['tomorrow']);
-  assert.strictEqual(dailyReview.selectDailyReviewContent({ routines, tasks: [], now: DUE }).totalCount, 0);
-});
 
-ok('空数据保留授权并顺延，一次授权只发送一次', () => {
-  let settings = reviewSettings.reserveDailyReview({
-    uid: 'u1', settings: reviewSettings.defaultReviewSettings('u1'), now: NOW
+  await okAsync('名称/条目/上限校验不部分写入；旧 scene 字段请求被拒', async () => {
+    const { task, request } = setup(); const call = task();
+    const badName = await call(request('createChecklist', { name: '名'.repeat(21), items: [{ content: 'a' }] }));
+    assert.equal(badName.code, 'INVALID_CHECKLIST_NAME');
+    const badItem = await call(request('createChecklist', { name: 'ok', items: [{ content: 'a' }, { content: ' ' }] }));
+    assert.equal(badItem.code, 'INVALID_CONTENT');
+    const tooMany = await call(request('createChecklist', { name: 'ok', items: Array.from({ length: 101 }, (_, i) => ({ content: '项' + i })) }));
+    assert.equal(tooMany.code, 'CHECKLIST_FULL');
+    assert.equal((await call({ action: 'getChecklists' })).data.checklists.length, 0);
+    const withScene = await call(request('commitReview', { source: 'text', items: [{ clientItemId: 'a', content: 'x', planned_at: null, planned_date: null, time_text: null, routine: false, scene: null }] }));
+    assert.equal(withScene.success, false); assert.equal(withScene.code, 'INVALID_ARGUMENT');
   });
-  const empty = dailyReview.prepareDailyReview({
-    attemptId: 'empty-attempt',
-    settings, tasks: [], routines: [], now: DUE
-  });
-  assert.strictEqual(empty.action, 'empty');
-  assert.strictEqual(empty.settings.reserved, true);
-  assert.strictEqual(empty.settings.next_at.toISOString(), TOMORROW_DUE.toISOString());
-  assert.strictEqual(empty.log.status, 'empty');
-  assert.strictEqual(empty.log._id, 'empty-attempt');
-  const tooEarly = dailyReview.prepareDailyReview({
-    settings: empty.settings, tasks: [], routines: [],
-    now: new Date(DUE.getTime() + 60000)
-  });
-  assert.strictEqual(tooEarly.action, 'skip');
-  assert.strictEqual(tooEarly.reason, 'not_due');
 
-  const content = [{
-    _id: 'today', uid: 'u1', content: '带钥匙', status: 'pending', kind: 'oneoff',
-    planned_at: new Date('2026-12-23T02:00:00.000Z')
-  }];
-  const ready = dailyReview.prepareDailyReview({
-    settings: empty.settings, tasks: content, routines: [], now: TOMORROW_DUE
-  });
-  assert.strictEqual(ready.action, 'send');
-  assert.strictEqual(ready.selection.totalCount, 1);
-  assert.strictEqual(dailyReview.prepareDailyReview({
-    settings: ready.settings, tasks: content, now: TOMORROW_DUE
-  }).reason, 'in_flight');
-  assert.throws(() => reviewSettings.changeDailyReviewTime({
-    settings: ready.settings, time: '21:00', now: TOMORROW_DUE
-  }), { code: 'IN_FLIGHT' });
-  const sent = dailyReview.markReviewSent({
-    settings: ready.settings, selection: ready.selection, now: TOMORROW_DUE
-  });
-  assert.strictEqual(sent.settings.reserved, false);
-  assert.strictEqual(sent.settings.next_at, null);
-  assert.strictEqual(sent.settings.last_sent_at.toISOString(), TOMORROW_DUE.toISOString());
-  assert.strictEqual(reviewSettings.getReviewState(sent.settings), 'sent');
-  assert.strictEqual(sent.log.status, 'sent');
-  assert.strictEqual(sent.log.task_count, 1);
-  const second = dailyReview.prepareDailyReview({
-    settings: sent.settings, tasks: content, routines: [],
-    now: new Date(TOMORROW_DUE.getTime() + 1000)
-  });
-  assert.strictEqual(second.action, 'skip');
-  assert.strictEqual(second.reason, 'not_reserved');
-
-  const failed = dailyReview.markReviewFailed({
-    settings: ready.settings, selection: ready.selection,
-    errorCode: '43101', error: '用户拒绝接收', now: TOMORROW_DUE
-  });
-  assert.strictEqual(failed.settings.reserved, false);
-  assert.strictEqual(failed.settings.next_at, null);
-  assert.strictEqual(reviewSettings.getReviewState(failed.settings), 'failed');
-  assert.deepStrictEqual(failed.settings.last_error, {
-    code: '43101', message: '用户拒绝接收', at: TOMORROW_DUE
-  });
-  const retryReserved = reviewSettings.reserveDailyReview({
-    uid: 'u1', settings: failed.settings,
-    now: new Date('2026-12-23T13:00:00.000Z')
-  });
-  assert.strictEqual(retryReserved.reserved, true);
-  assert.strictEqual(retryReserved.last_error, null);
-  assert.strictEqual(reviewSettings.getReviewState(retryReserved), 'reserved');
-  const unknown = dailyReview.markReviewUnknown({
-    settings: ready.settings, selection: ready.selection, now: TOMORROW_DUE
-  });
-  assert.strictEqual(unknown.settings.reserved, false);
-  assert.strictEqual(unknown.settings.delivery_unknown_at.toISOString(), TOMORROW_DUE.toISOString());
-  assert.strictEqual(reviewSettings.getReviewState(unknown.settings), 'unknown');
-  assert.strictEqual(unknown.log.status, 'unknown');
-  assert.throws(() => reviewSettings.reserveDailyReview({
-    uid: 'u1', settings: unknown.settings, now: TOMORROW_DUE
-  }), { code: 'REVIEW_UNKNOWN' });
-  assert.throws(() => reviewSettings.changeDailyReviewTime({
-    settings: unknown.settings, time: '21:00', now: TOMORROW_DUE
-  }), { code: 'REVIEW_UNKNOWN' });
-  assert.throws(() => reviewSettings.resolveReviewUnknown({
-    settings: unknown.settings, received: 'yes', now: TOMORROW_DUE
-  }), { code: 'INVALID_ARGUMENT' });
-  const confirmed = reviewSettings.resolveReviewUnknown({
-    settings: unknown.settings, received: true, now: new Date(TOMORROW_DUE.getTime() + 1000)
-  });
-  assert.strictEqual(reviewSettings.getReviewState(confirmed), 'sent');
-  assert.strictEqual(confirmed.last_sent_at.toISOString(), TOMORROW_DUE.toISOString());
-  const missed = reviewSettings.resolveReviewUnknown({
-    settings: unknown.settings, received: false, now: new Date(TOMORROW_DUE.getTime() + 1000)
-  });
-  assert.strictEqual(reviewSettings.getReviewState(missed), 'failed');
-  assert.strictEqual(dailyReview.isDevSendAllowed('develop'), true);
-  assert.strictEqual(dailyReview.isDevSendAllowed('release'), false);
-});
-
-console.log(`[check-interaction-v2] ${passed} passed`);
+  console.log('[check-interaction-v2] ' + passed + ' passed');
+}
+main().catch((error) => { console.error(error); process.exit(1); });

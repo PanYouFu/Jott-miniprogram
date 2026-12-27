@@ -2,7 +2,7 @@
  * Jott — 「我的」页（F7 1A）
  *
  * 按 Figma 实现整页 UI。资料卡读取真实用户资料；提醒设置、历史记录、
- * 反馈建议和关于 Jott 已有真实逻辑，场景管理接入动态场景。
+ * 反馈建议、关于 Jott、外观与历史均接入真实逻辑。
  */
 const { createDailyReviewClient, describeReview } = require('../../utils/daily-review');
 const { ensureUser } = require('../../utils/user-account');
@@ -286,10 +286,6 @@ Page({
     } else {
       wx.reLaunch({ url: '/pages/home/index' });
     }
-  },
-
-  onOpenScenes() {
-    wx.navigateTo({ url: '/pages/scene-manage/index' });
   },
 
   onOpenDailyReview() {

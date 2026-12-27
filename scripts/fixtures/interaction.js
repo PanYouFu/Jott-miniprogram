@@ -376,7 +376,7 @@ function setup() {
   const task = (openid = OPENID_A) => require('../../cloudfunctions/taskCrud/runtime').createTaskCrud({
     ...options, cloud: cloudFor(openid)
   }).main;
-  const item = { clientItemId:'a', content:'带充电器', planned_at:null, scene:null, routine:false };
+  const item = { clientItemId:'a', content:'带充电器', planned_at:null, planned_date:null, time_text:null, routine:false };
   return { db, now, request, options, task, item, advance: n => { ms += n; } };
 }
 module.exports = { setup, UID_A, UID_B, OPENID_A, OPENID_B, cloudFor, seedIdentity, FakeDb };

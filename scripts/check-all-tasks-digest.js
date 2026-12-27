@@ -32,9 +32,8 @@ const realNow = Date.now;
         return {result:{success:true,data:{settings:{time:'20:30', next_at:new Date(nextReviewAt('20:30', fixedNight)).toISOString()},state:'reserved'}}};
       }
       if (data.action === 'getAllView') {
-        return {result:{success:true,data:{revision:1,sceneRevision:1,groups:[],nextCursor:null}}};
+        return {result:{success:true,data:{revision:1,groups:[],nextCursor:null}}};
       }
-      if (data.action === 'getScenes') return {result:{success:true,data:{scenes:[]}}};
       return {result:{success:false,code:'UNEXPECTED',error:'unexpected'}};
     }}
   };

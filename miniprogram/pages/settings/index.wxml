@@ -43,16 +43,6 @@
         </view>
         <view class="row-right"><jott-icon name="chevron_right" size="28" color="muted" /></view>
       </view>
-      <view class="row" bindtap="onOpenScenes" hover-class="row-pressed">
-        <view class="row-left">
-          <jott-icon name="folder_open" size="36" color="primary" />
-          <text class="row-label">场景管理</text>
-        </view>
-        <view class="row-right">
-          <text class="row-value">管理</text>
-          <jott-icon name="chevron_right" size="28" color="muted" />
-        </view>
-      </view>
     </view>
     <view class="group">
       <view class="row" bindtap="onOpenPrivacy" hover-class="row-pressed">

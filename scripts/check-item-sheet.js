@@ -1,111 +1,60 @@
 'use strict';
 const assert=require('assert/strict');
-const {setup}=require('./fixtures/interaction');
-let def;
-global.Component=value=>{def=value;};
-require('../miniprogram/components/item-sheet/index');
-function instance(){
-  const events=[];
-  const obj={data:JSON.parse(JSON.stringify(def.data)),properties:{visible:true,taskId:'',scenes:[]},events,
-    setData(patch){Object.assign(this.data,patch);},
-    triggerEvent(name,detail){events.push({name,detail});}};
-  return Object.assign(obj,def.methods);
-}
+const fs=require('fs');
+const path=require('path');
+const {setup,UID_A}=require('./fixtures/interaction');
+const {SUCCESS_TEXT,DENIED_TEXT}=require('../miniprogram/utils/phone-calendar');
+let def;global.Component=value=>{def=value;};require('../miniprogram/components/item-sheet/index');const itemDef=def;
+let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ '+name);}
+function instance(props){const events=[];const obj={data:JSON.parse(JSON.stringify(itemDef.data)),properties:props,events,setData(patch){Object.assign(this.data,patch);},triggerEvent(name,detail){events.push({name,detail});}};Object.assign(obj,itemDef.methods);itemDef.lifetimes.attached.call(obj);return obj;}
 (async()=>{
-  const f=setup();
-  const realNow=Date.now;
-  Date.now=()=>f.now().getTime();
-  let dropComplete=false;
-  const completeRequests=[];
-  global.wx={cloud:{callFunction:async({name,data})=>{
-    assert.equal(name,'taskCrud');
-    if (data.action==='completeItem') completeRequests.push(data.requestId);
-    const result=await f.task()(data);
-    if (data.action==='completeItem' && dropComplete) {
-      dropComplete=false;
-      throw Error('响应丢失');
-    }
-    return {result};
-  }}};
-  const scene=(await f.task()(f.request('createScene',{name:'居家'}))).data.scene._id;
-  const pair=(await f.task()(f.request('commitReview',{source:'text',items:[
-    {...f.item,content:'吃维生素',routine:true},{...f.item,clientItemId:'b',content:'交电费'}
-  ]}))).data.taskIds;
-  const [routineId,normalId]=pair;
-  const c=instance();
-  c.properties.taskId=normalId;
-  await c._load(normalId);
-  assert.equal(c.data.task && c.data.task.content,'交电费',JSON.stringify(c.data));
-  assert.equal(c.data.dirty,false);
-  const before=structuredClone(f.db.getDocument('tasks',normalId));
-  c.onClose();
-  assert.equal(c.events.at(-1).name,'close');
-  assert.deepEqual(f.db.getDocument('tasks',normalId),before);
-  c.onChange({detail:{content:'周末交电费',scene:{id:scene},planned_at:'2026-12-26T11:30:00.000Z',routine:true}});
-  assert.equal(c.data.dirty,true);
-  assert.equal(c.data.draft.scene_id,scene);
-  f.db.failWrite='routines';
-  await c.onSave();
-  assert(c.data.error.includes('没有保存成功'));
-  assert.deepEqual(f.db.getDocument('tasks',normalId),before);
-  assert.deepEqual(f.db.getDocument('routines',c.data.task._id),null);
-  const pendingId=c._pending.requestId;
-  f.db.failWrite=null;
-  await c.onSave();
-  assert.equal(c.events.at(-1).name,'saved');
-  assert.equal(f.db.getDocument('tasks',normalId).kind,'routine');
-  const generated=f.db.getCollection('routines').find(r=>r.content==='周末交电费');
-  assert(generated && generated.active && generated.scene_id===scene);
+  const wxml=fs.readFileSync(path.join(__dirname,'../miniprogram/components/item-sheet/index.wxml'),'utf8');
+  assert.ok(wxml.includes('onPhoneCalendar')&&wxml.includes('calendarSupported')&&wxml.includes('!dirty'));
+  assert.equal(wxml.includes('sceneOptions'),false);
+  global.getApp=()=>({globalData:{currentUser:{uid:UID_A}}});
+  const f=setup();const realNow=Date.now;Date.now=()=>f.now().getTime();
+  const store={};const calCalls=[];let calMode='success';
+  global.wx={cloud:{callFunction:async({data})=>({result:await f.task()(data)})},getStorageSync:k=>store[k],setStorageSync:(k,v)=>{store[k]=v;},canIUse:()=>true,
+    addPhoneCalendar:o=>{calCalls.push({method:'once',o});if(calMode==='success')o.success({});else o.fail({errMsg:'addPhoneCalendar:fail '+calMode});},
+    addPhoneRepeatCalendar:o=>{calCalls.push({method:'daily',o});o.success({});}};
+  const future=new Date(Date.parse('2026-12-22T04:00:00Z')+3600000).toISOString();
+  try{
+    await ok('明确未来的一次性事项：详情显示添加；成功后只写本地标记并改再次添加，重进不重播提示',async()=>{
+      let r=await f.task()(f.request('commitReview',{source:'text',items:[{clientItemId:'a',content:'交电费',planned_at:future,planned_date:null,time_text:null,routine:false}]}));const taskId=r.data.taskIds[0];
+      const c=instance({visible:true,taskId});await c._load(taskId);
+      assert.equal(c.data.task.content,'交电费');assert.equal(c.data.calendar.mode,'once');assert.equal(c.data.calendarSupported,true);assert.equal(c.data.calendarLabel,'添加到手机日历');assert.equal(c.data.calendarMarked,false);
+      await c.onPhoneCalendar();assert.equal(calCalls.length,1);assert.equal(calCalls[0].method,'once');assert.equal(calCalls[0].o.alarm,true);assert.equal(c.data.calendarMarked,true);assert.equal(c.data.calendarLabel,'再次添加到手机日历');assert.equal(c.data.calendarStatus,SUCCESS_TEXT);assert.equal(c.data.calendarError,'');
+      const reopened=instance({visible:true,taskId});await reopened._load(taskId);assert.equal(reopened.data.calendarLabel,'再次添加到手机日历');assert.equal(reopened.data.calendarStatus,'');
+    });
 
-  await c._load(normalId);
-  c.onChange({detail:{content:'我的修改'}});
-  const newer=(await f.task()({action:'updateItem',taskId:normalId,revision:c.data.revision,
-    requestId:f.request('unused').requestId,patch:{content:'别处的修改'}}));
-  assert.equal(newer.success,true);
-  await c.onSave();
-  assert.equal(c.data.original.content,'别处的修改');
-  assert.equal(c.data.draft.content,'我的修改');
-  assert(c.data.conflictNotice.includes('别处的修改'));
-  assert.equal(f.db.getDocument('tasks',normalId).content,'别处的修改');
-  await c.onSave();
-  assert.equal(f.db.getDocument('tasks',normalId).content,'我的修改');
-  assert(!c.data.conflictNotice);
+    await ok('明确钟点的日常：详情返回 daily，按天重复系统事件',async()=>{
+      let r=await f.task()(f.request('commitReview',{source:'text',items:[{clientItemId:'r',content:'吃维生素',planned_at:future,planned_date:null,time_text:null,routine:true}]}));const taskId=r.data.taskIds[0];
+      const c=instance({visible:true,taskId});await c._load(taskId);assert.equal(c.data.calendar.mode,'daily');assert.equal(c.data.calendar.clock,'13:00');assert.equal(c.data.calendar.routineId,c.data.routine._id);
+      await c.onPhoneCalendar();assert.equal(calCalls.at(-1).method,'daily');assert.equal(calCalls.at(-1).o.repeatInterval,'day');assert.equal(c.data.calendarMarked,true);
+    });
 
-  await c._load(routineId);
-  c.onChange({detail:{routine:false,planned_at:'2026-12-26T02:00:00.000Z'}});
-  await c.onSave();
-  const stopped=f.db.getDocument('tasks',routineId);
-  assert.equal(stopped.kind,'oneoff');
-  assert.equal(new Date(stopped.planned_at).toISOString(),'2026-12-26T02:00:00.000Z');
-  assert.equal(f.db.getDocument('routines',stopped.routine_id),null);
+    await ok('仅日期/模糊/无时间/过去不显示日历；编辑保存按新值返回能力',async()=>{
+      const items=[
+        {clientItemId:'d',content:'明天交电费',planned_at:null,planned_date:'2026-12-23',time_text:null,routine:false},
+        {clientItemId:'v',content:'周末露营',planned_at:null,planned_date:null,time_text:'周末',routine:false},
+        {clientItemId:'p',content:'已过去',planned_at:new Date(Date.parse('2026-12-22T04:00:00Z')-3600000).toISOString(),planned_date:null,time_text:null,routine:false}
+      ];let r=await f.task()(f.request('commitReview',{source:'text',items}));
+      for(const taskId of r.data.taskIds){const c=instance({visible:true,taskId});await c._load(taskId);assert.equal(c.data.calendar,null,c.data.task.content);}
+      const fuzzyId=r.data.taskIds[1];const c=instance({visible:true,taskId:fuzzyId});await c._load(fuzzyId);assert.equal(c.data.draft.time_text,'周末');
+      c.onChange({detail:{planned_at:future,planned_date:null,time_text:null}});assert.equal(c.data.dirty,true);await c.onSave();const saved=c.events.find(e=>e.name==='saved').detail;assert.equal(saved.calendar.mode,'once');assert.equal(saved.task.planned_at,future);assert.equal(saved.task.time_text,null);assert.deepEqual(Object.keys(saved.calendar).sort(),['clock','mode','startAt','title']);
+    });
 
-  await c._load(routineId);
-  c.onRequestDelete();
-  assert.equal(c.data.confirmingDelete,true);
-  c.onCancelDelete();
-  assert(f.db.getDocument('tasks',routineId));
-  c.onRequestDelete();
-  await c.onConfirmDelete();
-  assert.equal(c.events.at(-1).name,'deleted');
-  assert.equal(f.db.getDocument('tasks',routineId),null);
-
-  const doneId=(await f.task()(f.request('commitReview',{source:'text',items:[{...f.item,clientItemId:'done-one'}]}))).data.taskIds[0];
-  await c._load(doneId);
-  await c.onComplete();
-  const completedEvent=c.events.at(-1);
-  assert.equal(completedEvent.name,'completed',JSON.stringify({event:completedEvent,data:c.data}));
-  assert.equal(f.db.getDocument('tasks',doneId).status,'done');
-  assert(completedEvent.detail.completionId);
-  const retryId=(await f.task()(f.request('commitReview',{source:'text',items:[{...f.item,clientItemId:'retry-one',content:'响应丢失后重试'}]}))).data.taskIds[0];
-  await c._load(retryId);
-  dropComplete=true;
-  await c.onComplete();
-  assert(c.data.error.includes('没有完成'));
-  assert(c._completePending);
-  await c.onComplete();
-  assert.equal(f.db.getDocument('tasks',retryId).status,'done');
-  assert.equal(completeRequests.at(-1),completeRequests.at(-2));
-  assert.equal(c.events.at(-1).detail.idempotent,true);
-  Date.now=realNow;
-  console.log('item-sheet passed');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+    await ok('拒绝授权不改按钮/不写标记并给出说明；取消安静；完成删除不发日历提示',async()=>{
+      const r=await f.task()(f.request('commitReview',{source:'text',items:[{clientItemId:'x',content:'打电话',planned_at:future,planned_date:null,time_text:null,routine:false}]}));const taskId=r.data.taskIds[0];
+      const c=instance({visible:true,taskId});await c._load(taskId);assert.equal(c.data.calendarMarked,false);
+      calMode='auth deny';await c.onPhoneCalendar();assert.equal(c.data.calendarLabel,'添加到手机日历');assert.equal(c.data.calendarMarked,false);assert.equal(c.data.calendarError,DENIED_TEXT);
+      calMode='cancel';await c.onPhoneCalendar();assert.equal(c.data.calendarError,'');assert.equal(c.data.calendarMarked,false);
+      calMode='success';await c.onPhoneCalendar();assert.equal(c.data.calendarMarked,true);
+      // 完成/删除后详情不再暴露日历操作，页面不生成额外提醒文案
+      await c.onComplete();assert(c.events.some(e=>e.name==='completed'));
+      const sheetJs=fs.readFileSync(path.join(__dirname,'../miniprogram/components/item-sheet/index.js'),'utf8');
+      assert.equal(/旧提醒|重新添加会|请手动取消|不会更新/.test(sheetJs),false);
+    });
+    console.log('[check-item-sheet] '+passed+' passed');
+  }finally{Date.now=realNow;}
+})().catch(e=>{console.error(e);process.exit(1);});

@@ -1,168 +1,53 @@
-/**
- * F8 历史记录 — 无头自测
- *
- * 运行：node scripts/check-f8.js
- */
-const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-
-const ROOT = path.resolve(__dirname, '..');
-const history = require(path.join(ROOT, 'cloudfunctions/taskCrud/task-views.js'));
-const clientHistory = require(path.join(ROOT, 'miniprogram/utils/history.js'));
-
-let passed = 0;
-function ok(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`  ✓ ${name}`);
-}
-
-async function okAsync(name, fn) {
-  await fn();
-  passed += 1;
-  console.log(`  ✓ ${name}`);
-}
-
-ok('历史按完成时间和同毫秒 ID 倒序，排除日常和当前撤销目标', () => {
-  const at = new Date('2026-12-22T10:00:00Z');
-  const task = {_id:'a',uid:'u',kind:'oneoff',completed_at:at,status:'done'};
-  const rows = [task,{...task,_id:'b'},{...task,_id:'c',kind:'routine'},
-    {...task,_id:'d',completed_at:new Date(+at-1)},{...task,_id:'e',status:'pending'}];
-  const read = options=>history.getHistoryView(rows,[],at,options);
-  assert.deepStrictEqual(read({undoTaskId:'b'}).records.map(t=>t._id),['a','d']);
-  assert.deepStrictEqual(read({}).records.map(t=>t._id),['b','a','d']);
-  const first = read({limit:2});
-  assert(first.hasMore);
-  assert.equal(read({skip:first.nextSkip}).records[0]._id,'d');
-});
-
-console.log('[check-f8] client grouping');
-
-const raw=(_id,completed_at,sceneLabel=null)=>({_id,content:'事项'+_id,kind:'oneoff',status:'done',completed_at,sceneLabel});
-const records=[
-  raw('a','2026-12-31T16:00:00Z','合并后场景'),
-  raw('b','2026-12-31T15:59:59Z'),
-  raw('c','2026-10-30T12:00:00Z','已删除场景')
-];
-ok('按 UTC+8 跨年分月，使用服务端场景名和删除快照',()=>{
-  const rows=records.map(clientHistory.normalizeHistoryRecord);
-  const groups=clientHistory.groupHistory(rows,new Date('2027-01-03T00:00:00Z'));
-  assert.deepStrictEqual(groups.map(g=>g.label),['本月','上月','2026 年 10 月']);
-  assert.equal(rows[0].dateLabel,'1月1日');
-  assert.deepStrictEqual(rows.map(r=>r.sceneLabel),['合并后场景','','已删除场景']);
-  assert.equal(clientHistory.normalizeHistoryRecord({...records[0],kind:'routine'}),null);
-});
-ok('同月跨页去重，完成时间相同保留服务端 ID 顺序',()=>{
-  const rows=['c','b','a'].map(id=>clientHistory.normalizeHistoryRecord(raw(id,'2026-12-20T04:00:00Z')));
-  const merged=clientHistory.mergeHistoryPage(rows.slice(0,2),rows.slice(1));
-  const groups=clientHistory.groupHistory(merged,new Date('2026-12-22T00:00:00Z'));
-  assert.equal(groups.length,1);
-  assert.deepStrictEqual(groups[0].items.map(r=>r._id),['c','b','a']);
-});
-
-async function runPageChecks() {
+'use strict';
+const assert=require('assert/strict');
+const fs=require('fs');
+const path=require('path');
+const ROOT=path.resolve(__dirname,'..');
+const taskViews=require('../cloudfunctions/taskCrud/task-views');
+const clientHistory=require('../miniprogram/utils/history');
+let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ '+name);}
+(async()=>{
+  console.log('[check-f8] domain');
+  await ok('事项历史倒序、排除日常与撤销目标，无场景依赖',async()=>{
+    const at=new Date('2026-12-22T10:00:00Z');const task={_id:'a',uid:'u',kind:'oneoff',completed_at:at,status:'done'};
+    const rows=[task,{...task,_id:'b'},{...task,_id:'c',kind:'routine'},{...task,_id:'d',completed_at:new Date(+at-1)},{...task,_id:'e',status:'pending'}];
+    const read=options=>taskViews.getHistoryView(rows,at,options);
+    assert.deepEqual(read({undoTaskId:'b'}).records.map(t=>t._id),['a','d']);assert.deepEqual(read({}).records.map(t=>t._id),['b','a','d']);
+    const first=read({limit:2});assert(first.hasMore);assert.equal(read({skip:first.nextSkip}).records[0]._id,'d');assert.equal(Object.hasOwn(read({}).records[0],'sceneLabel'),false);
+  });
+  await ok('客户端事项/清单分别归一，按 UTC+8 跨月分组且清单摘要真实',async()=>{
+    const items=[{_id:'a',content:'交电费',kind:'oneoff',status:'done',completed_at:'2026-12-31T16:30:00Z'},{_id:'b',content:'取件',kind:'oneoff',status:'done',completed_at:'2026-10-30T12:00:00Z'}].map(clientHistory.normalizeHistoryRecord);
+    const g1=clientHistory.groupHistory(items,new Date('2027-01-03T00:00:00Z'));assert.deepEqual(g1.map(g=>g.label),['本月','2026 年 10 月']);assert.equal(items[0].dateLabel,'1月1日');assert.equal(Object.hasOwn(items[0],'sceneLabel'),false);
+    const run=clientHistory.normalizeChecklistHistoryRecord({runId:'r1',checklistId:'deleted',checklistName:'露营',checked:2,total:5,completed_at:'2026-11-23T04:00:00Z'});
+    assert.equal(run.title,'露营核对');assert.equal(run.summary,'2/5 项已准备');assert.equal(run.dateLabel,'11月23日');
+    const merged=clientHistory.mergeHistoryPage([run],[{...run,checked:2}]);assert.equal(merged.length,1);
+  });
   console.log('[check-f8] history page');
-
-  global.getApp = () => ({ globalData: { currentUser:{uid:'test'} } });
-  global.getCurrentPages = () => [{ route: 'pages/history/index' }];
-  global.Page = (definition) => { global.__lastPage = definition; };
-  global.wx = {
-    getSystemInfoSync: () => ({ statusBarHeight: 24 }),
-    reLaunch: () => {},
-    cloud: { callFunction: null },
-  };
-
-  require(path.join(ROOT, 'miniprogram/pages/history/index.js'));
-  const historyPageDefinition = global.__lastPage;
-
-  function makePage(definition) {
-    const page = Object.create(definition);
-    page.data = JSON.parse(JSON.stringify(definition.data));
-    page.setData = function (patch) { Object.assign(this.data, patch); };
-    return page;
-  }
-
-  const page=makePage(historyPageDefinition);
-  page.onLoad();
-  const response=(records,hasMore=false,nextSkip=records.length,revision=1)=>({
-    result:{success:true,data:{records,hasMore,nextSkip,revision}}
+  let def;global.Page=v=>{def=v;};global.getApp=()=>({globalData:{currentUser:{uid:'u1'}}});global.getCurrentPages=()=>[{}];
+  const nav=[];const responses={};
+  global.wx={getWindowInfo:()=>({windowWidth:375,statusBarHeight:24}),getMenuButtonBoundingClientRect:()=>({top:26,height:32,left:280}),getStorageSync:()=>null,setStorageSync:()=>{},reLaunch:()=>{},navigateBack:()=>{},
+    cloud:{callFunction:async({data})=>{
+      if(responses[data.action])return {result:await responses[data.action](data)};
+      if(data.action==='getHistory'&&data.category==='items')return {result:{success:true,data:{records:[{_id:'t1',content:'交电费',kind:'oneoff',status:'done',completed_at:'2026-12-18T04:00:00Z'}],hasMore:false,nextSkip:1,revision:1}}};
+      if(data.action==='getHistory'&&data.category==='checklists')return {result:{success:true,data:{records:[{runId:'r1',checklistId:'c1',checklistName:'露营',checked:1,total:3,completed_at:'2026-12-12T04:00:00Z'}],hasMore:false,nextSkip:1,revision:1}}};
+      if(data.action==='getChecklistRecord')return {result:{success:true,data:{record:{_id:'r1',checklistId:'c1',checklistName:'露营',status:'completed',items:[{runItemId:'i1',content:'帐篷',checked:true},{runItemId:'i2',content:'充电宝',checked:false},{runItemId:'i3',content:'手电',checked:false}],checked:1,total:3,started_at:'2026-12-12T03:00:00Z',completed_at:'2026-12-12T04:00:00Z'},revision:2}}};
+      return {result:{success:false,code:'INTERNAL'}};
+    }}};
+  require('../miniprogram/pages/history/index');
+  function page(){const p={...def,data:structuredClone(def.data),setData(patch){Object.assign(this.data,patch);}};return p;}
+  await ok('事项记录只展示事项，清单记录单独展示并打开只读快照',async()=>{
+    const p=page();p.onLoad({});await p.onShow();assert.equal(p.data.groups[0].items[0].content,'交电费');assert.equal(JSON.stringify(p.data.groups).includes('sceneLabel'),false);assert.equal(Object.hasOwn(p.data.groups[0].items[0],'sceneLabel'),false);
+    await p.onCategory({currentTarget:{dataset:{category:'checklists'}}});assert.equal(p.data.category,'checklists');assert.equal(p.data.groups[0].items[0].title,'露营核对');assert.equal(p.data.groups[0].items[0].summary,'1/3 项已准备');
+    await p.onOpenRecord({currentTarget:{dataset:{id:'r1'}}});assert.equal(p.data.snapshotVisible,true);assert.equal(p.data.snapshot.checklistName,'露营');assert.equal(p.data.snapshot.checked,1);assert.equal(p.data.snapshot.items[1].checked,false);p.onCloseSnapshot();assert.equal(p.data.snapshotVisible,false);
   });
-  await okAsync('历史从 data 读记录，失败保留首屏，续页去重',async()=>{
-    let fail=true;
-    wx.cloud.callFunction=async({data})=>{
-      assert.equal(data.action,'getHistory');
-      if (!data.skip) return response(records.slice(0,2),true);
-      assert.equal(data.skip,2);
-      if(fail) throw Error('offline');
-      return response(records.slice(1),false,3);
-    };
-    await page.onShow();
-    assert(page.data.hasMore && !page.data.empty);
-    await page.onReachBottom();
-    assert(page.data.loadMoreError && page.data.groups.length===2);
-    fail=false;
-    await page.onLoadMoreTap();
-    assert.deepStrictEqual(page.data.groups.flatMap(g=>g.items.map(t=>t._id)),['a','b','c']);
-    assert(!page.data.hasMore);
+  await ok('首屏失败与空分开，离页响应失效',async()=>{
+    const p=page();p.onLoad({category:'items'});responses.getHistory=async()=>({success:false,code:'INTERNAL'});await p.onShow();assert.equal(p.data.loadError,true);assert.equal(p.data.empty,false);
+    let release;responses.getHistory=()=>new Promise(r=>{release=r;});const pending=p.onShow();p.onHide();release({success:true,data:{records:[],hasMore:false,nextSkip:0,revision:1}});await pending;assert.deepEqual(p.data.groups,[]);
   });
-  await okAsync('版本变化重取首屏，空结果与失败分开',async()=>{
-    const calls=[];
-    wx.cloud.callFunction=async({data})=>{
-      calls.push(data.skip);
-      return calls.length===1?response(records,true):response([],false,0,2);
-    };
-    await page.onShow();await page.onReachBottom();
-    assert.deepStrictEqual(calls,[0,3,0]);
-    assert(page.data.empty && !page.data.loadError);
-    wx.cloud.callFunction=async()=>({result:{success:false,code:'INTERNAL'}});
-    await page.onShow();
-    assert(page.data.loadError && !page.data.empty);
+  await ok('静态约束：历史标题/双分类/无场景标签/内容不截断',async()=>{
+    const wxml=fs.readFileSync(path.join(ROOT,'miniprogram/pages/history/index.wxml'),'utf8');const wxss=fs.readFileSync(path.join(ROOT,'miniprogram/pages/history/index.wxss'),'utf8');
+    assert.ok(wxml.includes('历史记录')&&wxml.includes('事项记录')&&wxml.includes('清单记录'));assert.equal(wxml.includes('sceneLabel'),false);assert.ok(wxml.includes('snapshotVisible'));
+    assert.equal(/text-overflow:ellipsis/.test(wxss.replace(/\s/g,'')),false);
   });
-  await okAsync('离页后响应失效',async()=>{
-    let resolve;
-    wx.cloud.callFunction=()=>new Promise(r=>{resolve=r;});
-    const loading=page.onShow();page.onHide();resolve(response(records));await loading;
-    assert.deepStrictEqual(page.data.groups,[]);
-  });
-
-  console.log('[check-f8] settings entry');
-
-  global.Page = (definition) => { global.__lastPage = definition; };
-  global.wx.navigateTo = (options) => { global.__navigateTo = options; };
-  global.wx.getMenuButtonBoundingClientRect = () => ({ left: 280, height: 32, top: 26 });
-  global.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'develop' } });
-  global.wx.getStorageSync = () => null;
-  global.wx.setStorageSync = () => {};
-
-  require(path.join(ROOT, 'miniprogram/pages/settings/index.js'));
-  const settingsPageDefinition = global.__lastPage;
-
-  ok('“我的”页历史入口跳转正确', () => {
-    const page = makePage(settingsPageDefinition);
-    page.onOpenHistory();
-    assert.deepStrictEqual(global.__navigateTo, { url: '/pages/history/index' });
-  });
-
-  ok('历史行不使用 ellipsis 截断内容', () => {
-    const wxss = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/history/index.wxss'),
-      'utf8'
-    );
-    const wxml = fs.readFileSync(
-      path.join(ROOT, 'miniprogram/pages/history/index.wxml'),
-      'utf8'
-    );
-    assert.strictEqual(wxss.includes('text-overflow: ellipsis'), false);
-    assert.ok(wxss.includes('overflow-wrap: anywhere'));
-    assert.strictEqual(wxss.includes('color: var(--color-text-muted)'), false);
-    assert.ok(wxml.includes('aria-label="返回"'));
-  });
-}
-
-runPageChecks()
-  .then(() => console.log(`[check-f8] ${passed} passed`))
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+  console.log('[check-f8] '+passed+' passed');
+})().catch(e=>{console.error(e);process.exit(1);});

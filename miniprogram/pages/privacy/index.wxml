@@ -10,48 +10,60 @@
 
   <scroll-view scroll-y class="content">
     <view class="intro-card">
-      <text class="lead">Jott 只想帮你记下容易忘记的小事。我们会按最少够用的原则处理数据，并尽量少收集与正文无关的信息。</text>
+      <text class="lead">Jott（记一下）只处理提供记录、整理和核对功能所必需的数据。你的内容不会被用于广告，也不会公开展示或出售。</text>
       <text class="updated">更新日期：{{updatedAt}}</text>
     </view>
 
     <view class="section">
       <text class="section-title">我们会处理哪些数据</text>
-      <text class="paragraph">• 微信提供的登录标识，用于建立和识别你的内部账号；业务记录使用随机生成的账号编号关联。</text>
-      <text class="paragraph">• 你主动写下或说出的内容、场景名称、时间、日常安排、完成状态和主题偏好。</text>
-      <text class="paragraph">• 语音先由微信提供的语音服务转换为文字，再进入整理流程；Jott 不保存原始录音。</text>
-      <text class="paragraph">• 你主动选择的头像、填写的昵称，以及反馈建议正文、小程序版本、运行环境和平台信息。</text>
-      <text class="paragraph">• 订阅授权状态、每日回看设置与发送结果，以及保障服务安全所需的额度计数、操作防重和行为统计。行为统计不保存事项正文。</text>
+      <text class="paragraph">• 账号与资料：微信登录身份用于建立和识别你的 Jott 账号，事项等业务记录关联到随机生成的内部账号编号。账号资料包含昵称（默认「Jott 用户」）、外观主题和头像；头像只在你主动选择后上传，仅用于个人资料展示。</text>
+      <text class="paragraph">• 你的记录：你写下或说出的文字、事项时间、每天重复设置、图标与表情、完成状态，以及清单名称、条目、每轮核对进度、勾选结果和已完成的清单记录。</text>
+      <text class="paragraph">• 语音：按住说话时，语音由微信提供的语音识别服务转换为文字，再进入整理流程。Jott 不保存原始录音。</text>
+      <text class="paragraph">• 智能整理：只有你主动提交整理时，当时的输入文字才会发送给 DeepSeek，用于生成事项、清单或补充条目建议。输入不会附带微信登录标识；整理结果最多缓存 5 分钟，原始输入不会写入整理缓存。整理结果可能存在遗漏或识别偏差，请核对重要内容。</text>
+      <text class="paragraph">• 每日回看：保存预约时间、订阅授权与发送状态，以及今天和明天的待办数量摘要和发送结果。回看消息只包含数量摘要，不包含事项正文。</text>
+      <text class="paragraph">• 反馈与运行记录：你提交的反馈正文、小程序版本、运行环境与平台信息；以及防重复提交、限制异常调用、排查故障所需的操作回执、额度计数和脱敏使用统计。统计不包含事项正文、清单名称或原始输入。</text>
     </view>
 
     <view class="section">
       <text class="section-title">这些数据用来做什么</text>
-      <text class="paragraph">用于记录和编辑你的内容、整理事项与场景、生成每日回看、保存个人资料、提交反馈，以及限制异常频繁调用和排查服务故障。我们不会把你的事项正文用于广告，也不会公开展示你的私人清单。</text>
+      <text class="paragraph">用于保存和编辑你的记录、整理普通事项、日常或清单、记录清单核对与历史、发送你主动预约的每日回看、展示个人资料、处理反馈，以及保障服务稳定和安全。</text>
+      <text class="paragraph">我们不会把你的记录出售、出租或用于广告投放，也不会公开展示你的私人清单。</text>
     </view>
 
     <view class="section">
-      <text class="section-title">第三方处理与保存期限</text>
-      <text class="paragraph">为你把一段话整理成事项时，输入文本和当前场景名称会发送给第三方智能处理服务 DeepSeek，仅用于生成整理建议；不会附带你的微信登录标识。整理结果最多缓存5分钟。微信云开发、腾讯云和微信提供的语音、订阅消息能力用于托管、存储与消息送达，相关处理遵循对应平台规则。</text>
-      <text class="paragraph">手机日历仅在你主动点击“添加到手机日历”后调用系统能力，把指定事项的一份副本写入本机日历；Jott 不读取、修改或删除系统日历事件，不保存系统事件编号，也不会上传日历事件或联系人。事项时间变化后，系统日历中的旧副本不会自动更新。</text>
-      <text class="paragraph">账号与记录通常保存至你主动删除或注销。系统自动生成的日常实例和停用模板保留30天后回收；操作回执在24小时后失效；整理结果缓存不超过5分钟。主动注销会立即删除当前账号及相关记录；同一微信再次使用时将建立一个全新的空账号。</text>
+      <text class="section-title">第三方服务与手机日历</text>
+      <text class="paragraph">• DeepSeek：仅在你主动发起智能整理时处理当场输入的文字，用于生成整理建议。请求不附带微信登录标识。</text>
+      <text class="paragraph">• 微信与腾讯云：微信登录、语音识别、订阅消息，以及微信云开发和腾讯云提供的托管、存储服务，用于完成登录、语音转文字、消息送达和数据保存。相关处理同时遵循对应平台的规则。</text>
+      <text class="paragraph">• 手机日历：只有你主动点击“添加到手机日历”后，Jott 才会调用系统能力，把指定事项的一份副本写入本机日历；日常可按天重复。Jott 不读取、修改或删除系统日历事件，不保存系统事件编号，也不会上传日历事件或联系人。之后修改、完成或删除事项时，已写入系统日历的副本不会自动同步或删除。</text>
+      <text class="paragraph">为了把按钮显示为「再次添加到手机日历」，本机还会按账号保存一条“已成功添加”的轻量标记；它只保存在当前设备，不表示云端同步状态。</text>
     </view>
 
     <view class="section">
-      <text class="section-title">你可以怎么管理数据</text>
-      <text class="paragraph">你可以随时修改昵称、头像，删除事项、日常和场景，在微信设置中撤回订阅、手机日历或麦克风等权限授权。需要注销账号时，可以直接在下方确认操作；其他数据问题可通过反馈建议联系我们。</text>
-      <text class="paragraph">账号注销会立即删除当前账号的资料、事项、场景、日常、每日回看设置、反馈、行为统计、额度记录与头像，无法恢复。为避免误删，操作前会再次请你确认。</text>
+      <text class="section-title">本机还会保存什么</text>
+      <text class="paragraph">本机会保存外观主题、全部页的列表或气泡偏好、手势提示状态，以及上述手机日历成功标记。清除小程序数据或卸载后，这些本地信息会丢失。</text>
     </view>
 
     <view class="section">
-      <text class="section-title">使用说明</text>
-      <text class="paragraph">整理结果和提醒内容仅用于辅助记忆，可能存在遗漏或识别不准确，请自行核对重要事项。请勿提交违法、侵权或他人的敏感信息。我们可能因维护、安全或规则变化调整服务，并在页面更新本说明。</text>
+      <text class="section-title">保存多久</text>
+      <text class="paragraph">账号与记录通常保存至你主动删除或注销。</text>
+      <text class="paragraph">• 删除整份清单时，Jott 会删除清单模板并停止进行中的核对，但已经结束的清单记录会继续保留。</text>
+      <text class="paragraph">• 为保证功能正常和防止重复提交，系统会自动回收 30 天前的日常实例与已停用日常模板；操作防重回执在 24 小时后失效；智能整理缓存不超过 5 分钟。</text>
+      <text class="paragraph">• 你可以在页面中删除事项、关闭每天重复、修改或删除清单，也可以在微信或系统设置中撤回麦克风、订阅消息或日历权限。</text>
+      <text class="paragraph">• 注销账号会立即删除当前账号的资料、头像、微信登录映射、事项、日常、清单模板、核对记录、每日回看设置与记录、反馈、行为统计、额度记录、整理缓存和操作回执，且无法恢复。为避免误删，操作前会再次请你确认。</text>
+      <text class="paragraph">• 注销仅保留不含账号标识与正文的全站匿名汇总计数，例如全站当天的调用次数。同一微信再次使用 Jott 时，会建立一个全新的空账号。</text>
+    </view>
+
+    <view class="section">
+      <text class="section-title">使用提示</text>
+      <text class="paragraph">Jott 的整理结果和回看内容用于辅助记忆，不保证完全准确。请在使用前核对重要事项，也请勿提交违法、侵权或他人的敏感信息。我们可能因服务维护、安全或规则变化更新本说明，并在页面标注更新日期。</text>
     </view>
 
     <view class="section actions">
       <text class="section-title">联系与账号注销</text>
-      <text class="paragraph">有疑问或需要人工协助，可以通过反馈建议联系我们。注销操作只针对当前登录账号，提交后立即执行且不能撤销。</text>
+      <text class="paragraph">有疑问或需要协助，可以通过「反馈建议」联系我们。注销只针对当前登录账号，提交后立即执行且无法撤销。</text>
       <button class="secondary" disabled="{{saving}}" bindtap="onOpenFeedback">通过反馈建议联系</button>
       <button class="danger" disabled="{{saving}}" bindtap="onRequestDeletion">
-        {{saving?'正在注销…':'注销账号并删除全部数据'}}
+        {{saving?'正在注销…':'注销账号并删除个人数据'}}
       </button>
     </view>
   </scroll-view>

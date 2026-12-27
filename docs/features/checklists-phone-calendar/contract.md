@@ -1,6 +1,6 @@
 # checklists-phone-calendar — 前后端契约（F2）
 
-> 状态：F1/F2 已确认；2026-12-27 按标准流程重做，仅 Slice 1 phone-calendar 已完成本地实现并经用户真机验证（过渡契约见 phase1/07），清单/去场景的最终契约尚未实施。本契约覆盖目标形态。清单条目首版没有时间字段。
+> 状态：F1/F2 已确认；Slice 1 phone-calendar 已真机验证并提交。Slice 2 checklists-and-ia 已按本契约完成本地实现与自测，等待用户真机确认，尚未提交/部署。清单条目首版没有时间字段；普通事项的图标/emoji 能力保留。
 
 ## 版本与接口 / 事件清单
 
@@ -104,11 +104,11 @@
 
 | action | 请求 | 成功 data |
 |---|---|---|
-| `getHomeView` | `limit?` | `{items,total,limit,hasActiveChecklist}`；不再返回 scenes/sceneCounts，元素不投影场景字段 |
+| `getHomeView` | `limit?` | `{items,total,limit,hasActiveChecklist}`；省略 limit 时返回完整当前池，显式 limit 仍可截取；不再返回 scenes/sceneCounts，元素不投影场景字段 |
 | `getAllView` | `cursor?,limit?` | `{nextCursor,groups:[{key,label,items,stats}]}`；场景标签消失，其余分组/统计口径不变 |
 | `getHistory` | `category:'items'|'checklists',skip?,limit?` | items：`{records:[{_id,content,completed_at}],hasMore,nextSkip}`；checklists：`{records:[{runId,checklistName,total,checked,completed_at}],hasMore,nextSkip}` |
 | `getChecklistRecord` | `runId` | `{record:{_id,checklistId,checklistName,status:'completed',items:[{runItemId,content,checked}],total,checked,started_at,completed_at}}`；仅本人已完成运行 |
-| `getChecklists` | 无 | `{checklists:[{_id,name,itemCount,updated_at,activeRun:null|{runId,checked,total}}]}` |
+| `getChecklists` | 无 | `{checklists:[{_id,name,itemCount,created_at,updated_at,activeRun:null|{runId,checked,total},lastCompletedRun:null|{runId,checked,total,completed_at}}]}`；顺序固定为进行中→从未开始→已完成，已完成组内按最近 `completed_at` 倒序 |
 | `getChecklistRun` | `checklistId` | `{checklist:{_id,name,itemCount,items:[{itemId,content,order}]},run:null|{_id,status:'active',items:[{runItemId,content,checked}],checked,total,started_at}}`；重复进入恢复活动轮；模板项供管理面板使用 |
 | `getItem` | `taskId` | `{task,routine?,calendar}`；不再返回 scenes |
 
@@ -140,6 +140,7 @@ calendar: null | {
 | `deleteChecklistTemplateItem` | `checklistId,itemId,revision` | `{checklist,run?}`；至少保留一条模板项；有活动轮时按来源同步移除，本轮不能删模板最后一项 |
 | `startChecklistRun` | `checklistId,revision` | `{checklist,run,created}`；已有活动轮原样返回 `created:false`，绝不重置勾选；无活动轮则从模板复制全新未勾选轮 |
 | `setChecklistRunItemChecked` | `checklistId,runId,runItemId,checked,revision` | `{run}`；仅活动轮且条目属于该轮；只改本轮 |
+| `setChecklistRunItemsChecked` | `checklistId,runId,updates[{runItemId,checked}],revision` | `{run}`；一批 1–100 条目标布尔值，仅活动轮且所有条目属于该轮；重复/未知条目或任一条非法整批拒绝；只改本轮 |
 | `supplementChecklistRun` | `checklistId,runId,items[{content}],revision` | `{checklist,run,added:number}`；整批原子加入模板与活动轮，同名文本不自动去重；任何一项超限整批拒绝 |
 | `completeChecklistRun` | `checklistId,runId,revision` | `{checklist,record}`；活动轮转 completed，写 completed_at 与最终名称快照，清 activeRunId；0 项已勾也允许结束，之后只读 |
 | `recordAiReview` | 脱敏计数/枚举 | 仅供统计；移除场景，增加存清单建议展示/采用/忽略枚举，不接收正文 |

@@ -1,37 +1,42 @@
 <view wx:if="{{visible}}" class="mask" catchtouchmove="noop">
-  <view class="sheet" role="dialog" aria-label="记一下">
-    <view wx:if="{{phase!=='failed' && !(phase==='confirm' && editingDraft)}}" class="handle"></view>
+  <view class="sheet" role="dialog" aria-label="{{copy.headTitle}}">
+    <view wx:if="{{phase!=='failed' && phase!=='checklistSaved' && !(phase==='confirm' && (editingDraft || editingChecklistId))}}" class="handle"></view>
     <view wx:if="{{phase==='failed'}}" class="fail-header">
       <view class="fail-top">
-        <button class="rewrite-back" bindtap="onRewrite" aria-label="返回重写"><jott-icon name="arrow_back_ios_new" size="32" color="secondary"/><text>重写</text></button>
+        <button class="rewrite-back" bindtap="onRewrite" aria-label="返回修改"><jott-icon name="arrow_back_ios_new" size="32" color="secondary"/><text>重写</text></button>
         <view class="handle-inline"></view>
         <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="close"><jott-icon name="close" size="44" color="secondary"/></button>
       </view>
       <view class="title">暂时没整理出来，原话还在</view>
-      <view class="helper">可以直接按原话记下，或者点下面改一改</view>
+      <view class="helper">{{copy.panel==='now'?'可以直接按原话记下，或者点下面改一改':'可以改一改再重新整理，原话不会直接保存'}}</view>
     </view>
     <view wx:elif="{{phase==='confirm' && editingDraft}}" class="head edit-head">
-      <view class="head-spacer"></view>
-      <view class="handle-inline"></view>
-      <button class="close" aria-label="返回结果列表" disabled="{{saving}}" bindtap="close"><jott-icon name="close" size="44" color="secondary"/></button>
+      <view class="head-spacer"></view><view class="handle-inline"></view>
+      <button class="close" aria-label="返回结果列表" disabled="{{saving}}" bindtap="finishEditing"><jott-icon name="check" size="40" color="secondary"/></button>
     </view>
-    <view wx:else class="head">
-      <view wx:if="{{phase==='confirm'}}" class="rewrite rewrite-entry" bindtap="onRewrite"><jott-icon name="arrow_back_ios_new" size="30" color="secondary"/><text>重写</text></view>
-      <text wx:else class="head-title">{{source==='voice'?'语音记一下':'记一下'}}</text>
+    <view wx:elif="{{phase!=='checklistSaved'}}" class="head">
+      <view wx:if="{{phase==='confirm' && confirmKind==='supplement'}}" class="rewrite rewrite-entry" bindtap="onRewrite"><jott-icon name="mic" size="32" color="secondary"/><text>重说</text></view>
+      <view wx:elif="{{phase==='confirm'}}" class="rewrite rewrite-entry" bindtap="onRewrite"><jott-icon name="arrow_back_ios_new" size="30" color="secondary"/><text>重写</text></view>
+      <text wx:else class="head-title">{{copy.headTitle}}</text>
       <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="close"><jott-icon name="close" size="44" color="secondary"/></button>
     </view>
     <scroll-view scroll-y class="body">
-      <view wx:if="{{phase==='input'}}" class="input-area">
-        <view class="title">{{source==='voice'?'再说一次，或者直接打字':'写下或粘贴你想记住的事'}}</view>
-        <textarea class="raw-input" value="{{input}}" placeholder="明天出差带身份证和电脑充电器" maxlength="-1"
-          focus="{{focus}}" auto-height bindinput="onInput" aria-label="要记住的事"/>
+      <view wx:if="{{phase==='checklistSaved'}}" class="checklist-saved">
+        <view class="saved-icon"><jott-icon name="format_list_bulleted" size="56" color="ai"/></view>
+        <view class="saved-title" aria-live="polite">「{{savedChecklist.name}}」清单已存好</view>
+        <view class="saved-copy">以后可以从首页「清单」找到它，每次核对都会从未勾选开始。</view>
+        <view class="saved-card"><view class="saved-card-copy"><text class="saved-name">{{savedChecklist.name}}</text><text class="saved-summary">{{savedChecklist.summary}}</text></view><text class="saved-count">共 {{savedChecklist.itemCount}} 项</text></view>
+      </view>
+      <view wx:elif="{{phase==='input'}}" class="input-area">
+        <view class="title">{{copy.inputTitle}}</view>
+        <textarea class="raw-input" value="{{input}}" placeholder="{{copy.placeholder}}" maxlength="-1" focus="{{focus}}" auto-height bindinput="onInput" aria-label="输入内容"/>
         <view class="input-foot"><text class="{{inputError?'red':''}}">{{inputError || inputCount + '/1000'}}</text>
           <button class="small" bindtap="onPaste"><jott-icon name="content_paste" size="30" color="secondary"/>粘贴</button></view>
         <button class="voice-hold" disabled="{{saving}}" bindtouchstart="onVoiceStart" catchtouchmove="onVoiceMove" bindtouchend="onVoiceEnd" bindtouchcancel="onVoiceCancel" aria-label="按住说话">
           <jott-icon name="mic" size="40" color="secondary"/><text>按住说话</text>
         </button>
-        <button class="primary" disabled="{{saving}}" bindtap="runParse"><jott-icon name="auto_awesome" size="36" color="on-action"/>整理</button>
-        <view class="helper">松手后自动识别并整理成待办</view>
+        <button class="primary" disabled="{{saving}}" bindtap="runParse"><jott-icon name="auto_awesome" size="36" color="on-action"/>{{copy.submit}}</button>
+        <view class="helper">{{copy.voiceHint}}</view>
       </view>
       <view wx:elif="{{phase==='processing'}}" class="center" aria-live="polite">
         <view class="spinner"></view>
@@ -41,24 +46,20 @@
       </view>
       <view wx:elif="{{phase==='failed'}}" class="failed">
         <view class="original-card">
-          <view class="original-head">
-            <text class="original-label">你刚才记的内容</text>
-            <view class="editable-tag"><jott-icon name="edit" size="28" color="secondary"/><text>可编辑</text></view>
-          </view>
+          <view class="original-head"><text class="original-label">你刚才说的内容</text><view class="editable-tag"><jott-icon name="edit" size="28" color="secondary"/><text>可编辑</text></view></view>
           <textarea class="original-input" value="{{input}}" maxlength="-1" auto-height bindinput="onInput" aria-label="保留的原始输入"/>
         </view>
         <view wx:if="{{inputError}}" class="red">{{inputError}}</view>
         <view wx:if="{{error}}" class="error">{{error}}</view>
       </view>
       <view wx:elif="{{phase==='confirm' && editingDraft}}" class="results edit-results">
-        <item-fields value="{{editingDraft}}" scene-options="{{options}}" bind:change="onChange"/>
+        <item-fields value="{{editingDraft}}" bind:change="onChange"/>
         <view wx:if="{{error}}" class="error">{{error}}</view>
       </view>
-      <view wx:elif="{{phase==='confirm'}}" class="results">
+      <view wx:elif="{{phase==='confirm' && confirmKind==='items'}}" class="results">
         <view class="title">帮你理好了</view>
         <view class="head-row">
           <view class="helper">{{unresolved?'保存结果待确认，重试前不改草稿':'轻点任意一条可改'}}</view>
-          <button class="linkish" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}}{{showOriginal?' ⌃':' ⌄'}}</button>
         </view>
         <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
         <view wx:if="{{notice}}" class="notice">{{notice}}</view>
@@ -67,12 +68,8 @@
           <view class="item-head" data-id="{{item.clientItemId}}" bindtap="onSelect">
             <view class="summary">
               <view class="item-title {{!item.content ? 'placeholder' : ''}}">{{item.content || '补充一条事项'}}</view>
-              <view class="meta">
-                <view wx:if="{{item.newScene}}" class="new-scene-pill"><jott-icon name="auto_awesome" size="22" color="ai"/><text>{{item.sceneLabel}}</text></view>
-                <text wx:elif="{{item.sceneLabel}}">{{item.sceneLabel}}</text>
-                <text wx:if="{{item.sceneLabel && item.timeLabel}}" class="meta-dot">·</text>
+              <view wx:if="{{item.timeLabel || item.routine}}" class="meta">
                 <text wx:if="{{item.timeLabel}}">{{item.timeLabel}}</text>
-                <text wx:if="{{(item.sceneLabel || item.timeLabel) && item.routine}}" class="meta-dot">·</text>
                 <view wx:if="{{item.routine}}" class="daily"><jott-icon name="autorenew" size="22" color="secondary"/><text>每天</text></view>
               </view>
             </view>
@@ -81,22 +78,48 @@
           </view>
         </view>
         <button class="secondary add" disabled="{{unresolved}}" bindtap="onAdd"><jott-icon name="add" size="30" color="secondary"/>补一条</button>
+        <button wx:if="{{suggestionVisible}}" class="suggestion" disabled="{{unresolved}}" bindtap="onConvertToList" aria-label="以后还会用到？存为清单">
+          <jott-icon name="format_list_bulleted" size="32" color="secondary"/><text>以后还会用到？</text><text class="suggestion-action">存为清单 ›</text>
+        </button>
+        <button class="linkish" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}}</button>
         <view wx:if="{{error}}" class="error" data-id="{{editingId}}" catchtap="onSelect">{{error}}</view>
+      </view>
+      <view wx:elif="{{phase==='confirm'}}" class="results checklist-results">
+        <view class="title">{{confirmKind==='supplement'?'要补充这几项吗？':'帮你理好了'}}</view>
+        <view class="helper">{{confirmKind==='supplement'?'已从你刚说的话里理出新条目，可取消不需要的':(convertedFromNow?'清单只保留条目文字，不设置时间 · 轻点可改':'将存为可反复核对的清单 · 轻点可改')}}</view>
+        <view wx:if="{{convertedFromNow}}" class="convert-back" bindtap="onBackToItems"><jott-icon name="arrow_back_ios_new" size="26" color="secondary"/><text>返回「现在」的事项草稿</text></view>
+        <view wx:if="{{showOriginal}}" class="original">{{input}}</view>
+        <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+        <view wx:for="{{warnings}}" wx:key="*this" class="notice">{{item}}</view>
+        <view wx:if="{{confirmKind==='checklist'}}" class="draft-card">
+          <view class="draft-head"><view class="draft-title"><text class="name-label">清单名称</text><view class="draft-name-row"><jott-icon name="format_list_bulleted" size="36" color="primary"/><input class="check-name" value="{{checklistDraft.name}}" maxlength="20" placeholder="给清单起个名字" bindinput="onChecklistName" aria-label="清单名称"/></view></view><text class="draft-count">{{checklistDraft.items.length}} 项</text></view>
+          <view class="draft-items"><view wx:for="{{checklistDraft.items}}" wx:key="clientItemId" class="check-row"><view class="item-bullet"></view><textarea wx:if="{{editingChecklistId===item.clientItemId}}" class="check-input" value="{{item.content}}" maxlength="-1" auto-height auto-focus data-id="{{item.clientItemId}}" bindinput="onChecklistItemInput" aria-label="修改清单条目"/><text wx:else class="check-text {{!item.content?'placeholder':''}}" data-id="{{item.clientItemId}}" bindtap="onSelectChecklistItem">{{item.content || '补充一项'}}</text><button wx:if="{{editingChecklistId===item.clientItemId}}" class="row-action" bindtap="onDoneChecklistEdit" aria-label="完成修改"><jott-icon name="check" size="32" color="primary"/></button><button wx:else class="row-action" data-id="{{item.clientItemId}}" bindtap="onRemoveChecklistItem" aria-label="删除这一条"><jott-icon name="close" size="30" color="muted"/></button></view><button class="inline-add" disabled="{{unresolved || checklistDraft.items.length>=100}}" bindtap="onAddChecklistItem"><jott-icon name="add" size="30" color="primary"/>添加一项</button></view>
+        </view>
+        <block wx:else><view class="candidate-card"><view wx:for="{{checklistDraft.items}}" wx:key="clientItemId" class="candidate-row"><button class="candidate-check" data-id="{{item.clientItemId}}" bindtap="onToggleCandidate" aria-label="{{item.selected===false?'选中':'取消'}} {{item.content}}"><view class="checkbox {{item.selected===false?'off':''}}"><jott-icon wx:if="{{item.selected!==false}}" name="check" size="28" color="primary"/></view></button><textarea wx:if="{{editingChecklistId===item.clientItemId}}" class="check-input" value="{{item.content}}" maxlength="-1" auto-height auto-focus data-id="{{item.clientItemId}}" bindinput="onChecklistItemInput" aria-label="修改清单条目"/><text wx:else class="check-text {{item.selected===false?'off':''}} {{!item.content?'placeholder':''}}" data-id="{{item.clientItemId}}" bindtap="onSelectChecklistItem">{{item.content || '补充一项'}}</text><button wx:if="{{editingChecklistId===item.clientItemId}}" class="row-action" bindtap="onDoneChecklistEdit" aria-label="完成修改"><jott-icon name="check" size="32" color="primary"/></button><button wx:else class="row-action" data-id="{{item.clientItemId}}" bindtap="onRemoveChecklistItem" aria-label="删除这一条"><jott-icon name="close" size="30" color="muted"/></button></view><button class="inline-add" disabled="{{unresolved || checklistDraft.items.length>=100}}" bindtap="onAddChecklistItem"><jott-icon name="add" size="30" color="primary"/>添加一项</button></view>
+          <view class="supplement-info"><jott-icon name="info" size="36" color="ai"/><text>确认加入后，这些新条目不仅会放进本次核对，下次核对时也会出现。</text></view>
+          <view class="raw-quote">原话：“{{input}}”</view>
+        </block>
+        <button wx:if="{{confirmKind==='checklist'}}" class="linkish original-toggle" bindtap="toggleOriginal">{{showOriginal?'收起原话':'查看原话'}}</button>
+        <view wx:if="{{error}}" class="error" data-id="{{editingChecklistId}}" catchtap="onSelectChecklistItem">{{error}}</view>
       </view>
     </scroll-view>
     <view wx:if="{{phase==='confirm' && !editingDraft}}" class="dock">
-      <view wx:if="{{error && editingId}}" class="save-hint">{{error}}</view>
-      <button class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:(unresolved?'重试确认':'都记下')}}</button>
+      <button wx:if="{{confirmKind==='items'}}" class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:(unresolved?'重试确认':'都记下')}}</button>
+      <button wx:if="{{confirmKind==='checklist'}}" class="primary" disabled="{{saving}}" bindtap="onSave"><jott-icon name="format_list_bulleted" size="36" color="on-action"/>{{saving?savingText:(unresolved?'重试确认':'存为清单')}}</button>
+      <button wx:if="{{confirmKind==='supplement'}}" class="primary" disabled="{{saving}}" bindtap="onSave"><jott-icon name="add" size="36" color="on-action"/>{{saving?savingText:(unresolved?'重试确认':supplementLabel)}}</button>
     </view>
     <view wx:if="{{phase==='confirm' && editingDraft}}" class="dock edit-dock">
       <button class="primary" disabled="{{saving}}" bindtap="finishEditing"><jott-icon name="check" size="40" color="on-action"/>保存修改</button>
       <button class="secondary" disabled="{{saving}}" data-id="{{editingDraft.clientItemId}}" bindtap="onRemove">移除这一条</button>
     </view>
-    <view wx:if="{{phase==='failed'}}" class="dock failed-dock">
+    <view wx:if="{{phase==='failed' && copy.panel==='now'}}" class="dock failed-dock">
       <button class="primary" disabled="{{inputError || saving}}" bindtap="onOriginal"><jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'按原话记下'}}</button>
       <button class="secondary" disabled="{{inputError || saving}}" bindtap="onRetryParse"><jott-icon name="autorenew" size="36" color="secondary"/>重新整理</button>
     </view>
-    <view wx:if="{{phase==='confirm' && !editingId && drafts.length===0}}" class="empty">还没有事项，补一条再记下</view>
+    <view wx:if="{{phase==='failed' && copy.panel!=='now'}}" class="dock failed-dock">
+      <button class="primary" disabled="{{inputError || saving}}" bindtap="onRetryParse"><jott-icon name="autorenew" size="36" color="on-action"/>重新整理</button>
+      <button class="secondary" disabled="{{saving}}" bindtap="onRewrite">返回修改</button>
+    </view>
     <voice-capture visible="{{voiceVisible}}" state="{{voiceState}}" duration-text="{{voiceDurationText}}"/>
   </view>
 </view>

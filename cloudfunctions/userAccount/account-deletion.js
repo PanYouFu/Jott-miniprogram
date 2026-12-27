@@ -6,6 +6,8 @@ const UID_COLLECTIONS = Object.freeze([
   'tasks',
   'scenes',
   'routines',
+  'checklists',
+  'checklist_runs',
   'interaction_operations',
   'behavior_logs',
   'ai_usage_daily',

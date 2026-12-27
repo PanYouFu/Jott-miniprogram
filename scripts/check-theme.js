@@ -80,7 +80,10 @@ async function main() {
   assert.equal(cssValue(cssBlock(css, 'page {\n\n  /* --- 间距'), 'radius-md'), '16rpx');
   assert.equal(cssValue(cssBlock(css, 'page {\n\n  /* --- 间距'), 'radius-lg'), '24rpx');
   assert.equal(cssValue(cssBlock(css, 'page {\n\n  /* --- 间距'), 'radius-xl'), '40rpx');
-  assert.equal(fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.wxss'), 'utf8').includes('.tab { border-radius:8rpx;'), true);
+  const homeWxss = fs.readFileSync(path.join(ROOT, 'miniprogram/pages/home/index.wxss'), 'utf8');
+  assert.equal(homeWxss.includes('var(--color-surface)'), true);
+  assert.equal(homeWxss.includes('var(--color-primary)'), true);
+  assert.equal(homeWxss.includes('--color-primary:'), false, '页面样式不覆盖主题色板');
 
   theme.applyTheme('warm');
   assert.equal(theme.getTheme(), 'warm');
@@ -114,7 +117,7 @@ async function main() {
   assert.equal(page.data.theme, 'warm');
   assert.equal(storage.get(theme.STORAGE_KEY), 'warm');
 
-  const pages = ['home', 'all-tasks', 'history', 'feedback', 'about', 'settings', 'scene-manage'];
+  const pages = ['home', 'checklist-run', 'all-tasks', 'history', 'feedback', 'about', 'settings'];
   for (const name of pages) {
     const wxml = fs.readFileSync(path.join(ROOT, `miniprogram/pages/${name}/index.wxml`), 'utf8');
     assert(wxml.includes('theme-{{theme}}'), `${name} 未绑定主题类`);

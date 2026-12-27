@@ -1,6 +1,6 @@
 # checklists-phone-calendar — 后端数据与信任设计（F2）
 
-> 状态：F2 设计已确认。Slice 1 phone-calendar 的服务端时间字段/日历能力已本地实现；清单相关设计待 Slice 2。清单首版无时间/日历状态；手机日历不新增任何云端持久化。
+> 状态：F2 设计已确认。Slice 1 已提交；Slice 2 清单/去场景服务端已本地实现并通过门禁，等待用户真机确认，未部署。清单首版无时间/日历状态；手机日历不新增任何云端持久化；普通事项图标/emoji 保留。
 
 ## 数据模型与约束
 
@@ -93,10 +93,11 @@ cloudfunctions/taskCrud/
 4. **模板增项**：校验整批后追加到模板尾部；有活动轮时以新 runItemId + 对应 templateItemId 同步追加到活动轮末尾，`checked:false`。总数超 100 整批 `CHECKLIST_FULL`。
 5. **模板删项**：模板至少保留一项；活动轮存在时按 `templateItemId` 移除对应条目并保持其余勾选/顺序。已完成轮不可变。若条目不存在，重复删除按当前状态返回或 `NOT_FOUND`，由实现选定一种并测试，不能误删其他项。
 6. **开始/恢复**：template.activeRunId 非空且对应 active run 存在时直接返回它；即使不同 requestId 也不创建第二轮。否则检查模板非空，生成新 run、所有新 ID、全未勾选，写 activeRunId，同事务完成。两个并发开始由同一 head revision 串行化，后到事务重读后恢复先创建的轮。
-7. **勾选/取消**：只接受 active run；目标 runItemId 必须属于本轮；设置布尔目标值而非盲取反，所以同一 requestId 重放和重复点击是幂等的；不触碰模板。返回最新 run 与 revision。
+7. **勾选/取消**：客户端连续点按先即时更新本地，再约 300ms 合并调用 `setChecklistRunItemsChecked`，一批 1–100 条 `updates[{runItemId,checked}]` 在一次事务中写完。只接受 active run；每个目标 runItemId 必须属于本轮且不得重复，设置布尔目标值而非盲取反，所以同一 requestId 重放是幂等的；任何一条非法整批不写、不触碰模板。返回最新 run 与 revision。旧单条 `setChecklistRunItemChecked` 保留兼容。
 8. **补充**：只接受 active run；整批校验/限额后，为每条生成新模板项和新轮条目，同时追加到两处、round.checked:false。任一项非法或合并后超 100 则整批不写。模板/轮任一状态变化后 revision 冲突由客户端重读；已结束轮返回 `INVALID_STATE`。
 9. **完成**：只接受 active run；写 completed_at、当前 checklistName 快照、置 completed；同事务清模板 activeRunId。0/N 也允许。重放同 requestId 返回原记录；不同请求再次完成已完成轮返回同一只读记录，不改时间。
 10. **历史**：只查询当前 uid 的 completed runs，按 completed_at desc, _id desc；不 join 模板，删除清单不影响展示和详情。读取 active run 不进入历史。
+11. **清单列表**：`getChecklists` 读取当前 uid 的模板与运行，为每份模板关联活动轮和最近一次 completed run（`completed_at` 最新；相同时 `_id` 大者优先），返回 `lastCompletedRun{runId,checked,total,completed_at}`。顺序固定为进行中→从未开始→已完成；已完成组按最近 `completed_at` 倒序，其余沿用创建时间倒序与 `_id` 稳定排序。活动轮存在时仍以活动轮状态为准。
 
 现有 `write` 以整用户 revision 做冲突检测并在外层最多重读 4 次。清单写入只为涉及的模板/运行构造 snapshot 名（如 `[['checklists',{_id:checklistId}],['checklist_runs',{_id:runId}]]`），避免每次扫描全部任务；但 `persist` 的 before 集合必须含所有将改文档、新增 run 也要保证未存在。若单用户写入竞争超过现有重试次数，返回 `CONFLICT`，客户端重读后根据当前状态恢复。
 

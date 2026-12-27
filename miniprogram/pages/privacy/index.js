@@ -29,7 +29,7 @@ Page({
     if (this.data.saving) return;
     wx.showModal({
       title: '确认注销账号',
-      content: '注销后，当前账号的资料、事项、场景、日常、头像、回看设置、反馈和相关记录会立即删除，且无法恢复。',
+      content: '注销会立即删除当前账号的资料、头像、事项、日常、清单与核对记录、每日回看设置、反馈及相关记录，且无法恢复。仅保留不含账号标识和正文的匿名汇总计数。',
       confirmText: '确认注销',
       confirmColor: '#ba1a1a',
       success: async result => {
@@ -51,7 +51,7 @@ Page({
           applyTheme('warm');
           wx.showModal({
             title: '账号已注销',
-            content: '当前账号及关联数据已删除。再次使用 Jott 时，会建立一个全新的空账号。',
+            content: '当前账号及个人数据已删除。再次使用 Jott 时，会建立一个全新的空账号。',
             showCancel: false,
             confirmText: '知道了',
             success: () => wx.reLaunch({ url: '/pages/home/index' })
