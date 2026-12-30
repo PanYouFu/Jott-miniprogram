@@ -5,7 +5,7 @@
     <view class="nav-spacer"></view>
   </view>
 
-  <view wx:if="{{loading}}" class="state">{{loadingText}}</view>
+  <view wx:if="{{loading}}" class="state"><jott-loading label="{{loadingText}}"/></view>
   <view wx:elif="{{notFound}}" class="state"><view class="state-title">这份清单不在了</view><button class="primary short" bindtap="onBackToLibrary">回到清单</button></view>
   <view wx:elif="{{error}}" class="state"><view class="state-title">{{error}}</view><button class="secondary short" bindtap="retryLoad">重试</button></view>
   <view wx:elif="{{mode==='ended'}}" class="state"><view class="state-title">这轮核对已经结束</view><button class="primary short" bindtap="onBackToLibrary">回到清单</button></view>

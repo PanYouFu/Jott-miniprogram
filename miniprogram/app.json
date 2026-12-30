@@ -30,6 +30,7 @@
   },
   "usingComponents": {
     "jott-icon": "/components/jott-icon/index",
+    "jott-loading": "/components/jott-loading/index",
     "voice-capture": "/components/voice-capture/index"
   },
   "sitemapLocation": "sitemap.json",

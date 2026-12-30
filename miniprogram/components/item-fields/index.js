@@ -8,7 +8,7 @@ const dateLabelOf = value => value ? Number(value.slice(5, 7)) + '月' + Number(
 
 Component({
   options: {styleIsolation: 'apply-shared'},
-  properties: { value: {type: Object, value: {}} },
+  properties: { value: {type: Object, value: {}}, disabled: Boolean },
   data: {dateValue:'',dateLabel:'',timeValue:'09:00',hasTime:false,hasDateOnly:false,timeText:'',count:0,tooLong:false},
   observers: {
     'value'(value) {
@@ -24,7 +24,7 @@ Component({
     }
   },
   methods: {
-    change(patch) { this.triggerEvent('change',patch); },
+    change(patch) { if(!this.properties.disabled) this.triggerEvent('change',patch); },
     onContent(e) { this.change({content:e.detail.value}); },
     onDate(e) { this.change({planned_at:combine(e.detail.value,this.data.timeValue||'09:00'),planned_date:null,time_text:null}); },
     onDateOnly(e) { this.change({planned_at:null,planned_date:e.detail.value,time_text:null}); },

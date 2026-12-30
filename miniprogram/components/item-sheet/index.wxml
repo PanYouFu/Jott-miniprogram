@@ -3,29 +3,35 @@
     <view class="head">
       <view class="head-spacer"></view>
       <view class="handle"></view>
+      <view wx:if="{{loading}}" class="head-status"><jott-loading label="同步中"/></view>
+      <button wx:elif="{{readError}}" class="head-status retry" bindtap="retryLoad"
+        aria-label="{{readError==='NOT_FOUND'?'这件事项已完成或不存在，重新读取':'同步失败，重新读取'}}">
+        {{readError==='NOT_FOUND'?'事项已失效':'同步失败'}} · 重试
+      </button>
       <button class="close" aria-label="关闭" disabled="{{saving}}" bindtap="onClose"><jott-icon name="close" size="44" color="secondary"/></button>
     </view>
     <scroll-view scroll-y class="body">
-      <view wx:if="{{loading}}" class="center">正在读取…</view>
-      <view wx:elif="{{error && !task}}" class="center"><view>{{error}}</view><button class="retry" bindtap="retryLoad">重新读取</button></view>
-      <view wx:elif="{{task}}">
+      <view wx:if="{{draft}}">
         <view wx:if="{{conflictNotice}}" class="notice">{{conflictNotice}}</view>
-        <item-fields value="{{draft}}" bind:change="onChange"/>
-        <view wx:if="{{calendar && calendarSupported && !dirty}}" class="calendar-box">
-          <view wx:if="{{savedNotice}}" class="calendar-saved" aria-live="polite">已保存</view>
-          <button class="calendar-action" disabled="{{saving || calendarBusy}}" bindtap="onPhoneCalendar" aria-label="{{calendarLabel}}">
-            <jott-icon name="event" size="36" color="primary"/><text>{{calendarBusy?'正在打开手机日历…':calendarLabel}}</text>
-          </button>
-          <view wx:if="{{calendarStatus}}" class="calendar-success" aria-live="polite">{{calendarStatus}}</view>
-          <view wx:if="{{calendarError}}" class="calendar-error" aria-live="polite">{{calendarError}}</view>
-        </view>
+        <item-fields value="{{draft}}" disabled="{{!task || saving || calendarBusy}}" bind:change="onChange"/>
         <view wx:if="{{error}}" class="error">{{error}}</view>
       </view>
+      <view wx:elif="{{readError}}" class="center" aria-live="polite">
+        {{readError==='NOT_FOUND'?'这件事项已完成或不存在':'暂时没能读取最新详情'}}
+      </view>
     </scroll-view>
-    <view wx:if="{{task && !loading && !confirmingDelete}}" class="dock">
-      <button wx:if="{{!dirty}}" class="primary" disabled="{{saving}}" bindtap="onComplete"><jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'完成'}}</button>
-      <button wx:if="{{dirty}}" class="primary" disabled="{{saving}}" bindtap="onSave">{{saving?savingText:'保存修改'}}</button>
-      <button wx:if="{{!dirty}}" class="delete" disabled="{{saving}}" bindtap="onRequestDelete"><jott-icon name="delete_outline" size="36" color="danger"/>删除</button>
+    <view wx:if="{{draft && !confirmingDelete}}" class="dock">
+      <view wx:if="{{task && calendar && calendarSupported && !dirty}}">
+        <view wx:if="{{savedNotice}}" class="calendar-saved" aria-live="polite">已保存</view>
+        <button class="calendar-action" disabled="{{saving || calendarBusy}}" bindtap="onPhoneCalendar" aria-label="{{calendarLabel}}">
+          <jott-icon name="event" size="36" color="primary"/><text>{{calendarBusy?'正在打开手机日历…':calendarLabel}}</text>
+        </button>
+        <view wx:if="{{calendarStatus}}" class="calendar-success" aria-live="polite">{{calendarStatus}}</view>
+        <view wx:if="{{calendarError}}" class="calendar-error" aria-live="polite">{{calendarError}}</view>
+      </view>
+      <button wx:if="{{!dirty}}" class="primary" disabled="{{!task || saving || calendarBusy}}" bindtap="onComplete"><jott-icon name="check" size="40" color="on-action"/>{{saving?savingText:'完成'}}</button>
+      <button wx:if="{{dirty}}" class="primary" disabled="{{!task || saving}}" bindtap="onSave">{{saving?savingText:'保存修改'}}</button>
+      <button wx:if="{{!dirty}}" class="delete" disabled="{{!task || saving || calendarBusy}}" bindtap="onRequestDelete"><jott-icon name="delete_outline" size="36" color="danger"/>删除</button>
       <button wx:if="{{dirty}}" class="cancel" disabled="{{saving}}" bindtap="onClose">取消</button>
     </view>
     <view wx:if="{{confirmingDelete}}" class="confirm">

@@ -44,6 +44,8 @@ const {createView}=require('../miniprogram/utils/all-tasks-view');
     assert.equal(page.data.mode,'list');
     assert.equal(page.data.items[0].kind,'routine');
     page.onDetail({detail:{taskId:page.data.items[0]._id}});assert.equal(page.data.detailVisible,true);
+    assert.equal(page.data.detailPreview.content,page.data.items[0].content);
+    assert.equal(page.data.detailPreview.kind,'routine');
     await page.onDetailSaved({detail:{taskId:page.data.items[0]._id,keepOpen:true,calendar:{mode:'daily'}}});assert.equal(page.data.detailVisible,true,'全部页改时间激活日历后同样保留详情');
     await page.onDetailSaved({detail:{taskId:page.data.items[0]._id,keepOpen:false}});assert.equal(page.data.detailVisible,false,'全部页普通保存仍关闭详情');
     await page._switchGroupBySwipe(1);

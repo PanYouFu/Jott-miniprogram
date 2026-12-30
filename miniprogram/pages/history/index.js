@@ -16,7 +16,7 @@ function snapshotView(raw){
 
 Page({
   data:{theme:getTheme(),statusBarHeight:0,category:'items',loading:true,loadError:false,groups:[],empty:false,hasMore:false,
-    loadingMore:false,loadMoreError:false,skeletonRows:[1,2,3,4],snapshotVisible:false,snapshotLoading:false,snapshotError:'',snapshot:null},
+    loadingMore:false,loadMoreError:false,snapshotVisible:false,snapshotLoading:false,snapshotError:'',snapshot:null},
   onLoad(options={}){
     syncPageTheme(this);
     const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();
@@ -41,9 +41,12 @@ Page({
     if(!reset&&(this.data.loading||this.data.loadingMore||!this.data.hasMore))return;
     const token=++this._requestToken;
     if(this._uid!==currentUid())reset=true;
-    if(reset){this._records=[];this._nextSkip=0;this.setData({loading:true,loadingMore:false,groups:[],empty:false,hasMore:false,loadError:false,loadMoreError:false});}
-    else this.setData({loadingMore:true,loadMoreError:false});
     const category=this.data.category;
+    if(reset){
+      const keepGroups=this._uid===currentUid() && category===this._loadedCategory;
+      this._records=[];this._nextSkip=0;
+      this.setData({loading:true,loadingMore:false,groups:keepGroups?this.data.groups:[],empty:false,hasMore:false,loadError:false,loadMoreError:false});
+    }else this.setData({loadingMore:true,loadMoreError:false});
     try{
       const result=await api.task('getHistory',{category,skip:this._nextSkip,limit:30});
       if(token!==this._requestToken||category!==this.data.category)return;
@@ -53,6 +56,7 @@ Page({
       const normalize=category==='checklists'?normalizeChecklistHistoryRecord:normalizeHistoryRecord;
       const rows=result.records.map(normalize).filter(Boolean);
       this._records=mergeHistoryPage(this._records,rows);this._nextSkip=result.nextSkip;this._revision=result.revision;
+      this._loadedCategory=category;
       this.setData({groups:groupHistory(this._records),hasMore:result.hasMore===true,empty:!this._records.length,loading:false,loadingMore:false});
     }catch(err){
       if(token!==this._requestToken||category!==this.data.category)return;

@@ -1,0 +1,33 @@
+.indicator {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:22px;
+  color:var(--color-text-secondary);
+  font-size:14px;
+  line-height:22px;
+  visibility:hidden;
+  animation:jott-loading-reveal 1ms step-end 200ms forwards;
+}
+
+.dots { display:flex; gap:3px; color:var(--color-primary); }
+.dot {
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:currentColor;
+  animation:jott-loading-pulse 1s ease-in-out 200ms infinite;
+}
+.dot:nth-child(2) { animation-delay:320ms; }
+.dot:nth-child(3) { animation-delay:440ms; }
+
+@keyframes jott-loading-reveal { to { visibility:visible; } }
+@keyframes jott-loading-pulse {
+  0%, 100% { opacity:.45; }
+  50% { opacity:1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot { animation:none; }
+}

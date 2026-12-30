@@ -1,6 +1,6 @@
 <view class="fields">
   <view class="content-row">
-    <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height placeholder="写点要记住的事" aria-label="事项内容" bindinput="onContent"/>
+    <textarea class="content" value="{{value.content}}" maxlength="-1" auto-height disabled="{{disabled}}" placeholder="写点要记住的事" aria-label="事项内容" bindinput="onContent"/>
     <jott-icon name="edit" size="36" color="muted"/>
   </view>
   <view wx:if="{{tooLong}}" class="hint error">已超过 500 字，请精简后保存 <text>{{count}}/500</text></view>
@@ -11,24 +11,24 @@
     <text class="field-name">计划时间</text>
     <view class="time-controls">
       <block wx:if="{{hasTime}}">
-        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDate"><view class="time-chip">{{dateLabel}}</view></picker>
-        <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">{{timeValue}}</view></picker>
-        <button class="time-clear" bindtap="onClearTime" aria-label="清除时间"><jott-icon name="close" size="28" color="muted"/></button>
+        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" disabled="{{disabled}}" bindchange="onDate"><view class="time-chip">{{dateLabel}}</view></picker>
+        <picker mode="time" value="{{timeValue}}" disabled="{{disabled}}" bindchange="onTime"><view class="time-chip">{{timeValue}}</view></picker>
+        <button class="time-clear" disabled="{{disabled}}" bindtap="onClearTime" aria-label="清除时间"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
       <block wx:elif="{{hasDateOnly}}">
-        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">{{dateLabel}}</view></picker>
-        <picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
-        <button class="time-clear" bindtap="onClearTime" aria-label="清除日期"><jott-icon name="close" size="28" color="muted"/></button>
+        <picker wx:if="{{!value.routine}}" mode="date" value="{{dateValue}}" disabled="{{disabled}}" bindchange="onDateOnly"><view class="time-chip">{{dateLabel}}</view></picker>
+        <picker mode="time" value="{{timeValue}}" disabled="{{disabled}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
+        <button class="time-clear" disabled="{{disabled}}" bindtap="onClearTime" aria-label="清除日期"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
       <block wx:elif="{{timeText}}">
         <text class="time-fuzzy">{{timeText}}</text>
-        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
-        <picker wx:else mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
-        <button class="time-clear" bindtap="onClearTime" aria-label="清除模糊时间"><jott-icon name="close" size="28" color="muted"/></button>
+        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" disabled="{{disabled}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
+        <picker wx:else mode="date" value="{{dateValue}}" disabled="{{disabled}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
+        <button class="time-clear" disabled="{{disabled}}" bindtap="onClearTime" aria-label="清除模糊时间"><jott-icon name="close" size="28" color="muted"/></button>
       </block>
       <block wx:else>
-        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
-        <picker wx:else mode="date" value="{{dateValue}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
+        <picker wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" disabled="{{disabled}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>
+        <picker wx:else mode="date" value="{{dateValue}}" disabled="{{disabled}}" bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>
       </block>
     </view>
   </view>
@@ -36,6 +36,6 @@
   <view class="repeat-row">
     <jott-icon name="autorenew" size="40" color="primary"/>
     <view class="repeat-copy"><view class="repeat-title">每天重复</view><view class="repeat-hint">完成后明天会再出现</view></view>
-    <view class="switch {{value.routine?'on':''}}" role="switch" aria-checked="{{value.routine}}" aria-label="每天重复" bindtap="onRoutineTap"><view class="knob"></view></view>
+    <view class="switch {{value.routine?'on':''}}" role="switch" aria-disabled="{{disabled}}" aria-checked="{{value.routine}}" aria-label="每天重复" bindtap="onRoutineTap"><view class="knob"></view></view>
   </view>
 </view>

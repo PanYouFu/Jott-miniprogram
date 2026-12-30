@@ -21,7 +21,7 @@
   </view>
 
   <scroll-view wx:if="{{tab==='now'}}" scroll-y enhanced show-scrollbar="{{false}}" class="viewport">
-    <view wx:if="{{nowLoading && !nowItems.length}}" class="waiting">正在读取…</view>
+    <view wx:if="{{nowLoading && !nowItems.length}}" class="waiting"><jott-loading/></view>
     <button wx:elif="{{nowError}}" class="retry" bindtap="refreshNow">{{nowError}}</button>
     <view wx:elif="{{!nowItems.length}}" class="now-empty {{guideTipVisible?'with-guide':''}}"><view class="headline">今天还没有记下的事</view><view>把容易忘的念头放下来，剩下的交给我。</view><view class="now-guide">点下方「记一下」写一句，或按住麦克风直接说。</view></view>
     <block wx:else>
@@ -44,7 +44,7 @@
   </scroll-view>
 
   <scroll-view wx:else scroll-y enhanced show-scrollbar="{{false}}" class="viewport">
-    <view wx:if="{{checkLoading && !checklists.length}}" class="waiting">正在读取…</view>
+    <view wx:if="{{checkLoading && !checklists.length}}" class="waiting"><jott-loading/></view>
     <button wx:elif="{{checkError}}" class="retry" bindtap="refreshChecklists">{{checkError}}</button>
     <view wx:elif="{{!checklists.length}}" class="list-empty {{guideTipVisible?'with-guide':''}}">
       <view class="headline">把常用的准备留在这里</view>
@@ -69,7 +69,7 @@
   <voice-capture visible="{{voiceVisible}}" state="{{voiceState}}" duration-text="{{voiceDurationText}}"/>
   <view wx:if="{{undoVisible}}" class="undo" aria-live="polite"><text class="undo-text">已完成「{{undoText}}」</text><button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button></view>
   <capture-sheet id="capture" bind:saved="onCaptureSaved"/>
-  <item-sheet id="itemSheet" visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose" bind:saved="onDetailSaved" bind:deleted="onDetailDeleted" bind:completed="onDetailCompleted" bind:missing="onDetailMissing"/>
+  <item-sheet id="itemSheet" visible="{{detailVisible}}" task-id="{{detailTaskId}}" preview="{{detailPreview}}" bind:close="onDetailClose" bind:saved="onDetailSaved" bind:deleted="onDetailDeleted" bind:completed="onDetailCompleted" bind:missing="onDetailMissing"/>
   <calendar-result-sheet visible="{{calendarResultVisible}}" candidates="{{calendarCandidates}}" uid="{{uid}}" bind:close="onCalendarResultClose"/>
   <checklist-manage-sheet visible="{{checklistManageVisible}}" checklist-id="{{manageChecklistId}}" bind:close="onManageClose" bind:changed="onManageChanged" bind:deleted="onManageDeleted"/>
   <view wx:if="{{tipsSheetVisible}}" class="tips-mask" catchtouchmove="noop" bindtap="onCloseTips">

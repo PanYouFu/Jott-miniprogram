@@ -2,7 +2,7 @@
 const api = require('../../utils/interaction-api');
 const drafts = require('../../utils/capture-draft');
 const checklistDrafts = require('../../utils/checklist-draft');
-const {createVoiceSession,ensureRecordPermission,formatDuration,showVoiceError} = require('../../utils/voice');
+const {createVoiceSession,prefetchRecordPermission,ensureRecordPermission,formatDuration,showVoiceError} = require('../../utils/voice');
 const MAX_INPUT = 1000;
 const CHECKLIST_SAVED_HOLD_MS = 1500;
 const PARSE_STAGES = [
@@ -40,11 +40,14 @@ Component({
   },
   lifetimes: {
     detached() {
-      this._voiceTouchHeld=false;
+      this._voicePress=null;
       this._stopParseProgress();
       this._clearChecklistSaved();this._savedChecklistResult=null;
       if (this._voiceSession) this._voiceSession.destroy();
     }
+  },
+  pageLifetimes: {
+    hide() { this.onVoiceCancel(); }
   },
   methods: {
     noop() {},
@@ -52,7 +55,7 @@ Component({
       this._clearChecklistSaved();this._savedChecklistResult=null;
       this._parseToken = (this._parseToken || 0) + 1;
       this._stopParseProgress();
-      this._voiceTouchHeld = false;
+      this.onVoiceCancel();
       this._context = settings.context || 'now';
       this._checklistId = settings.checklistId || '';
       this._runId = settings.runId || '';
@@ -67,14 +70,17 @@ Component({
       this._ordinaryDrafts = []; this._original = []; this._checklistDraft = {name:'',items:[]}; this._checklistOriginal = [];
       this._convertedFromOrdinary = false;
       const copy = copyFor(this._context);
-      this.setData({
+      const initial = {
         visible:true, context:this._context, copy, phase:'input', input:'', source:'text', inputCount:0, inputError:'',
         drafts:[], editingId:'', editingDraft:null, showOriginal:false,
         checklistSuggestion:null, suggestionVisible:false, checklistDraft:{name:'',items:[]}, savedChecklist:null, editingChecklistId:'', confirmKind:this._context==='now'?'items':(this._context==='checklistCreate'?'checklist':'supplement'), convertedFromNow:false,
         voiceVisible:false, voiceState:'idle', voiceDurationText:'00:00',
         processingTitle:PARSE_STAGES[0].title, processingHint:PARSE_STAGES[0].hint, processingStep:0,
         warnings:[], notice:'', error:'', saving:false, savingText:'', focus:true, unresolved:false
-      });
+      };
+      if (typeof settings.voiceText==='string') return this._parseVoice(settings.voiceText,initial);
+      prefetchRecordPermission();
+      this.setData(initial);
     },
     _draftLocked() {
       if (!this._unresolved) return false;
@@ -95,7 +101,7 @@ Component({
         this.setData({editingId:'',editingDraft:null,error:''}); return;
       }
       if (this._voiceSession && this._voiceSession.isGestureActive()) this._voiceSession.cancel('hide');
-      this._voiceTouchHeld=false;
+      this._voicePress=null;
       this.setData({voiceVisible:false,voiceState:'idle',voiceDurationText:'00:00'});
       this._parseToken++; this._stopParseProgress();
       if (this._unresolved) this._resume = true;
@@ -143,24 +149,25 @@ Component({
       if (this.data.phase!=='input' || this.data.inputError) return;
       wx.getClipboardData({success:res=>this.onInput({detail:{value:String(res.data||'')}}),fail:()=>wx.showToast({title:'没有读到剪贴板内容',icon:'none'})});
     },
-    receiveVoice(text) {
-      if (!this.data.visible) return Promise.resolve();
-      this.setData({source:'voice'});
-      return this.parseVoice(String(text || ''));
+    _parseVoice(text,initial = {}) {
+      const changes={...initial,input:text,inputCount:drafts.textLength(text),inputError:'',source:'voice',focus:false};
+      if(!text.trim()) {
+        this.setData({...changes,phase:'input',error:'没听清，可以打字记下'});
+        return;
+      }
+      return this._parseInput(text,'voice',changes);
     },
-    async parseVoice(text) {
-      this.setData({input:text,inputCount:drafts.textLength(text),inputError:''});
-      if (!text.trim()) { this.setData({phase:'input',error:'没听清，可以打字记下'}); return; }
-      return this.runParse();
-    },
-    async runParse() {
+    runParse() {
       const source=this.data.source==='voice'?'voice':'text';
-      if (this.data.saving) return;
-      const raw=this.data.input.trim(); const length=drafts.textLength(raw);
-      if (!length || length>MAX_INPUT) { this.setData({inputError:!length?'写点内容再整理':'超过 1000 字了，请精简后再整理'}); return; }
+      return this._parseInput(this.data.input,source);
+    },
+    async _parseInput(input,source,changes = {}) {
+      if (changes.saving ?? this.data.saving) return;
+      const raw=input.trim(); const length=drafts.textLength(raw);
+      if (!length || length>MAX_INPUT) { this.setData({...changes,inputError:!length?'写点内容再整理':'超过 1000 字了，请精简后再整理'}); return; }
       const token=++this._parseToken; const context=this._context;
       const mode=context==='checklistCreate'?'checklistCreate':context==='checklistSupplement'?'checklistSupplement':'now';
-      this.setData({phase:'processing',error:'',focus:false}); this._startParseProgress(token);
+      this.setData({...changes,phase:'processing',error:'',focus:false}); this._startParseProgress(token);
       if (wx.hideKeyboard) wx.hideKeyboard();
       try {
         const result=await api.invoke('parseUserInput',{action:'parse',text:raw,source,mode});
@@ -381,45 +388,41 @@ Component({
     },
     _ensureVoiceSession() {
       if(this._voiceSession) return this._voiceSession;
-      this._voiceSession=createVoiceSession({onState:state=>this._handleVoiceState(state),onFinal:result=>this._handleVoiceFinal(result),onError:error=>this._handleVoiceError(error),onCancel:()=>this._closeVoiceLayer()});
-      if(this._voiceSession.preload) this._voiceSession.preload();
+      this._voiceSession=createVoiceSession({onState:state=>this._handleVoiceState(state),onFinal:result=>this._handleVoiceFinal(result),onError:error=>this._handleVoiceError(error)});
       return this._voiceSession;
     },
     _handleVoiceState(state) {
-      const visible=['requesting','listening','cancelArmed','processing'].includes(state.state);
+      const visible=['waiting','requesting','listening','cancelArmed','processing'].includes(state.state);
       this.setData({voiceVisible:visible,voiceState:state.state,voiceDurationText:formatDuration(state.durationMs)});
     },
     _handleVoiceFinal(result) {
       if(!this.data.visible) return;
-      this._closeVoiceLayer();
-      if(this._voiceSession) this._voiceSession.release();
-      return this.receiveVoice(result.text);
+      return this._parseVoice(result.text);
     },
     _handleVoiceError(error) {
-      if(this._voiceSession) this._voiceSession.reset();
-      this._closeVoiceLayer(); showVoiceError(error);
+      this._voiceSession.reset();
+      if(this.data.visible) showVoiceError(error);
     },
-    _closeVoiceLayer() { this.setData({voiceVisible:false,voiceState:'idle',voiceDurationText:'00:00'}); if(this._voiceSession) this._voiceSession.reset(); },
-    async _requestVoiceStart() {
+    async _requestVoiceStart(press) {
       if(this._voiceStarting || !this._voiceSession) return;
       if(this._voiceSession.getState()!=='idle') return;
       this._voiceStarting=true;
       try {
         const allowed=await ensureRecordPermission();
-        if(!allowed || !this.data.visible || !this._voiceTouchHeld) return;
-        this._voiceSession.start();
+        if(allowed && this.data.visible && this.data.phase==='input' && press===this._voicePress) this._voiceSession.start();
       } finally { this._voiceStarting=false; }
     },
     onVoiceStart(e) {
       if(this.data.saving || this.data.phase!=='input') return;
-      this._voiceTouchHeld=true; const session=this._ensureVoiceSession();
+      const press=this._voicePress={};
+      const session=this._ensureVoiceSession();
       const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();
       session.touchStart(e,{cancelPx:96*info.windowWidth/750});
-      return this._requestVoiceStart();
+      return this._requestVoiceStart(press);
     },
     onVoiceMove(e) { if(this._voiceSession) this._voiceSession.touchMove(e); },
-    onVoiceEnd() { this._voiceTouchHeld=false; if(this._voiceSession) this._voiceSession.touchEnd(); },
-    onVoiceCancel() { this._voiceTouchHeld=false; if(this._voiceSession) this._voiceSession.touchCancel(); },
+    onVoiceEnd() { this._voicePress=null; if(this._voiceSession) this._voiceSession.touchEnd(); },
+    onVoiceCancel() { this._voicePress=null; if(this._voiceSession) this._voiceSession.touchCancel(); },
     onSave() { return this.data.confirmKind==='items'?this.save():this.saveChecklist(); },
     onRetryParse() { return this.runParse(); }
   }

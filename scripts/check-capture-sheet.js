@@ -27,9 +27,10 @@ function instance(definition,properties={}){const events=[];const obj={data:JSON
   assert.equal(fieldsWxml.includes('onEnableExact'),false,'不再一点就静默写入默认日期和09:00');
   assert.equal(fieldsWxml.includes('指定时刻'),false,'指定时刻改为真正的原生选择器');
   assert.equal(fieldsWxml.includes('未设置'),false,'无时间入口改为明确的选择日期或选择时刻');
-  assert.ok(fieldsWxml.includes('wx:elif="{{hasDateOnly}}"')&&fieldsWxml.includes('<picker mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>'));
+  assert.ok(fieldsWxml.includes('wx:elif="{{hasDateOnly}}"'));
+  assert.match(fieldsWxml,/<picker mode="time" value="\{\{timeValue\}\}"[^>]* bindchange="onTime"><view class="time-chip">选择时刻<\/view><\/picker>/);
   assert.ok(fieldsWxml.includes('wx:elif="{{timeText}}"')&&fieldsWxml.includes('bindchange="onDateOnly"><view class="time-chip">选择日期</view></picker>'));
-  assert.ok(fieldsWxml.includes('wx:if="{{value.routine}}" mode="time" value="{{timeValue}}" bindchange="onTime"><view class="time-chip">选择时刻</view></picker>'));
+  assert.match(fieldsWxml,/wx:if="\{\{value\.routine\}\}" mode="time" value="\{\{timeValue\}\}"[^>]* bindchange="onTime"><view class="time-chip">选择时刻<\/view><\/picker>/);
   assert.ok(wxml.includes('confirmKind===\'supplement\''));
   assert.match(wxss,/\.draft-card,\.candidate-card \{[^}]*box-sizing:border-box/,'候选卡片宽度包含内边距，不能横向溢出弹层');
   assert.match(wxss,/\.checkbox \{[^}]*border:1\.5px solid var\(--color-primary\)/);
@@ -67,6 +68,59 @@ function instance(definition,properties={}){const events=[];const obj={data:JSON
   ],checklistSuggestion:suggestion(),truncated:false,warnings:['item_truncated']}};}
 
   try{
+    await ok('首页语音直接打开整理态，整个交接不聚焦输入框',async()=>{
+      parseImpl=()=>nowResult();
+      const c=instance(captureDef);
+      const renders=[];
+      const setData=c.setData;
+      c.setData=function(patch){
+        setData.call(this,patch);
+        renders.push({phase:this.data.phase,focus:this.data.focus,visible:this.data.visible});
+      };
+      await c.start({context:'now',voiceText:'明天下午交电费'});
+      assert.deepEqual(renders.find(render=>render.visible),{phase:'processing',focus:false,visible:true});
+      assert.ok(renders.every(render=>!render.focus));
+      assert.equal(c.data.phase,'confirm');
+      assert.deepEqual(parseCalls.at(-1),{action:'parse',text:'明天下午交电费',source:'voice',mode:'now'});
+    });
+
+    await ok('记录弹层隐藏时取消待启动录音，重新打开后只整理新录音',async()=>{
+      const manager={starts:0,stops:0,start(){this.starts++;},stop(){this.stops++;}};
+      global.requirePlugin=()=>({getRecordRecognitionManager:()=>manager});
+      wx.getSetting=({success})=>success({authSetting:{'scope.record':true}});
+      const c=instance(captureDef);
+      const touch={touches:[{clientY:500}]};
+      const startCount=parseCalls.length;
+      parseImpl=()=>nowResult();
+      try{
+        c.start({context:'now'});
+        await c.onVoiceStart(touch);
+        assert.equal(c.data.voiceState,'requesting');
+        captureDef.pageLifetimes.hide.call(c);
+        assert.equal(c.data.voiceVisible,false);
+        manager.onStart();
+        assert.equal(manager.stops,1);
+        manager.onStop({duration:1200,result:'已取消的录音'});
+        assert.equal(parseCalls.length,startCount);
+
+        await c.onVoiceStart(touch);
+        assert.equal(manager.starts,2);
+        manager.onStart();
+        assert.equal(c.data.voiceState,'listening');
+        c.onVoiceEnd();
+        manager.onStop({duration:1200,result:'明天交电费'});
+        assert.equal(c.data.voiceVisible,false);
+        assert.equal(parseCalls.length,startCount+1);
+        assert.deepEqual(parseCalls.at(-1),{action:'parse',text:'明天交电费',source:'voice',mode:'now'});
+        await Promise.resolve();
+        await Promise.resolve();
+      }finally{
+        captureDef.lifetimes.detached.call(c);
+        delete global.requirePlugin;
+        delete wx.getSetting;
+      }
+    });
+
     console.log('[check-capture-sheet] now / suggestion / conversion');
     await ok('普通解析展示一条次要建议；实时编辑后原地转清单保留文字、不复制时间/日常、可返回',async()=>{
       parseImpl=()=>nowResult();const c=instance(captureDef);c.start({context:'now'});

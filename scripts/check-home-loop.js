@@ -109,7 +109,9 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
       await page.onShow();assert.equal(page.data.gestureHint,true,'第2次打开且有事项继续展示');assert.equal(storage.get('jott.homeGestureHint.v1'),2);
       const target=page.data.nowItems[0];page.onHomeTaskTap({currentTarget:{dataset:{id:target._id}}});
       assert.equal(page.data.detailVisible,true);assert.equal(page.data.detailTaskId,target._id);assert.equal(page.data.gestureHint,false);assert.equal(page.data.gestureHintGroup,'');assert.equal(storage.get('jott.homeGestureHint.v1'),2);
-      page.onDetailClose();await page.refreshNow();assert.equal(page.data.gestureHint,false,'同一次打开点开详情后不重新弹出');
+      assert.equal(page.data.detailPreview.content,target.content);
+      page.onDetailClose();assert.equal(page.data.detailPreview,null);
+      await page.refreshNow();assert.equal(page.data.gestureHint,false,'同一次打开点开详情后不重新弹出');
       await page.onShow();assert.equal(page.data.gestureHint,true,'第3次打开且有事项仍展示');assert.equal(page.data.gestureHintGroup,'today');assert.equal(storage.get('jott.homeGestureHint.v1'),3);
       page.dismissGestureHint();assert.equal(page.data.gestureHint,false);
       await page.onShow();assert.equal(page.data.gestureHint,false,'3次展示完成后，再打开不再出现');assert.equal(storage.get('jott.homeGestureHint.v1'),3,'展示次数封顶为3');
@@ -180,11 +182,33 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
     });
 
     await ok('主操作随入口切换上下文，长按语音回填当前上下文',async()=>{
-      let started,voiceText;page.selectComponent=id=>id==='#capture'?{start:s=>{started=s;},receiveVoice:t=>{voiceText=t;}}:null;
+      let started;page.selectComponent=id=>id==='#capture'?{start:s=>{started=s;}}:null;
       await page.onTapJot();assert.deepEqual(started,{context:'checklistCreate'});
-      page._voiceFinalToken=0;page._voiceSession={release(){},reset(){},destroy(){},isGestureActive:()=>false};page._handleVoiceFinal({text:'露营带帐篷'});assert.deepEqual(started,{context:'checklistCreate'});assert.equal(voiceText,'露营带帐篷');
+      page._handleVoiceFinal({text:'露营带帐篷'});assert.deepEqual(started,{context:'checklistCreate',voiceText:'露营带帐篷'});
       await page.onTab({currentTarget:{dataset:{tab:'now'}}});await page.onTapJot();assert.deepEqual(started,{context:'now'});await page.onDaily();assert.deepEqual(started,{context:'now',daily:true});
-      page._voiceSession=null; // 后续不再触发语音
+    });
+
+    await ok('上一轮的麦克风权限检查返回时，松手后新按下的手指不会误触发录音',async()=>{
+      let permission, starts=0;
+      wx.getSetting=options=>{permission=options.success;};
+      page._voiceSession={getState:()=> 'idle',touchStart(){},touchEnd(){},start(){starts++;}};
+      const touch={touches:[{clientY:500}]};
+      try{
+        page.onVoiceTouchStart(touch);
+        const pending=page.onLongPressJot();
+        page.onVoiceTouchEnd();
+        page.onVoiceTouchStart(touch);
+        permission({authSetting:{'scope.record':true}});
+        await pending;
+        assert.equal(starts,0);
+        await page.onLongPressJot();
+        assert.equal(starts,1);
+      }finally{
+        page.onVoiceTouchEnd();
+        page._voiceSession=null;
+        page._voiceTapSuppressUntil=0;
+        delete wx.getSetting;
+      }
     });
 
     await ok('首页记一下卡片跟手右滑完成、3秒可撤销；纵滑/左滑/未过阈值不误完成',async()=>{

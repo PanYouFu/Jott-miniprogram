@@ -9,10 +9,14 @@
     <button class="history-tab {{category==='checklists'?'active':''}}" data-category="checklists" bindtap="onCategory" role="tab" aria-selected="{{category==='checklists'}}">清单记录</button>
   </view>
 
-  <view wx:if="{{loading}}" class="skeleton-list"><view wx:for="{{skeletonRows}}" wx:key="*this" class="skeleton-group"><view wx:if="{{index===0}}" class="skeleton-heading"></view><view class="skeleton-row"><view class="skeleton-content"></view><view class="skeleton-meta"></view></view></view></view>
-  <view wx:elif="{{loadError}}" class="state-screen"><text class="state-title">加载失败</text><view class="state-btn" bindtap="onRetry">重试</view></view>
+  <view wx:if="{{loading && !groups.length}}" class="state-screen"><jott-loading/></view>
+  <view wx:elif="{{loadError && !groups.length}}" class="state-screen"><text class="state-title">加载失败</text><view class="state-btn" bindtap="onRetry">重试</view></view>
   <view wx:elif="{{empty}}" class="state-screen"><text class="state-title">{{category==='items'?'还没有完成的事项记录':'还没有清单记录'}}</text><text>{{category==='items'?'完成过的一次性事项，会安静留在这里。':'结束过一次核对后，会在这里保留只读记录。'}}</text></view>
   <view wx:else class="history-body">
+    <view wx:if="{{loading || loadError}}" class="refresh-state">
+      <jott-loading wx:if="{{loading}}" label="正在刷新…"/>
+      <button wx:else class="state-btn" bindtap="onRetry">刷新失败，点击重试</button>
+    </view>
     <view wx:for="{{groups}}" wx:key="key" class="group">
       <view class="group-header"><text class="group-title">{{item.label}}</text></view>
       <view class="history-list">
@@ -27,14 +31,14 @@
         </block>
       </view>
     </view>
-    <view wx:if="{{hasMore || loadingMore || loadMoreError}}" class="load-more" bindtap="onLoadMoreTap"><text wx:if="{{loadMoreError}}" class="load-more-retry">加载失败，点击重试</text><text wx:elif="{{loadingMore}}" class="load-more-text">加载中...</text><text wx:else class="load-more-text">继续下滑加载</text></view>
+    <view wx:if="{{hasMore || loadingMore || loadMoreError}}" class="load-more" bindtap="onLoadMoreTap"><text wx:if="{{loadMoreError}}" class="load-more-retry">加载失败，点击重试</text><jott-loading wx:elif="{{loadingMore}}" label="正在加载更多…"/><text wx:else class="load-more-text">继续下滑加载</text></view>
   </view>
 
   <view wx:if="{{snapshotVisible}}" class="snapshot-mask" catchtouchmove="noop">
     <view class="snapshot-sheet" role="dialog" aria-label="清单记录">
       <view class="snapshot-head"><view class="snapshot-spacer"></view><view class="snapshot-handle"></view><button class="snapshot-close" bindtap="onCloseSnapshot" aria-label="关闭"><jott-icon name="close" size="44" color="secondary"/></button></view>
       <scroll-view scroll-y class="snapshot-scroll">
-        <view wx:if="{{snapshotLoading}}" class="snapshot-state">正在读取…</view>
+        <view wx:if="{{snapshotLoading}}" class="snapshot-state"><jott-loading/></view>
         <view wx:elif="{{snapshotError}}" class="snapshot-state">{{snapshotError}}</view>
         <block wx:elif="{{snapshot}}">
           <view class="snapshot-title">{{snapshot.checklistName}}核对</view>

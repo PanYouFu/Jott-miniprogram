@@ -14,7 +14,7 @@ const preference=uid=>'jott.all.mode.'+uid;
 function initial() {
   return {theme:getTheme(),tabs:[],active:'',label:'',count:'',mode:'',items:[],slots:[],canvasHeight:0,
     loading:true,more:false,loadingMore:false,error:false,moreError:false,empty:false,
-    detailVisible:false,detailTaskId:'',scrollTop:0,digestBooked:false,digestBusy:false,digestNeedsCheck:false,
+    detailVisible:false,detailTaskId:'',detailPreview:null,scrollTop:0,digestBooked:false,digestBusy:false,digestNeedsCheck:false,
     digestError:'',digestStatusText:'今晚已经看过了',digestActionLabel:'预约明晚回看',
     gestureHint:false,gestureHintText:'左右滑换分组 · 向右滑完成',...completionData()};
 }
@@ -254,13 +254,15 @@ Page({
   retry() { return this.refresh(); },
   onDetail(e) {
     markGestureHintSeen();
-    this.setData({detailVisible:true,detailTaskId:e.detail.taskId,gestureHint:false});
+    const taskId=e.detail.taskId;
+    const detailPreview=this.data.items.find(item=>item._id===taskId)||null;
+    this.setData({detailVisible:true,detailTaskId:taskId,detailPreview,gestureHint:false});
   },
   dismissGestureHint() {
     markGestureHintSeen();
     this.setData({gestureHint:false});
   },
-  onDetailClose() { this.setData({detailVisible:false,detailTaskId:''}); },
+  onDetailClose() { this.setData({detailVisible:false,detailTaskId:'',detailPreview:null}); },
   onChange() { this.onDetailClose(); return this.refresh(); },
   onDetailSaved(e) { return e && e.detail && e.detail.keepOpen ? this.refresh() : this.onChange(); },
   onDetailCompleted(e) {

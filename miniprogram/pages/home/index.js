@@ -3,7 +3,7 @@ const app=getApp();
 const api=require('../../utils/interaction-api');
 const {createCompletion,completionData}=require('../../utils/item-completion');
 const {dayKey,untilTomorrow,timeLabel}=require('../../utils/scene-layout');
-const {createVoiceSession,ensureRecordPermission,formatDuration,showVoiceError}=require('../../utils/voice');
+const {createVoiceSession,prefetchRecordPermission,ensureRecordPermission,formatDuration,showVoiceError}=require('../../utils/voice');
 const {getTheme,syncPageTheme}=require('../../utils/theme');
 const {createPhoneCalendar}=require('../../utils/phone-calendar');
 const {claimHomeGestureHintView}=require('../../utils/gesture-hint');
@@ -32,7 +32,7 @@ function initial(){
     checklists:[],checkLoaded:false,checkLoading:false,checkError:'',
     guideTipVisible:false,guideTip:{id:'',icon:'event',title:'',body:''},guideDots:[],tips:GUIDE_TIPS.map(tip=>({...tip})),tipsSheetVisible:false,
     gestureHint:false,gestureHintGroup:'',gestureHintText:'轻点查看，右滑完成',swipeId:'',swipeOffset:0,swipeDragging:false,swipeLeaving:false,
-    detailVisible:false,detailTaskId:'',highlighted:{},
+    detailVisible:false,detailTaskId:'',detailPreview:null,highlighted:{},
     checklistManageVisible:false,manageChecklistId:'',calendarResultVisible:false,calendarCandidates:[],uid:''
   };
 }
@@ -114,10 +114,10 @@ Page({
   onResize(){this._metrics();},
   onShow(){
     syncPageTheme(this); this._visible=true;
+    prefetchRecordPermission();
     if(this._uid!==currentUid()) this._uid=currentUid();
     this._gestureHintShownThisOpen=false;
     this.setData({uid:this._uid,gestureHint:false,gestureHintGroup:'',...guideTipData(startGuideTipOnShow())});
-    if(this._voiceUsed&&this._voiceSession) this._voiceSession.release();
     this.scheduleRefresh();
     return Promise.all([this.refreshNow(),this.refreshChecklists()]);
   },
@@ -129,7 +129,7 @@ Page({
   },
   onHide(){
     this._visible=false; this._nowSeq++; this._checkSeq++;
-    clearTimeout(this._midnight); this._completion.leave(); this._voiceTouchHeld=false;
+    clearTimeout(this._midnight); this._completion.leave(); this._voicePress=null;
     this._taskGesture=null; clearTimeout(this._taskResetTimer); this._taskResetTimer=null;
     this._resetTaskSwipe();
     if(this._voiceSession&&this._voiceSession.isGestureActive()) this._voiceSession.cancel('hide');
@@ -181,9 +181,9 @@ Page({
   onManageChanged(){return this.refresh();},
   onManageDeleted(){this.setData({checklistManageVisible:false,manageChecklistId:''});return this.refresh();},
 
-  startCapture(settings={},ready){
+  startCapture(settings={}){
     const capture=this.selectComponent&&this.selectComponent('#capture');
-    if(capture&&capture.start){capture.start(settings);if(ready)ready(capture);}
+    if(capture&&capture.start)return capture.start(settings);
   },
   _highlight(ids){
     clearTimeout(this._highlightTimer);const map={};(ids||[]).forEach(id=>{map[id]=true;});this.setData({highlighted:map});
@@ -263,14 +263,18 @@ Page({
     if(this._didTaskSwipe){this._didTaskSwipe=false;return;}
     const id=e.currentTarget.dataset.id;if(!id)return;
     this._hideGestureHint();
-    this._resetTaskSwipe();this.setData({detailTaskId:id,detailVisible:true});
+    this._resetTaskSwipe();this._openDetail(id);
   },
-  onDetail(e){this.setData({detailTaskId:e.detail.taskId,detailVisible:true});},
-  onDetailClose(){this.setData({detailVisible:false,detailTaskId:''});},
-  onDetailMissing(){this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
-  onDetailSaved(e){const detail=e.detail||{};this._highlight([detail.taskId]);if(!detail.keepOpen)this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
-  onDetailDeleted(){this.setData({detailVisible:false,detailTaskId:''});return this.refreshNow();},
-  onDetailCompleted(e){this.setData({detailVisible:false,detailTaskId:''});this._completion.accept(e.detail);return this.refreshNow();},
+  _openDetail(taskId){
+    const detailPreview=this.data.nowItems.find(item=>item._id===taskId)||null;
+    this.setData({detailTaskId:taskId,detailPreview,detailVisible:true});
+  },
+  onDetail(e){this._openDetail(e.detail.taskId);},
+  onDetailClose(){this.setData({detailVisible:false,detailTaskId:'',detailPreview:null});},
+  onDetailMissing(){this.onDetailClose();return this.refreshNow();},
+  onDetailSaved(e){const detail=e.detail||{};this._highlight([detail.taskId]);if(!detail.keepOpen)this.onDetailClose();return this.refreshNow();},
+  onDetailDeleted(){this.onDetailClose();return this.refreshNow();},
+  onDetailCompleted(e){this.onDetailClose();this._completion.accept(e.detail);return this.refreshNow();},
   _removeForCompletion(taskId){
     const items=this.data.nowItems||[];const index=items.findIndex(item=>item._id===taskId);if(index<0)return null;
     const snapshot={taskId,item:items[index],index,total:this.data.nowTotal};const next=items.slice();next.splice(index,1);
@@ -285,18 +289,15 @@ Page({
   onUndo(){return this._completion.undo();},
 
   _initVoice(){
-    this._voiceSession=createVoiceSession({onState:state=>this._handleVoiceState(state),onFinal:result=>this._handleVoiceFinal(result),onError:error=>this._handleVoiceError(error),onCancel:()=>this._closeVoiceLayer()});
-    this._voiceSession.preload();
+    this._voiceSession=createVoiceSession({onState:state=>this._handleVoiceState(state),onFinal:result=>this._handleVoiceFinal(result),onError:error=>this._handleVoiceError(error)});
   },
-  _handleVoiceState(state){this.setData({voiceVisible:['requesting','listening','cancelArmed','processing'].includes(state.state),voiceState:state.state,voiceDurationText:formatDuration(state.durationMs)});},
+  _handleVoiceState(state){this.setData({voiceVisible:['waiting','requesting','listening','cancelArmed','processing'].includes(state.state),voiceState:state.state,voiceDurationText:formatDuration(state.durationMs)});},
   _handleVoiceFinal(result){
     const token=++this._voiceFinalToken;if(token!==this._voiceFinalToken||this._unloaded||!this._visible)return;
-    this._closeVoiceLayer();this._voiceSession.release();
-    const settings=this.data.tab==='checklists'?{context:'checklistCreate'}:{context:'now'};
-    this.startCapture(settings,capture=>capture.receiveVoice(result.text));
+    const context=this.data.tab==='checklists'?'checklistCreate':'now';
+    return this.startCapture({context,voiceText:result.text});
   },
-  _handleVoiceError(error){if(this._voiceSession)this._voiceSession.reset();this._closeVoiceLayer();showVoiceError(error);},
-  _closeVoiceLayer(){this.setData({voiceVisible:false,voiceState:'idle',voiceDurationText:'00:00'});if(this._voiceSession)this._voiceSession.reset();},
+  _handleVoiceError(error){this._voiceSession.reset();if(this._visible)showVoiceError(error);},
   onPrimary(){
     if(Date.now()<this._voiceTapSuppressUntil)return;
     if(this._voiceSession&&this._voiceSession.isGestureActive())return;
@@ -310,16 +311,19 @@ Page({
   onTapJot(){return this.onPrimary();},
   onLongPressJot(){return this.onLongPressPrimary();},
   onLongPressPrimary(){
-    this._voiceTapSuppressUntil=Date.now()+800;this._voiceTouchHeld=true;this._requestVoiceStart();
+    if(this._voicePress)return this._requestVoiceStart(this._voicePress);
   },
-  async _requestVoiceStart(){
+  async _requestVoiceStart(press){
     if(this._voiceStarting||!this._voiceSession)return;if(this._voiceSession.getState()!=='idle')return;
     this._voiceStarting=true;this._voiceTapSuppressUntil=Date.now()+1200;
-    try{const allowed=await ensureRecordPermission();if(!allowed||this._unloaded||!this._voiceTouchHeld)return;this._voiceUsed=true;this._voiceSession.start();}
+    try{
+      const allowed=await ensureRecordPermission();
+      if(allowed&&this._visible&&press===this._voicePress)this._voiceSession.start();
+    }
     finally{this._voiceStarting=false;}
   },
-  onVoiceTouchStart(e){this._voiceTouchHeld=true;if(this._voiceSession)this._voiceSession.touchStart(e,{cancelPx:96*(wx.getWindowInfo?wx.getWindowInfo().windowWidth:375)/750});},
+  onVoiceTouchStart(e){this._voicePress={};if(this._voiceSession)this._voiceSession.touchStart(e,{cancelPx:96*(wx.getWindowInfo?wx.getWindowInfo().windowWidth:375)/750});},
   onVoiceTouchMove(e){if(this._voiceSession)this._voiceSession.touchMove(e);},
-  onVoiceTouchEnd(){this._voiceTouchHeld=false;if(this._voiceSession)this._voiceSession.touchEnd();},
-  onVoiceTouchCancel(){this._voiceTouchHeld=false;if(this._voiceSession)this._voiceSession.touchCancel();}
+  onVoiceTouchEnd(){this._voicePress=null;if(this._voiceSession)this._voiceSession.touchEnd();},
+  onVoiceTouchCancel(){this._voicePress=null;if(this._voiceSession)this._voiceSession.touchCancel();}
 });

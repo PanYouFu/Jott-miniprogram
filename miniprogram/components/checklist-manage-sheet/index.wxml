@@ -2,7 +2,7 @@
   <view class="sheet" role="dialog" aria-label="管理清单">
     <view class="head"><view class="spacer"></view><view class="handle"></view><button class="close" disabled="{{saving}}" bindtap="close" aria-label="关闭"><jott-icon name="close" size="44" color="secondary"/></button></view>
     <scroll-view scroll-y class="body">
-      <view wx:if="{{loading}}" class="state">正在读取…</view>
+      <view wx:if="{{loading}}" class="state"><jott-loading/></view>
       <view wx:elif="{{error}}" class="state"><view>{{error}}</view><button class="retry" bindtap="close">关闭</button></view>
       <view wx:elif="{{checklist}}">
         <view class="title">管理清单</view>

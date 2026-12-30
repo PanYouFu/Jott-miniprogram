@@ -50,7 +50,7 @@
 .bar-4 { height:38rpx; animation-delay:.36s; }
 .bar-5 { height:20rpx; animation-delay:.48s; }
 .pad-label { font-size:26rpx; line-height:36rpx; font-weight:500; white-space:nowrap; }
-.voice-hints { display:flex; flex-direction:column; align-items:center; gap:8rpx; text-align:center; }
+.voice-hints { min-height:90rpx; display:flex; flex-direction:column; align-items:center; gap:8rpx; text-align:center; }
 .hint-primary { font-size:30rpx; line-height:44rpx; color:var(--color-text-secondary); }
 .hint-secondary { font-size:26rpx; line-height:38rpx; color:var(--color-text-muted); }
 
@@ -60,6 +60,8 @@
 .state-cancelArmed .ring-outer { background:var(--color-surface-low); animation:none; }
 .state-cancelArmed .ring-inner { background:var(--color-surface); animation:none; }
 .state-cancelArmed .voice-pad { background:var(--color-surface-low); color:var(--color-text-secondary); box-shadow:none; }
+.state-waiting .ring-outer,.state-waiting .ring-inner { animation:none; }
+.state-waiting .voice-timer,.state-processing .cancel-chip,.state-processing .voice-timer { visibility:hidden; }
 .state-processing .voice-pad { background:var(--color-surface-low); box-shadow:none; }
 
 @keyframes voice-ripple {

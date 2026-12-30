@@ -7,6 +7,7 @@
  */
 const { ensureUser } = require('./utils/user-account');
 const { applyTheme, getTheme } = require('./utils/theme');
+const { refreshRecordPermission } = require('./utils/voice');
 const { CLOUD_ENV_ID } = require('./config');
 
 App({
@@ -38,6 +39,7 @@ App({
   },
 
   onShow() {
+    refreshRecordPermission();
     if (!this._hasShown) {
       this._hasShown = true;
       return;

@@ -20,6 +20,11 @@ const VOICE_ERRORS = {
     message: '网络异常，请重试或改用文字',
     recoverable: true,
   },
+  AUDIO_STREAM_FAILED: {
+    code: 'AUDIO_STREAM_FAILED',
+    message: '没能收到语音，请重新按住说话',
+    recoverable: true,
+  },
   RATE_LIMITED: {
     code: 'RATE_LIMITED',
     message: '语音使用人数较多，请稍后再试',
@@ -38,6 +43,11 @@ const VOICE_ERRORS = {
   INTERRUPTED: {
     code: 'INTERRUPTED',
     message: '录音已中断，请重试',
+    recoverable: true,
+  },
+  START_TIMEOUT: {
+    code: 'START_TIMEOUT',
+    message: '麦克风启动超时，请再试一次',
     recoverable: true,
   },
   TIMEOUT: {
@@ -62,11 +72,15 @@ const MIN_DURATION_MS = 500;
 const MAX_DURATION_MS = 60000;
 const TIMER_INTERVAL_MS = 200;
 const STOP_GRACE_MS = 180;
+const STARTUP_TIMEOUT_MS = 5000;
+const CLEANUP_GRACE_MS = 350;
 const PARTIAL_FALLBACK_MS = 2600;
 const PROCESSING_TIMEOUT_MS = 5000;
 const BUSY_RETRY_DELAYS_MS = [250, 500, 900, 1500];
+const AUDIO_START_RETRY_MS = 250;
 const RECORD_SCOPE = 'scope.record';
-let recordPermissionGranted = false;
+let recordPermission = null;
+let recordPermissionRead;
 
 function formatDuration(ms) {
   const totalSeconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -106,8 +120,9 @@ function mapPluginError(err) {
   else if (retcode === -30011) mapped = errorFromCode('BUSY', err);
   else if (retcode === -30004 || retcode === -30008 || retcode === -30010) {
     mapped = errorFromCode('NETWORK_ERROR', err);
-  } else if (retcode === -40001) mapped = errorFromCode('RATE_LIMITED', err);
-  else if (retcode === -30002) mapped = errorFromCode('INTERRUPTED', err);
+  } else if (retcode === -30003) mapped = errorFromCode('AUDIO_STREAM_FAILED', err);
+  else if (retcode === -40001) mapped = errorFromCode('RATE_LIMITED', err);
+  else if (retcode === -30002 || retcode === -30012) mapped = errorFromCode('INTERRUPTED', err);
   else mapped = errorFromCode('UNKNOWN', err);
 
   return {
@@ -224,13 +239,38 @@ async function getRecordPermissionState() {
   }
 }
 
-async function ensureRecordPermission() {
-  if (recordPermissionGranted) return true;
-  const permission = await getRecordPermissionState();
-  if (permission === 'granted' || permission === 'unknown') {
-    if (permission === 'granted') recordPermissionGranted = true;
-    return true;
+function setRecordPermission(permission) {
+  recordPermission = permission;
+  recordPermissionRead = null;
+}
+
+async function prefetchRecordPermission() {
+  if (recordPermission) return recordPermission;
+  if (!recordPermissionRead) {
+    const read = getRecordPermissionState().then(permission => {
+      // 回前台后，上一轮查询的回执须服从当前权限状态。
+      if (recordPermissionRead !== read) return prefetchRecordPermission();
+      setRecordPermission(permission === 'unknown' ? null : permission);
+      return permission;
+    });
+    recordPermissionRead = read;
   }
+  return recordPermissionRead;
+}
+
+function refreshRecordPermission() {
+  setRecordPermission(null);
+  return prefetchRecordPermission();
+}
+
+function showRecordPermissionGranted() {
+  wx.showToast({title:'麦克风已开启，请再次长按', icon:'none'});
+}
+
+async function ensureRecordPermission() {
+  if (recordPermission === 'granted') return true;
+  const permission = await prefetchRecordPermission();
+  if (permission === 'granted' || permission === 'unknown') return true;
 
   if (permission === 'denied') {
     const openSettings = await showModalAsync({
@@ -241,7 +281,9 @@ async function ensureRecordPermission() {
     });
     if (openSettings && typeof wx.openSetting === 'function') {
       wx.openSetting({
-        success: () => {},
+        success: async () => {
+          if (await refreshRecordPermission() === 'granted') showRecordPermissionGranted();
+        },
         fail: () => {},
       });
     }
@@ -250,12 +292,10 @@ async function ensureRecordPermission() {
 
   try {
     await authorizeRecordAsync();
-    recordPermissionGranted = true;
-    wx.showToast({
-      title: '麦克风已开启，请再次长按',
-      icon: 'none',
-    });
+    setRecordPermission('granted');
+    showRecordPermissionGranted();
   } catch (err) {
+    refreshRecordPermission();
     wx.showToast({
       title: '未获得麦克风权限',
       icon: 'none',
@@ -264,734 +304,437 @@ async function ensureRecordPermission() {
   return false;
 }
 
+let sharedRecorder;
+
+function getRecorder() {
+  if (sharedRecorder) return sharedRecorder;
+  let manager;
+  try {
+    manager = requirePlugin('WechatSI').getRecordRecognitionManager();
+  } catch (err) {
+    throw errorFromCode('PLUGIN_UNAVAILABLE', err);
+  }
+  if (!manager || typeof manager.start !== 'function' || typeof manager.stop !== 'function') {
+    throw errorFromCode('PLUGIN_UNAVAILABLE');
+  }
+
+  let owner = null;
+  let cleanup = null;
+
+  function finishCleanup(closing) {
+    if (cleanup !== closing) return;
+    clearTimeout(closing.timer);
+    cleanup = null;
+  }
+
+  function stopDiscarded(closing) {
+    clearTimeout(closing.timer);
+    const deadline = closing.awaitingStart ? closing.startDeadline : closing.stopDeadline;
+    const waitMs = Math.max(closing.waitMs, deadline - Date.now());
+    closing.timer = setTimeout(() => finishCleanup(closing), waitMs);
+    try {
+      manager.stop();
+    } catch {
+      // 等待迟到的启动或停止回调，再把麦克风交给下一次录音。
+    }
+  }
+
+  manager.onStart = () => {
+    if (owner) {
+      owner.onStart();
+      return;
+    }
+    // 取消或超时后才实际启动，立即停止且丢弃这次结果。
+    if (!cleanup) cleanup = {waitMs:CLEANUP_GRACE_MS, processingTimeoutMs:PROCESSING_TIMEOUT_MS};
+    cleanup.awaitingStart = false;
+    cleanup.stopDeadline = Date.now() + cleanup.processingTimeoutMs;
+    stopDiscarded(cleanup);
+  };
+  manager.onStop = result => {
+    if (cleanup) finishCleanup(cleanup);
+    else owner?.onStop(result);
+  };
+  manager.onRecognize = result => owner?.onRecognize(result);
+  manager.onError = error => {
+    if (cleanup) {
+      const noRecording = Number(error && (error.retcode || error.errCode)) === -30012;
+      if (!cleanup.awaitingStart || !noRecording) finishCleanup(cleanup);
+    } else owner?.onError(error);
+  };
+
+  sharedRecorder = {
+    claim(session) {
+      if (cleanup) return 'draining';
+      if (owner) return 'busy';
+      owner = session;
+      return 'ready';
+    },
+    start(session) {
+      if (owner === session) manager.start({duration:MAX_DURATION_MS, lang:'zh_CN'});
+    },
+    stop(session) {
+      if (owner === session) manager.stop();
+    },
+    release(session) {
+      if (owner === session) owner = null;
+    },
+    discard(session, waitMs, processingTimeoutMs) {
+      if (owner !== session) return;
+      owner = null;
+      const closing = {
+        awaitingStart:!session.started,
+        startDeadline:session.startDeadline,
+        stopDeadline:(session.stopAt ?? Date.now()) + processingTimeoutMs,
+        processingTimeoutMs,
+        waitMs
+      };
+      cleanup = closing;
+      if (closing.awaitingStart) {
+        closing.timer = setTimeout(() => stopDiscarded(closing), waitMs);
+      } else if (session.stopIssued) {
+        closing.timer = setTimeout(() => finishCleanup(closing), Math.max(waitMs, closing.stopDeadline - Date.now()));
+      } else {
+        stopDiscarded(closing);
+      }
+    }
+  };
+  return sharedRecorder;
+}
+
 function createVoiceSession(callbacks = {}, options = {}) {
-  let manager = null;
+  let recorder;
   let state = 'idle';
-  let activeSession = null;
-  let durationTimer = null;
-  let partialFallbackTimer = null;
-  let processingTimeoutTimer = null;
-  let stopGraceTimer = null;
-  let busyRetryTimer = null;
-  let busyRetryCount = 0;
-  let pendingStartCleanupTimer = null;
-  let deferredStartTimer = null;
-  let deferredStart = false;
+  let session = null;
+  let destroyed = false;
+  let durationTimer;
+  let startupTimer;
+  let startRetryTimer;
+  let stopGraceTimer;
+  let partialFallbackTimer;
+  let processingTimeoutTimer;
   let startY = null;
-  let partialSupported = false;
   let cancelPx = 48;
-  let lastIdleAt = 0;
-  let pendingStartCleanup = false;
+  let partialSupported = false;
+
+  const startupTimeoutMs = Number(options.startupTimeoutMs) || STARTUP_TIMEOUT_MS;
   const partialFallbackMs = Number(options.partialFallbackMs) || PARTIAL_FALLBACK_MS;
   const processingTimeoutMs = Math.max(
     Number(options.processingTimeoutMs) || PROCESSING_TIMEOUT_MS,
     partialFallbackMs + 10
   );
-  const busyRetryDelays = Array.isArray(options.busyRetryDelaysMs)
-    ? options.busyRetryDelaysMs
-    : BUSY_RETRY_DELAYS_MS;
-  const pendingCleanupMs = Number(options.pendingCleanupMs) || 350;
+  const busyRetryDelays = Array.isArray(options.busyRetryDelaysMs) ? options.busyRetryDelaysMs : BUSY_RETRY_DELAYS_MS;
+  const audioStartRetryMs = options.audioStartRetryMs ?? AUDIO_START_RETRY_MS;
+  const cleanupMs = Number(options.pendingCleanupMs) || CLEANUP_GRACE_MS;
   const deferredStartMs = Number(options.deferredStartMs) || 120;
-  const stopGraceMs = options.stopGraceMs === undefined
-    ? STOP_GRACE_MS : Math.max(0, Number(options.stopGraceMs) || 0);
+  const stopGraceMs = options.stopGraceMs ?? STOP_GRACE_MS;
+
+  function elapsedMs(current) {
+    if (current?.startRequestedAt == null) return 0;
+    return Math.max(0, (current.stopAt ?? Date.now()) - current.startRequestedAt);
+  }
 
   function emit(extra = {}) {
-    if (typeof callbacks.onState !== 'function') return;
-    callbacks.onState({
+    callbacks.onState?.({
       state,
-      durationMs: activeSession ? Date.now() - activeSession.startedAt : 0,
-      partialText: activeSession ? activeSession.partialText : '',
-      cancelArmed: activeSession ? activeSession.cancelArmed : false,
+      durationMs: elapsedMs(session),
+      partialText: session?.partialText || '',
+      cancelArmed: session?.cancelArmed || false,
       partialSupported,
-      ...extra,
+      ...extra
     });
   }
 
-  function fail(error, options = {}) {
-    const failedSession = activeSession;
-    if (failedSession) failedSession.resultHandled = true;
+  function endSession(nativeEnded = false) {
+    clearInterval(durationTimer);
+    clearTimeout(startupTimer);
+    clearTimeout(startRetryTimer);
+    clearTimeout(stopGraceTimer);
+    clearTimeout(partialFallbackTimer);
+    clearTimeout(processingTimeoutTimer);
+    const previous = session;
+    session = null;
+    state = 'idle';
+    startY = null;
+    if (previous) {
+      if (nativeEnded) recorder.release(previous);
+      else recorder.discard(previous, cleanupMs, processingTimeoutMs);
+    }
+  }
+
+  function fail(error, nativeEnded) {
+    endSession(nativeEnded);
+    if (error.code === 'PERMISSION_DENIED') refreshRecordPermission();
     state = 'error';
-    lastIdleAt = Date.now();
-    clearDurationTimer();
-    clearProcessingTimers();
-    clearStopGrace();
-    if (
-      options.awaitStartCleanup === true
-      && failedSession
-      && !failedSession.started
-      && !failedSession.canceled
-    ) {
-      schedulePendingStartCleanup();
-    }
-    try {
-      if (
-        options.skipManagerStop !== true
-        && manager
-        && failedSession
-        && failedSession.started
-        && !failedSession.canceled
-      ) {
-        manager.stop();
-      }
-    } catch (err) {
-      // 错误态下停止失败不再覆盖原始错误
-    }
-    emit({ error });
-    if (typeof callbacks.onError === 'function') callbacks.onError(error);
-  }
-
-  function clearDurationTimer() {
-    if (durationTimer) {
-      clearInterval(durationTimer);
-      durationTimer = null;
-    }
-  }
-
-  function clearProcessingTimers() {
-    if (partialFallbackTimer) {
-      clearTimeout(partialFallbackTimer);
-      partialFallbackTimer = null;
-    }
-    if (processingTimeoutTimer) {
-      clearTimeout(processingTimeoutTimer);
-      processingTimeoutTimer = null;
-    }
-  }
-
-  function clearStopGrace() {
-    if (stopGraceTimer) {
-      clearTimeout(stopGraceTimer);
-      stopGraceTimer = null;
-    }
-  }
-
-  function clearBusyRetry() {
-    if (busyRetryTimer) {
-      clearTimeout(busyRetryTimer);
-      busyRetryTimer = null;
-    }
-    busyRetryCount = 0;
-  }
-
-  function clearPendingStartCleanup() {
-    if (pendingStartCleanupTimer) {
-      clearTimeout(pendingStartCleanupTimer);
-      pendingStartCleanupTimer = null;
-    }
-    pendingStartCleanup = false;
-  }
-
-  function schedulePendingStartCleanup() {
-    pendingStartCleanup = true;
-    if (pendingStartCleanupTimer) clearTimeout(pendingStartCleanupTimer);
-    pendingStartCleanupTimer = setTimeout(() => {
-      pendingStartCleanupTimer = null;
-      if (!pendingStartCleanup) return;
-      pendingStartCleanup = false;
-      state = 'idle';
-      lastIdleAt = Date.now();
-      try {
-        if (manager) manager.stop();
-      } catch (err) {
-        // 超时清理只做尽力停止，新的启动会继续走 -30011 自动重试。
-      }
-      emit();
-    }, pendingCleanupMs);
-  }
-
-  function clearDeferredStart() {
-    if (deferredStartTimer) {
-      clearTimeout(deferredStartTimer);
-      deferredStartTimer = null;
-    }
-    deferredStart = false;
-  }
-
-  function scheduleDeferredStart() {
-    deferredStart = true;
-    state = 'requesting';
-    emit();
-    if (deferredStartTimer) clearTimeout(deferredStartTimer);
-    deferredStartTimer = setTimeout(() => {
-      deferredStartTimer = null;
-      if (!deferredStart) return;
-      start();
-    }, deferredStartMs);
+    emit({error});
+    callbacks.onError?.(error);
   }
 
   function reset() {
-    clearDurationTimer();
-    clearProcessingTimers();
-    clearStopGrace();
-    clearBusyRetry();
-    clearDeferredStart();
-    manager = manager || null;
-    state = 'idle';
-    lastIdleAt = Date.now();
-    activeSession = null;
-    startY = null;
+    endSession();
     emit();
   }
 
-  function ensureManager() {
-    if (manager) return manager;
-    if (typeof requirePlugin !== 'function') {
-      throw errorFromCode('PLUGIN_UNAVAILABLE');
-    }
-
-    let plugin;
-    try {
-      plugin = requirePlugin('WechatSI');
-    } catch (err) {
-      throw errorFromCode('PLUGIN_UNAVAILABLE', err);
-    }
-
-    try {
-      manager = plugin.getRecordRecognitionManager();
-    } catch (err) {
-      throw errorFromCode('PLUGIN_UNAVAILABLE', err);
-    }
-
-    if (!manager || typeof manager.start !== 'function' || typeof manager.stop !== 'function') {
-      throw errorFromCode('PLUGIN_UNAVAILABLE');
-    }
-
-    manager.onStart = () => {
-      if (pendingStartCleanup) {
-        clearPendingStartCleanup();
-        clearDurationTimer();
-        clearProcessingTimers();
-        activeSession = null;
-        state = 'idle';
-        lastIdleAt = Date.now();
-        try {
-          manager.stop();
-        } catch (err) {
-          // 迟到的启动无法停止时，只能结束本地状态，避免界面继续卡住。
-        }
-        emit();
-        return;
-      }
-      if (!activeSession) {
-        try {
-          manager.stop();
-        } catch (err) {
-          // 没有活动会话的 onStart 属于迟到任务，尽力停止即可。
-        }
-        return;
-      }
-      if (activeSession.canceled) return;
-      clearBusyRetry();
-      activeSession.busyCleanupPending = false;
-      activeSession.started = true;
-      if (activeSession.pendingStop) {
-        state = 'processing';
-        clearDurationTimer();
-        emit();
-        scheduleGracefulStop(activeSession);
-        return;
-      }
-      state = 'listening';
-      beginTimer(activeSession.id);
-      emit();
-    };
-    manager.onStop = (res) => {
-      if (pendingStartCleanup) clearPendingStartCleanup();
-      handleStop(res);
-    };
-    manager.onError = (err) => {
-      const retcode = Number(err && (err.retcode || err.errCode));
-      if (pendingStartCleanup) {
-        clearPendingStartCleanup();
-        clearDurationTimer();
-        clearProcessingTimers();
-        activeSession = null;
-        state = 'idle';
-        lastIdleAt = Date.now();
-        emit();
-        return;
-      }
-      if (!activeSession || activeSession.canceled) return;
-      console.error('[Jott] WechatSI onError:', err);
-      if (retcode === -30011) {
-        retryAfterBusy(activeSession.id, err);
-        return;
-      }
-      if (retcode === -30012) {
-        if (activeSession.busyCleanupPending && !activeSession.started) {
-          scheduleBusyRetry(activeSession.id, err);
-          return;
-        }
-        // stop 发生在 onStart 之前的竞态，不向用户暴露。
-        activeSession.canceled = true;
-        activeSession = null;
-        clearDurationTimer();
-        clearProcessingTimers();
-        state = 'idle';
-        lastIdleAt = Date.now();
-        emit();
-        return;
-      }
-      fail(mapPluginError(err));
-    };
-    manager.onRecognize = (res) => {
-      if (!activeSession || activeSession.canceled) return;
-      const text = String((res && res.result) || '').trim();
-      if (!text) return;
-      partialSupported = true;
-      activeSession.partialText = text;
-      if (
-        state === 'processing'
-        && activeSession.stopAt
-        && Date.now() - activeSession.stopAt >= partialFallbackMs
-      ) {
-        completeResult(
-          text,
-          Date.now() - activeSession.startedAt,
-          { partialFallback: true }
-        );
-        return;
-      }
-      emit();
-    };
-
-    return manager;
+  function cancel(reason = 'manual') {
+    const wasActive = Boolean(session);
+    reset();
+    if (wasActive) callbacks.onCancel?.({reason});
   }
 
-  function beginTimer(token) {
-    clearDurationTimer();
-    durationTimer = setInterval(() => {
-      if (!activeSession || activeSession.id !== token || state !== 'listening') return;
+  function complete(text, duration, nativeEnded) {
+    endSession(nativeEnded);
+    try {
+      callbacks.onFinal?.({
+        text,
+        duration,
+        provider: 'wechat_si',
+        ...(!nativeEnded && {partialFallback:true})
+      });
+    } finally {
+      // 先准备整理内容，再隐藏语音层，避免首页闪出一帧。
       emit();
-    }, TIMER_INTERVAL_MS);
+    }
+  }
+
+  function confirmStart(current) {
+    if (session !== current || current.started || current.retrying) return;
+    clearTimeout(startupTimer);
+    current.started = true;
+    if (current.stopAt !== null) {
+      requestStop(current);
+      return;
+    }
+    state = current.cancelArmed ? 'cancelArmed' : 'listening';
+    emit();
+  }
+
+  function onStop(current, result) {
+    if (session !== current || (!current.started && !current.stopIssued)) return;
+    if (current.cancelArmed) {
+      endSession(true);
+      emit();
+      callbacks.onCancel?.({reason:'gesture'});
+      return;
+    }
+    const duration = Number(result && result.duration) || elapsedMs(current);
+    const text = preferredTranscript(result && result.result, current.partialText);
+    if (duration < MIN_DURATION_MS) fail(errorFromCode('TOO_SHORT'), true);
+    else if (!text) fail(errorFromCode('EMPTY_RESULT'), true);
+    else complete(text, duration, true);
+  }
+
+  function onRecognize(current, result) {
+    if (session !== current || current.retrying || current.startRequestedAt === null) return;
+    // 未收到启动回调时，太早到达的转写可能是上一轮收尾。
+    if (!current.started && elapsedMs(current) < MIN_DURATION_MS) return;
+    const text = String((result && result.result) || '').trim();
+    if (!text) return;
+    partialSupported = true;
+    current.partialText = text;
+    if (!current.started) confirmStart(current);
+    if (session !== current) return;
+    if (current.stopAt !== null && Date.now() - current.stopAt >= partialFallbackMs) {
+      complete(text, elapsedMs(current), false);
+    } else {
+      emit();
+    }
+  }
+
+  function startRecorder(current) {
+    current.startRequestedAt = Date.now();
+    state = current.cancelArmed ? 'cancelArmed' : 'requesting';
+    durationTimer = setInterval(() => emit(), TIMER_INTERVAL_MS);
+    emit({durationMs:0});
+    try {
+      recorder.start(current);
+    } catch (err) {
+      fail(mapPluginError(err), true);
+      return false;
+    }
+    if (session === current && !current.retrying && !current.cancelArmed && !current.startHapticSent) {
+      current.startHapticSent = true;
+      lightHaptic();
+    }
+    return true;
+  }
+
+  function retryStart(current, delay) {
+    clearInterval(durationTimer);
+    current.retrying = true;
+    state = current.cancelArmed ? 'cancelArmed' : 'waiting';
+    emit();
+    startRetryTimer = setTimeout(() => {
+      if (session !== current) return;
+      if (current.cancelArmed) {
+        cancel('gesture');
+        return;
+      }
+      current.retrying = false;
+      startRecorder(current);
+    }, delay);
+    try {
+      recorder.stop(current);
+    } catch {
+      // 插件里可能已没有可清理的录音任务。
+    }
+  }
+
+  function onError(current, rawError) {
+    if (session !== current || current.retrying) return;
+    const retcode = Number(rawError && (rawError.retcode || rawError.errCode));
+    const starting = !current.started && current.stopAt === null;
+    if (retcode === -30011 && starting) {
+      const delay = busyRetryDelays[current.busyRetries++];
+      if (delay === undefined) {
+        fail(mapPluginError(rawError), false);
+        return;
+      }
+      retryStart(current, delay);
+      return;
+    }
+    if (retcode === -30003 && starting && !current.audioStartRetried && !current.cancelArmed) {
+      current.audioStartRetried = true;
+      retryStart(current, audioStartRetryMs);
+      return;
+    }
+    if (retcode === -30012) {
+      if (!current.stopIssued) return;
+      if (!current.started) {
+        // 插件尚未开始，等启动回调到达后再停止。
+        current.stopIssued = false;
+        return;
+      }
+    }
+    fail(mapPluginError(rawError), !current.started);
+  }
+
+  function claim(current) {
+    if (session !== current) return false;
+    const result = recorder.claim(current);
+    if (result === 'draining') {
+      if (!current.cancelArmed && state !== 'waiting') {
+        state = 'waiting';
+        emit();
+      }
+      startRetryTimer = setTimeout(() => claim(current), deferredStartMs);
+      return true;
+    }
+    if (result === 'busy') {
+      fail(errorFromCode('BUSY'));
+      return false;
+    }
+    current.startDeadline = Date.now() + startupTimeoutMs;
+    startupTimer = setTimeout(() => fail(errorFromCode('START_TIMEOUT')), startupTimeoutMs);
+    return startRecorder(current);
   }
 
   function preload() {
     try {
-      ensureManager();
+      recorder = getRecorder();
       return true;
-    } catch (err) {
+    } catch {
       return false;
     }
   }
 
   function start() {
-    if (pendingStartCleanup) {
-      scheduleDeferredStart();
-      return true;
-    }
-    if (!deferredStart && (
-      state === 'requesting'
-      || state === 'listening'
-      || state === 'cancelArmed'
-      || state === 'processing'
-    )) {
-      const error = errorFromCode('BUSY');
-      if (typeof callbacks.onError === 'function') callbacks.onError(error);
+    if (destroyed) return false;
+    if (session) {
+      callbacks.onError?.(errorFromCode('BUSY'));
       return false;
     }
-    clearDeferredStart();
-
-    let activeManager;
-    try {
-      activeManager = ensureManager();
-    } catch (err) {
-      fail(err.code ? err : errorFromCode('PLUGIN_UNAVAILABLE', err));
+    if (!preload()) {
+      fail(errorFromCode('PLUGIN_UNAVAILABLE'));
       return false;
     }
-
-    const token = Date.now() + Math.random();
-    clearProcessingTimers();
-    clearBusyRetry();
-    activeSession = {
-      id: token,
-      startedAt: Date.now(),
+    const current = {
       started: false,
-      canceled: false,
-      cancelArmed: false,
+      startRequestedAt: null,
+      stopAt: null,
+      stopIssued: false,
       partialText: '',
-      resultHandled: false,
-      pendingStop: false,
-      busyCleanupPending: false,
-      busyError: null,
-      stopGraceMs,
+      cancelArmed: false,
+      startHapticSent: false,
+      retrying: false,
+      busyRetries: 0,
+      audioStartRetried: false,
+      onStart: () => confirmStart(current),
+      onStop: result => onStop(current, result),
+      onRecognize: result => onRecognize(current, result),
+      onError: error => onError(current, error)
     };
-    state = 'listening';
-    lightHaptic();
-    beginTimer(activeSession.id);
-    emit();
+    session = current;
+    return claim(current);
+  }
 
+  function requestStop(current) {
+    if (session !== current || current.stopIssued) return;
+    clearTimeout(stopGraceTimer);
+    current.stopIssued = true;
     try {
-      activeManager.start({
-        duration: MAX_DURATION_MS,
-        lang: 'zh_CN',
-      });
-      return true;
+      recorder.stop(current);
     } catch (err) {
+      current.stopIssued = false;
       fail(mapPluginError(err));
-      return false;
     }
   }
 
   function stop() {
-    const session = activeSession;
-    if (!session) return;
-    if (state !== 'requesting' && state !== 'listening' && state !== 'cancelArmed') return;
-    if (session.cancelArmed) {
-      cancel('gesture');
-      return;
-    }
-    if (!session.started) {
-      if (session.busyCleanupPending || busyRetryTimer) {
-        clearBusyRetry();
-        schedulePendingStartCleanup();
-        session.canceled = true;
-        activeSession = null;
-        startY = null;
-        state = 'idle';
-        lastIdleAt = Date.now();
-        emit();
-        if (typeof callbacks.onError === 'function') {
-          callbacks.onError(errorFromCode('BUSY'));
-        }
-        return;
-      }
-      clearDurationTimer();
-      state = 'processing';
-      session.stopAt = Date.now();
-      session.pendingStop = true;
-      scheduleProcessingTimers(session.id);
-      emit();
+    const current = session;
+    if (!current || current.stopAt !== null) return;
+    const heldLongEnough = elapsedMs(current) >= MIN_DURATION_MS;
+    if (current.cancelArmed || (!current.started && (!heldLongEnough || current.retrying))) {
+      cancel(current.cancelArmed ? 'gesture' : 'early-release');
       return;
     }
 
-    clearDurationTimer();
+    clearInterval(durationTimer);
+    clearTimeout(startupTimer);
+    current.stopAt = Date.now();
     state = 'processing';
-    session.stopAt = Date.now();
-    scheduleProcessingTimers(session.id);
-    emit();
-    scheduleGracefulStop(session);
-  }
-
-  function scheduleGracefulStop(session) {
-    if (!manager || !session || session.canceled || session.resultHandled || stopGraceTimer) return;
-    const runStop = () => {
-      stopGraceTimer = null;
-      if (!manager || activeSession !== session || session.canceled || session.resultHandled) return;
-      try {
-        manager.stop();
-      } catch (err) {
-        fail(mapPluginError(err));
-      }
-    };
-    if (session.stopGraceMs > 0) stopGraceTimer = setTimeout(runStop, session.stopGraceMs);
-    else runStop();
-  }
-
-  function cancel(reason = 'manual') {
-    if (!activeSession) {
-      if (deferredStart) {
-        clearDeferredStart();
-        state = 'idle';
-        lastIdleAt = Date.now();
-        emit();
-        if (typeof callbacks.onCancel === 'function') {
-          callbacks.onCancel({ reason });
-        }
-      }
-      return;
-    }
-
-    const canceled = activeSession;
-    canceled.canceled = true;
-    activeSession = null;
-    startY = null;
-    clearDurationTimer();
-    clearProcessingTimers();
-    clearStopGrace();
-    clearBusyRetry();
-    state = 'idle';
-    lastIdleAt = Date.now();
-    emit();
-
-    try {
-      if (manager && canceled.started) {
-        manager.stop();
-      } else if (!canceled.started) {
-        schedulePendingStartCleanup();
-      }
-    } catch (err) {
-      // 取消后的底层 stop 失败不影响页面恢复
-    }
-
-    if (typeof callbacks.onCancel === 'function') {
-      callbacks.onCancel({ reason });
-    }
-  }
-
-  function handleStop(res) {
-    if (!activeSession || activeSession.canceled || activeSession.resultHandled) return;
-    if (!activeSession.started) return;
-    clearProcessingTimers();
-    clearStopGrace();
-
-    const duration = Number(res && res.duration) || (Date.now() - activeSession.startedAt);
-    const text = preferredTranscript(res && res.result, activeSession.partialText);
-
-    clearDurationTimer();
-    lastIdleAt = Date.now();
-
-    if (duration < MIN_DURATION_MS) {
-      fail(errorFromCode('TOO_SHORT'), { skipManagerStop: true });
-      return;
-    }
-    if (!text) {
-      fail(errorFromCode('EMPTY_RESULT'), { skipManagerStop: true });
-      return;
-    }
-
-    activeSession.resultHandled = true;
-    state = 'processing';
-    emit();
-    if (typeof callbacks.onFinal === 'function') {
-      callbacks.onFinal({
-        text,
-        duration,
-        provider: 'wechat_si',
-      });
-    }
-  }
-
-  function completeResult(text, duration, extra = {}) {
-    const session = activeSession;
-    if (!session || session.canceled || session.resultHandled) return false;
-
-    session.resultHandled = true;
-    clearDurationTimer();
-    clearProcessingTimers();
-    clearStopGrace();
-    lastIdleAt = Date.now();
-    state = 'processing';
-    emit();
-
-    if (typeof callbacks.onFinal === 'function') {
-      callbacks.onFinal({
-        text,
-        duration,
-        provider: 'wechat_si',
-        ...extra,
-      });
-    }
-    return true;
-  }
-
-  function scheduleProcessingTimers(token) {
-    clearProcessingTimers();
     partialFallbackTimer = setTimeout(() => {
-      const session = activeSession;
-      if (
-        !session
-        || session.id !== token
-        || session.canceled
-        || session.resultHandled
-        || state !== 'processing'
-      ) {
-        return;
-      }
-
-      const text = String(session.partialText || '').trim();
-      if (text) {
-        completeResult(
-          text,
-          Date.now() - session.startedAt,
-          { partialFallback: true }
-        );
+      if (session === current && current.partialText) {
+        complete(current.partialText, elapsedMs(current), false);
       }
     }, partialFallbackMs);
-
-    processingTimeoutTimer = setTimeout(() => {
-      const session = activeSession;
-      if (
-        !session
-        || session.id !== token
-        || session.canceled
-        || session.resultHandled
-        || state !== 'processing'
-      ) {
-        return;
-      }
-      fail(errorFromCode('TIMEOUT'), { awaitStartCleanup: true });
-    }, processingTimeoutMs);
-  }
-
-  function scheduleBusyRetry(token, originalError) {
-    const session = activeSession;
-    if (!session || session.id !== token || session.canceled || session.started) return;
-    if (busyRetryTimer) return;
-
-    if (busyRetryCount >= busyRetryDelays.length) {
-      const busyError = mapPluginError(
-        session.busyError || originalError || { retcode: -30011 }
-      );
-      busyError.code = 'BUSY';
-      busyError.message = VOICE_ERRORS.BUSY.message;
-      busyError.recoverable = true;
-      fail(busyError, { awaitStartCleanup: true });
-      return;
-    }
-
-    const delay = Math.max(Number(busyRetryDelays[busyRetryCount]) || 0, 0);
-    busyRetryCount += 1;
-    state = 'requesting';
-    session.busyCleanupPending = true;
+    processingTimeoutTimer = setTimeout(() => fail(errorFromCode('TIMEOUT')), processingTimeoutMs);
     emit();
 
-    busyRetryTimer = setTimeout(() => {
-      busyRetryTimer = null;
-      const current = activeSession;
-      if (!current || current.id !== token || current.canceled || current.started) return;
-      if (current.cancelArmed) {
-        cancel('gesture');
-        return;
-      }
-
-      current.busyCleanupPending = false;
-      try {
-        manager.start({
-          duration: MAX_DURATION_MS,
-          lang: 'zh_CN',
-        });
-      } catch (err) {
-        fail(mapPluginError(err));
-      }
-    }, delay);
+    if (stopGraceMs > 0) stopGraceTimer = setTimeout(() => requestStop(current), stopGraceMs);
+    else requestStop(current);
   }
 
-  function retryAfterBusy(token, originalError) {
-    const session = activeSession;
-    if (!session || session.id !== token || session.canceled || session.started) return;
-
-    if (!session.busyError) session.busyError = originalError;
-    session.busyCleanupPending = true;
-    try {
-      manager.stop();
-    } catch (err) {
-      // 旧任务已经不存在时，继续重试新的 start。
-    }
-    scheduleBusyRetry(token, originalError);
+  function touchStart(event, options = {}) {
+    if (options.cancelPx) cancelPx = Number(options.cancelPx) || cancelPx;
+    if (event?.touches?.[0]) startY = Number(event.touches[0].clientY);
   }
 
-  function updateCancelState(touch) {
-    if (
-      !activeSession
-      || (state !== 'requesting' && state !== 'listening' && state !== 'cancelArmed')
-    ) return;
-    if (!touch || startY == null) return;
-
-    const currentY = Number(touch.clientY);
-    if (!Number.isFinite(currentY)) return;
+  function touchMove(event) {
+    const currentY = Number(event?.touches?.[0]?.clientY);
+    if (!session || session.stopAt !== null || startY === null || !Number.isFinite(currentY)) return;
     const armed = startY - currentY >= cancelPx;
-    if (armed === activeSession.cancelArmed) return;
-
-    activeSession.cancelArmed = armed;
-    state = armed ? 'cancelArmed' : 'listening';
+    if (armed === session.cancelArmed) return;
+    session.cancelArmed = armed;
+    const waiting = session.retrying || session.startRequestedAt === null;
+    if (armed) state = 'cancelArmed';
+    else if (waiting) state = 'waiting';
+    else state = session.started ? 'listening' : 'requesting';
     if (armed) lightHaptic();
     emit();
   }
 
-  function touchStart(e, options = {}) {
-    if (options.cancelPx) cancelPx = Number(options.cancelPx) || cancelPx;
-    if (!e || !e.touches || !e.touches[0]) return;
-    startY = Number(e.touches[0].clientY);
-  }
-
-  function touchMove(e) {
-    if (!e || !e.touches || !e.touches[0]) return;
-    updateCancelState(e.touches[0]);
-  }
-
   function touchEnd() {
-    if (!activeSession) {
-      if (deferredStart) {
-        clearDeferredStart();
-        state = 'idle';
-        lastIdleAt = Date.now();
-        emit();
-      }
-      startY = null;
-      return;
-    }
     stop();
     startY = null;
   }
 
   function touchCancel() {
-    if (activeSession || deferredStart) cancel('touchcancel');
+    if (session) cancel('touchcancel');
+    else startY = null;
   }
 
   function destroy() {
-    clearDurationTimer();
-    clearProcessingTimers();
-    clearStopGrace();
-    clearBusyRetry();
-    clearDeferredStart();
-    if (manager) {
-      const needsStartCleanup = pendingStartCleanup
-        || (activeSession && !activeSession.started && !activeSession.resultHandled);
-      try {
-        if (
-          activeSession
-          && activeSession.started
-          && !activeSession.canceled
-          && !activeSession.resultHandled
-        ) {
-          manager.stop();
-        }
-      } catch (err) {
-        // 页面卸载时忽略底层停止错误
-      }
-      manager.onStop = null;
-      manager.onRecognize = null;
-      if (needsStartCleanup) {
-        manager.onStart = () => {
-          try {
-            manager.stop();
-          } catch (err) {
-            // 页面已经卸载，迟到的启动只能尽力停止。
-          } finally {
-            manager.onStart = null;
-            manager.onError = null;
-            manager = null;
-          }
-        };
-        if (pendingStartCleanupTimer) {
-          clearTimeout(pendingStartCleanupTimer);
-          pendingStartCleanupTimer = null;
-        }
-        pendingStartCleanup = true;
-        return;
-      }
-      manager.onStart = null;
-      manager.onError = null;
-    }
-    manager = null;
-    activeSession = null;
-    startY = null;
-    state = 'idle';
-    lastIdleAt = Date.now();
-  }
-
-  function isGestureActive() {
-    return state !== 'idle' || startY != null;
-  }
-
-  function release() {
-    if (pendingStartCleanup || activeSession || !manager) return;
-    try {
-      manager.stop();
-    } catch (err) {
-      // 空闲态主动清理只用于回收插件残留任务。
-    }
+    destroyed = true;
+    endSession();
   }
 
   return {
@@ -1005,8 +748,7 @@ function createVoiceSession(callbacks = {}, options = {}) {
     touchMove,
     touchEnd,
     touchCancel,
-    release,
-    isGestureActive,
+    isGestureActive: () => state !== 'idle' || startY !== null,
     getState: () => state,
     capabilities: {
       get partialResult() { return partialSupported; },
@@ -1031,6 +773,8 @@ module.exports = {
   buildVoiceErrorReport,
   showVoiceError,
   getRecordPermissionState,
+  prefetchRecordPermission,
+  refreshRecordPermission,
   ensureRecordPermission,
   createVoiceSession,
 };

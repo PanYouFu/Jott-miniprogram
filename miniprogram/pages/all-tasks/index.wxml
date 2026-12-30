@@ -28,7 +28,7 @@
       <text>{{gestureHintText}}</text>
       <button bindtap="dismissGestureHint">知道了</button>
     </view>
-    <view wx:if="{{loading && !items.length}}" class="state">正在读取…</view>
+    <view wx:if="{{loading && !items.length}}" class="state"><jott-loading/></view>
     <view wx:elif="{{!items.length && !error}}" class="state">
       <block wx:if="{{empty}}"><view class="title">暂时没有要记的事</view>想起什么，回首页记一下。</block>
       <block wx:else>这里暂时没有事项</block>
@@ -44,7 +44,8 @@
         </view>
       </view>
       <button wx:if="{{more || moreError}}" class="retry" disabled="{{loadingMore}}" bindtap="retryMore">
-        {{loadingMore?'加载中…':moreError?'加载失败，点此重试':'加载更多'}}
+        <jott-loading wx:if="{{loadingMore}}" label="正在加载更多…"/>
+        <text wx:else>{{moreError?'加载失败，点此重试':'加载更多'}}</text>
       </button>
       <view wx:if="{{undoVisible}}" style="height:72px"></view>
     </block>
@@ -62,6 +63,6 @@
     <text class="undo-text">已完成「{{undoText}}」</text>
     <button class="undo-action" disabled="{{undoBusy}}" bindtap="onUndo">撤销</button>
   </view>
-  <item-sheet visible="{{detailVisible}}" task-id="{{detailTaskId}}" bind:close="onDetailClose"
+  <item-sheet visible="{{detailVisible}}" task-id="{{detailTaskId}}" preview="{{detailPreview}}" bind:close="onDetailClose"
     bind:saved="onDetailSaved" bind:deleted="onChange" bind:completed="onDetailCompleted" bind:missing="onChange"/>
 </view>
