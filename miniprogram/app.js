@@ -11,7 +11,11 @@ const { refreshRecordPermission } = require('./utils/voice');
 const { CLOUD_ENV_ID } = require('./config');
 
 App({
-  onLaunch() {
+  onLaunch({ scene } = {}) {
+    // 朋友圈单页预览只展示产品介绍，不需要用户会话。
+    this.isTimelinePreview = scene === 1154;
+    if (this.isTimelinePreview) return;
+
     if (!wx.cloud) {
       console.error('[Jott] 请使用 2.2.3 或以上的基础库以使用云能力');
       return;
@@ -39,6 +43,7 @@ App({
   },
 
   onShow() {
+    if (this.isTimelinePreview) return;
     refreshRecordPermission();
     if (!this._hasShown) {
       this._hasShown = true;

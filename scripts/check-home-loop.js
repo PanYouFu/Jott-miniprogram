@@ -6,18 +6,83 @@ let passed=0;async function ok(name,fn){await fn();passed+=1;console.log('  ✓ 
 (async()=>{
   const f=setup();const {task,request}=f;const realNow=Date.now;Date.now=()=>f.now().getTime();
   const storage=new Map();const calendarCalls=[];
-  global.getApp=()=>({globalData:{currentUser:{uid:UID_A}}});
+  const app = { globalData: { currentUser: { uid: UID_A } } };
+  global.getApp=()=>app;
+  const shareMenus = [];
   let pageDef,componentDef;
   global.Page=v=>{pageDef=v;};global.Component=v=>{componentDef=v;};
   const invoke=async({name,data})=>({result:await task()({...data,platformTrace:'x'})});
   global.wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v),cloud:{callFunction:invoke},
     getWindowInfo:()=>({windowWidth:375,windowHeight:812,statusBarHeight:44}),getMenuButtonBoundingClientRect:()=>({left:276,top:48,height:32}),
+    showShareMenu:options=>shareMenus.push(options.menus),
     canIUse:()=>true,addPhoneCalendar:o=>{calendarCalls.push({method:'once',o});o.success({});},addPhoneRepeatCalendar:o=>{calendarCalls.push({method:'daily',o});o.success({});},showToast(){}};
   require('../miniprogram/pages/home/index');require('../miniprogram/components/calendar-result-sheet/index');
   const homeDef=pageDef,calDef=componentDef;
   function makePage(){const p={...homeDef,data:structuredClone(homeDef.data),setData(patch,cb){Object.assign(this.data,patch);if(cb)cb();}};p._initVoice=()=>{};return p;}
   const page=makePage();page.onLoad();
   try{
+    await ok('首页两种分享均提供固定品牌卡，不携带用户数据', () => {
+      const card = { title: 'Jott · 记一下', imageUrl: '/images/jott_logo.png' };
+      assert.deepEqual(shareMenus, [['shareAppMessage', 'shareTimeline']]);
+      const privateData = { content: '私人事项', uid: UID_A };
+      Object.assign(page.data, { nowItems: [privateData], uid: UID_A });
+      try {
+        assert.deepEqual(page.onShareAppMessage(), { ...card, path: '/pages/home/index' });
+        assert.deepEqual(page.onShareTimeline(), { ...card, query: 'from=timeline' });
+      } finally {
+        Object.assign(page.data, { nowItems: [], uid: '' });
+      }
+    });
+
+    await ok('朋友圈预览跳过账号和语音，通过微信进入完整首页会恢复初始化', async () => {
+      let appDef;
+      global.App = definition => { appDef = definition; };
+      require('../miniprogram/app');
+      delete global.App;
+
+      const preview = makePage();
+      const failIfCalled = () => assert.fail('单页模式应跳过普通首页初始化');
+      preview._initVoice = failIfCalled;
+      preview._metrics = failIfCalled;
+      preview.refreshNow = failIfCalled;
+      preview.refreshChecklists = failIfCalled;
+      try {
+        appDef.onLaunch.call(app, { scene: 1154 });
+        appDef.onShow.call(app);
+        preview.onLoad();
+        preview.onShow();
+        preview.onResize();
+        preview.onHide();
+        preview.onUnload();
+
+        assert.deepEqual(preview.data.timelinePreview, { title: 'Jott · 记一下', imageUrl: '/images/jott_logo.png' });
+        assert.deepEqual(shareMenus, [['shareAppMessage', 'shareTimeline']]);
+        assert.equal(app.userReady, undefined);
+        assert.equal(app._hasShown, undefined);
+        assert.equal(preview._completion, undefined);
+        assert.equal(storage.has('jott.homeTips.v2'), false);
+      } finally {
+        delete app.isTimelinePreview;
+      }
+
+      const normalApp = {};
+      const cloud = wx.cloud;
+      let initialized = false;
+      wx.cloud = {
+        init() { initialized = true; },
+        async callFunction() { return { result: { success: true, user: { uid: UID_A } } }; }
+      };
+      try {
+        appDef.onLaunch.call(normalApp, { scene: 1155 });
+        assert.equal(normalApp.isTimelinePreview, false);
+        assert.equal(initialized, true);
+        await normalApp.userReady;
+        assert.equal(normalApp.globalData.currentUser.uid, UID_A);
+      } finally {
+        wx.cloud = cloud;
+      }
+    });
+
     await ok('空账号固定显示记一下/清单双入口与稿子同款提示条；无事项不出现手势提示',async()=>{
       await page.onShow();assert.equal(page.data.tab,'now');assert.equal(page.data.nowLoaded,true);assert.equal(page.data.checkLoaded,true);assert.equal(page.data.nowItems.length,0);assert.equal(page.data.checklists.length,0);assert.equal(page.data.hasActiveChecklist,false);
       assert.equal(page.data.gestureHint,false,'空账号不显示没有指向对象的右滑提示');assert.equal(storage.get('jott.homeGestureHint.v1'),undefined,'没有事项时不消耗手势提示展示次数');

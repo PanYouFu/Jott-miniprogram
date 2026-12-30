@@ -5,6 +5,10 @@
     "calendar-result-sheet": "../../components/calendar-result-sheet/index",
     "checklist-manage-sheet": "../../components/checklist-manage-sheet/index"
   },
+  "navigationBarTitleText": "Jott · 记一下",
   "navigationStyle": "custom",
+  "singlePage": {
+    "navigationBarFit": "squeezed"
+  },
   "disableScroll": true
 }

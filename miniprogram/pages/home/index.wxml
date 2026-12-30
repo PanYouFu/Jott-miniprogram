@@ -1,4 +1,9 @@
-<view class="home theme-{{theme}}" style="padding-top:{{navTop}}px"
+<view wx:if="{{timelinePreview}}" class="timeline-preview theme-{{theme}}">
+  <image class="timeline-logo" src="{{timelinePreview.imageUrl}}" mode="aspectFit" aria-hidden="true"/>
+  <text class="timeline-title">{{timelinePreview.title}}</text>
+  <text class="timeline-description">说一句或写一句，记下待办和日常，把常用的准备存成清单。</text>
+</view>
+<view wx:else class="home theme-{{theme}}" style="padding-top:{{navTop}}px"
   capture-bind:touchstart="onVoiceTouchStart" capture-bind:touchmove="onVoiceTouchMove"
   capture-bind:touchend="onVoiceTouchEnd" capture-bind:touchcancel="onVoiceTouchCancel"
   bindtouchend="onVoiceTouchEnd" bindtouchcancel="onVoiceTouchCancel">

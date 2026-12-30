@@ -9,6 +9,11 @@ const {createPhoneCalendar}=require('../../utils/phone-calendar');
 const {claimHomeGestureHintView}=require('../../utils/gesture-hint');
 const {GUIDE_TIPS,startGuideTipOnShow,nextGuideTip}=require('../../utils/home-tips');
 
+const SHARE_CARD = {
+  title: 'Jott · 记一下',
+  imageUrl: '/images/jott_logo.png'
+};
+
 const currentUid=()=>app.globalData.currentUser&&app.globalData.currentUser.uid||'';
 
 function guideTipData(result){
@@ -92,8 +97,16 @@ function decorateNowItem(item){
 }
 
 Page({
-  data:{...initial(),greeting:'你好',navTop:44,navRight:100,voiceVisible:false,voiceState:'idle',voiceDurationText:'00:00',...completionData()},
+  data:{...initial(),greeting:'你好',navTop:44,navRight:100,voiceVisible:false,voiceState:'idle',voiceDurationText:'00:00',timelinePreview:null,...completionData()},
   onLoad(){
+    if (app.isTimelinePreview) {
+      this.setData({ timelinePreview: SHARE_CARD });
+      return;
+    }
+
+    if (typeof wx.showShareMenu === 'function') {
+      wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+    }
     syncPageTheme(this);
     this._nowSeq=0; this._checkSeq=0; this._uid=currentUid();
     this._phoneCalendar=createPhoneCalendar();
@@ -104,6 +117,12 @@ Page({
       if(!this._unloaded&&!this._uid){this._uid=currentUid();this.setData({uid:this._uid});}
     }).catch(()=>{});
   },
+  onShareAppMessage() {
+    return { ...SHARE_CARD, path: '/pages/home/index' };
+  },
+  onShareTimeline() {
+    return { ...SHARE_CARD, query: 'from=timeline' };
+  },
   _metrics(){
     const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();
     const menu=wx.getMenuButtonBoundingClientRect&&wx.getMenuButtonBoundingClientRect();
@@ -111,8 +130,9 @@ Page({
     this.setData({navTop:menu&&menu.height?Math.max(0,menu.top+(menu.height-44)/2):info.statusBarHeight,
       navRight:menu&&menu.left?info.windowWidth-menu.left+4:20});
   },
-  onResize(){this._metrics();},
+  onResize(){if(!this.data.timelinePreview)this._metrics();},
   onShow(){
+    if (this.data.timelinePreview) return;
     syncPageTheme(this); this._visible=true;
     prefetchRecordPermission();
     if(this._uid!==currentUid()) this._uid=currentUid();
@@ -128,13 +148,17 @@ Page({
     this._midnight=setTimeout(()=>{if(!this._visible)return;this.scheduleRefresh();this.refreshNow();},untilTomorrow(Date.now())+100);
   },
   onHide(){
+    if (this.data.timelinePreview) return;
     this._visible=false; this._nowSeq++; this._checkSeq++;
     clearTimeout(this._midnight); this._completion.leave(); this._voicePress=null;
     this._taskGesture=null; clearTimeout(this._taskResetTimer); this._taskResetTimer=null;
     this._resetTaskSwipe();
     if(this._voiceSession&&this._voiceSession.isGestureActive()) this._voiceSession.cancel('hide');
   },
-  onUnload(){this.onHide();this._unloaded=true;this._voiceFinalToken++;clearTimeout(this._highlightTimer);if(this._voiceSession)this._voiceSession.destroy();},
+  onUnload(){
+    if (this.data.timelinePreview) return;
+    this.onHide();this._unloaded=true;this._voiceFinalToken++;clearTimeout(this._highlightTimer);if(this._voiceSession)this._voiceSession.destroy();
+  },
   async refreshNow(){
     const seq=++this._nowSeq;
     if(!this.data.nowLoaded) this.setData({nowLoading:true,nowError:''}); else this.setData({nowError:''});
